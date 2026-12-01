@@ -9,6 +9,7 @@ import {
   arrayRemove,
   arrayUnion,
   collection,
+  deleteDoc,
   deleteField,
   doc,
   getDoc,
@@ -24,7 +25,7 @@ import {
 } from 'firebase/firestore';
 
 import { DEFAULT_COURSE_ID } from '@/constants/praktikum-config';
-import { db, firebaseConfig } from '@/lib/firebase';
+import { auth, db, firebaseConfig } from '@/lib/firebase';
 import { buildFallbackDefaultLabs, getAllLabs } from '@/services/lab-service';
 import type {
   LabLocationDocument,
@@ -373,28 +374,96 @@ export async function updateLabMemberProfile(
 }
 
 export async function softRemoveLabMember(member: LabMemberDocument): Promise<void> {
-  const now = new Date().toISOString();
-  await updateDoc(doc(db, LAB_MEMBERS_COLLECTION, member.id), {
-    status: 'removed',
-    updatedAt: now,
-  });
+  const emailLower = normalizeEmailLower(member.emailLower || member.email || '');
+  const uidSet = new Set<string>();
+  if (member.uid) {
+    uidSet.add(member.uid);
+  }
 
+  // Hapus seluruh dokumen anggota terkait di /lab_members secara permanen
+  const memberIdsToDelete = new Set<string>([member.id]);
+  if (emailLower) {
+    try {
+      const byEmailSnap = await getDocs(
+        query(collection(db, LAB_MEMBERS_COLLECTION), where('emailLower', '==', emailLower))
+      );
+      byEmailSnap.docs.forEach((d) => {
+        memberIdsToDelete.add(d.id);
+        const uidVal = (d.data() as LabMemberDocument).uid;
+        if (uidVal) uidSet.add(uidVal);
+      });
+    } catch {
+      // tetap hapus member.id
+    }
+  }
   if (member.uid) {
     try {
-      const userRef = doc(db, USERS_COLLECTION, member.uid);
-      if (member.role === 'praktikan') {
-        await updateDoc(userRef, {
-          labId: '',
-          updatedAt: now,
-        });
-      } else {
-        await updateDoc(userRef, {
-          labIds: arrayRemove(member.labId),
-          updatedAt: now,
-        });
+      const byUidSnap = await getDocs(
+        query(collection(db, LAB_MEMBERS_COLLECTION), where('uid', '==', member.uid))
+      );
+      byUidSnap.docs.forEach((d) => memberIdsToDelete.add(d.id));
+    } catch {
+      // abaikan
+    }
+  }
+
+  for (const id of memberIdsToDelete) {
+    try {
+      await deleteDoc(doc(db, LAB_MEMBERS_COLLECTION, id));
+    } catch {
+      await updateDoc(doc(db, LAB_MEMBERS_COLLECTION, id), {
+        status: 'removed',
+        updatedAt: new Date().toISOString(),
+      }).catch(() => {});
+    }
+  }
+
+  // Cari & hapus dokumen profil akun pada koleksi /users agar login ulang dianggap akun baru
+  if (emailLower) {
+    try {
+      const [uByEmail, uByEmailLower] = await Promise.all([
+        getDocs(query(collection(db, USERS_COLLECTION), where('email', '==', emailLower))),
+        getDocs(query(collection(db, USERS_COLLECTION), where('emailLower', '==', emailLower))),
+      ]);
+      [...uByEmail.docs, ...uByEmailLower.docs].forEach((d) => {
+        const peran = String((d.data() as UserDocument).peran ?? '').toLowerCase();
+        if (peran !== 'aslab') {
+          uidSet.add(d.id);
+        }
+      });
+    } catch {
+      // abaikan jika query gagal
+    }
+  }
+
+  for (const targetUid of uidSet) {
+    try {
+      const userSnap = await getDoc(doc(db, USERS_COLLECTION, targetUid));
+      if (userSnap.exists()) {
+        const peran = String((userSnap.data() as UserDocument).peran ?? '').toLowerCase();
+        if (peran === 'aslab') continue;
+        await deleteDoc(doc(db, USERS_COLLECTION, targetUid));
       }
     } catch (error) {
-      console.warn('Sinkronisasi penghapusan lab di /users dilewati:', error);
+      console.warn('Gagal menghapus dokumen /users:', error);
+    }
+
+    // Best-effort hapus dari Firebase Auth via backend Admin SDK bila URL backend tersedia
+    const apiBase = (process.env.EXPO_PUBLIC_PAYMENT_API_URL?.trim() || '').replace(/\/+$/, '');
+    if (apiBase && auth.currentUser) {
+      try {
+        const idToken = await auth.currentUser.getIdToken();
+        await fetch(`${apiBase}/api/admin/delete-user`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({ uid: targetUid }),
+        });
+      } catch {
+        // Non-fatal: penghapusan /users di Firestore sudah membuat login ulang diminta pilih peran & kelas
+      }
     }
   }
 }

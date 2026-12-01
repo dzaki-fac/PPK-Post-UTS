@@ -1,6 +1,6 @@
 import cors from 'cors';
 import express, { NextFunction, Request, Response } from 'express';
-import { PORT, adminAuth } from './config.js';
+import { PORT, adminAuth, adminDb } from './config.js';
 import {
   evaluateAttendanceLateness,
   startAttendanceWatcher,
@@ -139,6 +139,48 @@ app.post(
           err instanceof Error
             ? err.message
             : 'Gagal merekonsiliasi status transaksi.',
+      });
+    }
+  }
+);
+
+app.post(
+  '/api/admin/delete-user',
+  requireFirebaseAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    const targetUid = String(req.body?.uid ?? '').trim();
+    if (!targetUid || !req.uid) {
+      res.status(400).json({ error: 'uid target wajib diisi.' });
+      return;
+    }
+
+    try {
+      const callerSnap = await adminDb.collection('users').doc(req.uid).get();
+      const callerRole = String(callerSnap.data()?.peran ?? '').toLowerCase();
+      if (callerRole !== 'aslab') {
+        res.status(403).json({ error: 'Hanya Aslab yang berwenang menghapus akun pengguna.' });
+        return;
+      }
+
+      const targetSnap = await adminDb.collection('users').doc(targetUid).get();
+      const targetRole = String(targetSnap.data()?.peran ?? '').toLowerCase();
+      if (targetRole === 'aslab') {
+        res.status(403).json({ error: 'Akun Aslab tidak dapat dihapus melalui endpoint ini.' });
+        return;
+      }
+
+      await adminDb.collection('users').doc(targetUid).delete().catch(() => {});
+      await adminAuth.deleteUser(targetUid).catch((err: any) => {
+        if (err?.code !== 'auth/user-not-found') throw err;
+      });
+
+      res.status(200).json({ ok: true, uid: targetUid });
+    } catch (err) {
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Gagal menghapus akun pengguna dari Firebase Auth.',
       });
     }
   }

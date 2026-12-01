@@ -372,10 +372,9 @@ export default function AslabAnggotaScreen() {
     setRemoving(true);
     try {
       await softRemoveLabMember(removeTarget);
-      const labNama = labNameById.get(removeTarget.labId) ?? removeTarget.labId;
       setBanner({
         type: 'success',
-        text: `${removeTarget.nama} dikeluarkan dari ${labNama}. Histori presensi dan denda tetap tersimpan.`,
+        text: `Akun ${removeTarget.nama} berhasil dihapus permanen dari database.`,
       });
       setRemoveTarget(null);
     } catch (err) {
@@ -923,9 +922,9 @@ export default function AslabAnggotaScreen() {
 
       <ConfirmationModal
         visible={Boolean(removeTarget)}
-        title={`Hapus ${removeTarget?.nama ?? 'Anggota'} dari Lab?`}
-        description="Status anggota akan diubah menjadi removed dan penugasan lab pada profil akun dilepas. Riwayat presensi serta denda sebelumnya tetap terjaga."
-        confirmText="Ya, Hapus"
+        title={`Hapus Akun ${removeTarget?.nama ?? 'Anggota'}?`}
+        description="Data keanggotaan lab dan profil akun (/users) akan dihapus permanen dari database. Jika pengguna masuk lagi (misalnya lewat Google), sistem menganggapnya sebagai akun baru."
+        confirmText="Ya, Hapus Permanen"
         cancelText="Batal"
         confirmVariant="danger"
         isLoading={removing}

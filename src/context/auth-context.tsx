@@ -10,7 +10,7 @@ import {
   signOut,
   updateProfile,
 } from 'firebase/auth';
-import { doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
+import { doc, getDoc, getDocFromServer, onSnapshot, setDoc } from 'firebase/firestore';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
@@ -283,7 +283,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setNeedsProfileCompletion(false);
       return null;
     }
-    const snap = await getDoc(doc(db, 'users', current.uid));
+    const userRef = doc(db, 'users', current.uid);
+    const snap = await getDocFromServer(userRef).catch(() => getDoc(userRef));
     if (snap.exists()) {
       const data = { ...(snap.data() as UserDocument), uid: snap.id };
       persistUserDoc(data);
@@ -309,7 +310,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     try {
       const credential = await signInWithEmailAndPassword(auth, cleanEmail, password);
-      const snap = await getDoc(doc(db, 'users', credential.user.uid));
+      const userRef = doc(db, 'users', credential.user.uid);
+      const snap = await getDocFromServer(userRef).catch(() => getDoc(userRef));
       if (snap.exists()) {
         const data = { ...(snap.data() as UserDocument), uid: snap.id };
         await linkLabMembersOnLogin({
@@ -426,7 +428,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         firebaseUser = userCredential.user;
       }
 
-      const snap = await getDoc(doc(db, 'users', firebaseUser.uid));
+      const userRef = doc(db, 'users', firebaseUser.uid);
+      const snap = await getDocFromServer(userRef).catch(() => getDoc(userRef));
 
       if (snap.exists()) {
         const data = { ...(snap.data() as UserDocument), uid: snap.id };

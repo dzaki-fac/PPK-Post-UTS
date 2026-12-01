@@ -56,10 +56,12 @@ import { parseSessionQrPayload } from '@/utils/qr-payload';
 type VerificationInputMode = 'code-location' | 'qr-location';
 
 export default function PraktikanPresensiScreen() {
-  const params = useLocalSearchParams<{ sessionId?: string }>();
+  const params = useLocalSearchParams<{ sessionId?: string; ts?: string }>();
   const paramSessionId = Array.isArray(params.sessionId)
     ? params.sessionId[0]
     : params.sessionId;
+  const paramTs = Array.isArray(params.ts) ? params.ts[0] : params.ts;
+  const paramSyncKey = paramSessionId ? `${paramSessionId}:${paramTs ?? ''}` : '';
 
   const { user, userDoc } = useAuth();
   const device = useDeviceResilience({ checkLocation: false });
@@ -73,7 +75,7 @@ export default function PraktikanPresensiScreen() {
   const [loading, setLoading] = useState(true);
 
   const [selectedSessionId, setSelectedSessionId] = useState<string>(paramSessionId ?? '');
-  const [prevParamSessionId, setPrevParamSessionId] = useState(paramSessionId);
+  const [prevParamSyncKey, setPrevParamSyncKey] = useState(paramSyncKey);
   const [sessionDropdownOpen, setSessionDropdownOpen] = useState(false);
 
   // Form & Geofencing State
@@ -100,15 +102,16 @@ export default function PraktikanPresensiScreen() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  // Sinkronkan param route jika pengguna membuka halaman presensi dari sesi berbeda
-  if (paramSessionId !== prevParamSessionId) {
-    setPrevParamSessionId(paramSessionId);
+  // Sinkronkan param route setiap kali pengguna membuka halaman presensi dari detail sesi / jadwal
+  if (paramSyncKey !== prevParamSyncKey) {
+    setPrevParamSyncKey(paramSyncKey);
     if (paramSessionId) {
       setSelectedSessionId(paramSessionId);
     }
     setKodeInput('');
     setQrPayloadInput('');
     setQrVerifiedCode(null);
+    setQrError(null);
     setCatatan('');
     setLocationResult(null);
     setErrorMessage(null);
@@ -212,6 +215,7 @@ export default function PraktikanPresensiScreen() {
     setKodeInput('');
     setQrPayloadInput('');
     setQrVerifiedCode(null);
+    setQrError(null);
     setCatatan('');
     setResolvedLab(null);
     setLocationResult(null);
@@ -318,18 +322,18 @@ export default function PraktikanPresensiScreen() {
       return;
     }
 
-    // Jika QR merujuk sesi lain yang terdaftar di database, arahkan otomatis ke sesi tersebut
+    // Tolak QR Code jika bukan milik sesi yang sedang dipilih — jangan otomatis pindah sesi
     if (activeSession && parsed.sessionId !== activeSession.id) {
       const matchedSession =
         orderedSessions.find((s) => s.id === parsed.sessionId) ??
         sessions.find((s) => s.id === parsed.sessionId);
-      if (matchedSession) {
-        setSelectedSessionId(matchedSession.id);
-      } else {
-        setQrError('QR Code yang dipindai bukan milik sesi praktikum yang sedang dipilih.');
-        setQrModalVisible(false);
-        return;
-      }
+      setQrError(
+        matchedSession
+          ? `QR Code ini milik sesi "${matchedSession.praktikum}" (${matchedSession.kelas}), bukan sesi "${activeSession.praktikum}" yang sedang dipilih. Pilih sesi yang sesuai terlebih dahulu.`
+          : `QR Code yang dipindai bukan milik sesi "${activeSession.praktikum}" yang sedang dipilih.`
+      );
+      setQrModalVisible(false);
+      return;
     }
 
     setQrPayloadInput(scan.data);

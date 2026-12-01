@@ -230,7 +230,7 @@ export default function PraktikanJadwalScreen() {
             ? () =>
                 router.push({
                   pathname: '/praktikan/presensi',
-                  params: { sessionId: item.id },
+                  params: { sessionId: item.id, ts: String(Date.now()) },
                 } as unknown as Href)
             : undefined
         }

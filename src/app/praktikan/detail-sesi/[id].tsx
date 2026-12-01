@@ -112,13 +112,13 @@ export default function PraktikanDetailSesiScreen() {
             style={styles.backButton}
             onPress={handleBack}
             accessibilityRole="button">
-            <Text style={styles.backButtonText}>← Kembali</Text>
+            <Text style={styles.backButtonText}>Kembali</Text>
           </Pressable>
         </View>
         <EmptyState
           title="Sesi Tidak Ditemukan"
           message="Sesi praktikum yang Anda cari tidak terdaftar atau telah dihapus."
-          actionText="← Kembali ke Jadwal"
+          actionText="Kembali ke Jadwal"
           onAction={handleBack}
         />
       </View>
@@ -154,7 +154,7 @@ export default function PraktikanDetailSesiScreen() {
             onPress={handleBack}
             accessibilityRole="button"
             accessibilityLabel="Kembali ke Jadwal Praktikum">
-            <Text style={styles.backBreadcrumbText}>← Kembali ke Jadwal Praktikum</Text>
+            <Text style={styles.backBreadcrumbText}>Kembali ke Jadwal Praktikum</Text>
           </Pressable>
 
           {/* Page Heading */}
@@ -300,7 +300,7 @@ export default function PraktikanDetailSesiScreen() {
               <Pressable
                 onPress={() => router.push('/praktikan/riwayat')}
                 style={styles.viewHistoryBtn}>
-                <Text style={styles.viewHistoryBtnText}>Lihat Riwayat Lengkap →</Text>
+                <Text style={styles.viewHistoryBtnText}>Lihat Riwayat Lengkap</Text>
               </Pressable>
             </View>
           ) : null}
@@ -404,7 +404,7 @@ export default function PraktikanDetailSesiScreen() {
                 }
                 style={styles.leaveOptionButton}>
                 <Text style={styles.leaveOptionButtonText}>
-                  Berhalangan Hadir? Ajukan Izin di Sini →
+                  Berhalangan Hadir? Ajukan Izin di Sini
                 </Text>
               </Pressable>
             </View>
@@ -469,7 +469,7 @@ export default function PraktikanDetailSesiScreen() {
                   }>
                   {isClassMismatch
                     ? 'Beda Kelas - Tidak Dapat Presensi'
-                    : 'Buka Halaman Presensi (Geofencing) →'}
+                    : 'Buka Halaman Presensi (Geofencing)'}
                 </Text>
               </Pressable>
 
@@ -484,7 +484,7 @@ export default function PraktikanDetailSesiScreen() {
                 }
                 style={styles.leaveOptionButtonSecondary}>
                 <Text style={styles.leaveOptionButtonSecondaryText}>
-                  Berhalangan Hadir? Ajukan Izin Praktikum →
+                  Berhalangan Hadir? Ajukan Izin Praktikum
                 </Text>
               </Pressable>
             </View>

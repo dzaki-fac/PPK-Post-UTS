@@ -240,7 +240,7 @@ export default function JadwalAsprakScreen() {
           </Text>
           <Text style={styles.metricLbl}>Izin Menunggu</Text>
           <Text style={styles.metricDesc}>
-            {pendingLeaves > 0 ? 'Perlu ditinjau →' : 'Semua ditinjau'}
+            {pendingLeaves > 0 ? 'Perlu ditinjau' : 'Semua ditinjau'}
           </Text>
         </Pressable>
 
@@ -268,7 +268,7 @@ export default function JadwalAsprakScreen() {
             </Text>
           </View>
           <View style={styles.pendingLeaveActionBtn}>
-            <Text style={styles.pendingLeaveActionText}>Tinjau →</Text>
+            <Text style={styles.pendingLeaveActionText}>Tinjau</Text>
           </View>
         </Pressable>
       ) : null}
@@ -289,7 +289,7 @@ export default function JadwalAsprakScreen() {
           </Text>
         </View>
         <View style={styles.mapBannerBtn}>
-          <Text style={styles.mapBannerBtnText}>Peta Lab →</Text>
+          <Text style={styles.mapBannerBtnText}>Peta Lab</Text>
         </View>
       </Pressable>
 

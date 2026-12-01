@@ -353,7 +353,7 @@ export default function PraktikanPresensiScreen() {
         <EmptyState
           title="Belum Ada Sesi Praktikum"
           message="Jadwal sesi praktikum belum tersedia di Firestore. Silakan periksa kembali nanti."
-          actionText="← Kembali ke Jadwal"
+          actionText="Kembali ke Jadwal"
           onAction={() => router.replace('/praktikan/jadwal')}
         />
       </View>
@@ -476,7 +476,7 @@ export default function PraktikanPresensiScreen() {
               }
             }}
             style={({ pressed }) => [styles.breadcrumbPill, pressed && styles.btnPressed]}>
-            <Text style={styles.breadcrumbText}>← Kembali ke Jadwal Praktikum</Text>
+            <Text style={styles.breadcrumbText}>Kembali ke Jadwal Praktikum</Text>
           </Pressable>
 
           {/* Header */}
@@ -612,7 +612,7 @@ export default function PraktikanPresensiScreen() {
                 accessibilityRole="button"
                 onPress={() => router.push('/praktikan/riwayat')}
                 style={styles.secondaryActionBtn}>
-                <Text style={styles.secondaryActionBtnText}>Lihat Riwayat & Izin →</Text>
+                <Text style={styles.secondaryActionBtnText}>Lihat Riwayat & Izin</Text>
               </Pressable>
             </View>
           ) : alreadyPresensi ? (
@@ -671,7 +671,7 @@ export default function PraktikanPresensiScreen() {
                     styles.secondaryActionBtn,
                     pressed && styles.btnPressed,
                   ]}>
-                  <Text style={styles.secondaryActionBtnText}>Lihat Tagihan Denda →</Text>
+                  <Text style={styles.secondaryActionBtnText}>Lihat Tagihan Denda</Text>
                 </Pressable>
               ) : null}
 
@@ -682,7 +682,7 @@ export default function PraktikanPresensiScreen() {
                   styles.secondaryActionBtn,
                   pressed && styles.btnPressed,
                 ]}>
-                <Text style={styles.secondaryActionBtnText}>Lihat Riwayat Kehadiran →</Text>
+                <Text style={styles.secondaryActionBtnText}>Lihat Riwayat Kehadiran</Text>
               </Pressable>
             </View>
           ) : hasActiveLeave ? (
@@ -697,7 +697,7 @@ export default function PraktikanPresensiScreen() {
                 accessibilityRole="button"
                 onPress={() => router.push('/praktikan/riwayat')}
                 style={styles.secondaryActionBtn}>
-                <Text style={styles.secondaryActionBtnText}>Cek Status Izin di Riwayat →</Text>
+                <Text style={styles.secondaryActionBtnText}>Cek Status Izin di Riwayat</Text>
               </Pressable>
             </View>
           ) : activeSession.status === 'belum-dibuka' ? (
@@ -715,7 +715,7 @@ export default function PraktikanPresensiScreen() {
                   })
                 }
                 style={styles.leaveShortcutBtn}>
-                <Text style={styles.leaveShortcutText}>Berhalangan Hadir? Ajukan Izin →</Text>
+                <Text style={styles.leaveShortcutText}>Berhalangan Hadir? Ajukan Izin</Text>
               </Pressable>
             </View>
           ) : activeSession.status === 'ditutup' ? (
@@ -854,7 +854,7 @@ export default function PraktikanPresensiScreen() {
                             onPress={() => {
                               openDeviceLocationSettings();
                             }}>
-                            <Text style={styles.qrErrorLink}>Buka Pengaturan Kamera →</Text>
+                            <Text style={styles.qrErrorLink}>Buka Pengaturan Kamera</Text>
                           </Pressable>
                         ) : null}
                       </View>

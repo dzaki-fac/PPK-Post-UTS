@@ -270,7 +270,7 @@ export default function PraktikanJadwalScreen() {
           </Text>
         </View>
         <View style={styles.izinBannerBtn}>
-          <Text style={styles.izinBannerBtnText}>Ajukan Izin →</Text>
+          <Text style={styles.izinBannerBtnText}>Ajukan Izin</Text>
         </View>
       </Pressable>
 
@@ -289,7 +289,7 @@ export default function PraktikanJadwalScreen() {
           </Text>
         </View>
         <View style={styles.mapBannerBtn}>
-          <Text style={styles.mapBannerBtnText}>Buka Peta →</Text>
+          <Text style={styles.mapBannerBtnText}>Buka Peta</Text>
         </View>
       </Pressable>
 
@@ -323,7 +323,7 @@ export default function PraktikanJadwalScreen() {
               Ketuk untuk memantau status persetujuan izin Anda.
             </Text>
           </View>
-          <Text style={styles.pendingStudentAction}>Cek Status →</Text>
+          <Text style={styles.pendingStudentAction}>Cek Status</Text>
         </Pressable>
       )}
 
@@ -361,7 +361,7 @@ export default function PraktikanJadwalScreen() {
           </Text>
           <Text style={styles.metricLbl}>Izin Disetujui</Text>
           <Text style={styles.metricDesc}>
-            {totalIzinMenunggu > 0 ? `${totalIzinMenunggu} Menunggu →` : 'Riwayat Izin'}
+            {totalIzinMenunggu > 0 ? `${totalIzinMenunggu} Menunggu ` : 'Riwayat Izin'}
           </Text>
         </Pressable>
 

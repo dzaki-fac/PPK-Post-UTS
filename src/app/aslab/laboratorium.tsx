@@ -588,7 +588,7 @@ export default function AslabLaboratoriumScreen() {
                 {gpsNotice ? <Text style={styles.gpsNoticeText}>{gpsNotice}</Text> : null}
                 {gpsNeedsSettings ? (
                   <Pressable onPress={() => void openDeviceLocationSettings()}>
-                    <Text style={styles.gpsSettingsLink}>Buka Pengaturan Lokasi →</Text>
+                    <Text style={styles.gpsSettingsLink}>Buka Pengaturan Lokasi</Text>
                   </Pressable>
                 ) : null}
 

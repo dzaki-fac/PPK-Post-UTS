@@ -249,7 +249,7 @@ export default function RekapAsistenScreen() {
 
           <View style={styles.toggleRow}>
             <Text style={styles.toggleText}>
-              {isExpanded ? 'Sembunyikan Roster Mahasiswa ▲' : 'Lihat Detail Roster Mahasiswa ▼'}
+              {isExpanded ? 'Sembunyikan Roster Mahasiswa' : 'Lihat Detail Roster Mahasiswa'}
             </Text>
           </View>
         </Pressable>
@@ -333,7 +333,7 @@ export default function RekapAsistenScreen() {
           </Text>
         </View>
         <View style={styles.moderasiBannerButton}>
-          <Text style={styles.moderasiBannerButtonText}>Buka Panel →</Text>
+          <Text style={styles.moderasiBannerButtonText}>Buka Panel</Text>
         </View>
       </Pressable>
 

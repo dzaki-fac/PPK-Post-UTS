@@ -170,7 +170,7 @@ export default function ModerasiIzinScreen() {
           }
         }}
         style={({ pressed }) => [styles.breadcrumbPill, pressed && styles.pressed]}>
-        <Text style={styles.breadcrumbText}>← Kembali ke Kelola Sesi</Text>
+        <Text style={styles.breadcrumbText}>Kembali ke Kelola Sesi</Text>
       </Pressable>
 
       <View style={styles.eyebrowRow}>

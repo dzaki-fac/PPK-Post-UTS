@@ -101,7 +101,7 @@ export function SesiCard({
               ) : null}
             </View>
             <View style={styles.actionHintWrap}>
-              <Text style={styles.actionHint}>Kelola sesi →</Text>
+              <Text style={styles.actionHint}>Kelola sesi</Text>
             </View>
           </View>
         ) : null}
@@ -184,7 +184,7 @@ export function SesiCard({
               styles.presensiCtaBtn,
               pressed && styles.presensiCtaBtnPressed,
             ]}>
-            <Text style={styles.presensiCtaText}>Buka Halaman Presensi →</Text>
+            <Text style={styles.presensiCtaText}>Buka Halaman Presensi</Text>
           </Pressable>
         </View>
       ) : null}

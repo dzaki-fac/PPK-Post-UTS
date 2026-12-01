@@ -221,7 +221,7 @@ function GoogleProfileModalContent({
               {submitting ? (
                 <ActivityIndicator color="#FFFFFF" size="small" />
               ) : (
-                <Text style={styles.submitBtnText}>Simpan & Masuk →</Text>
+                <Text style={styles.submitBtnText}>Simpan & Masuk</Text>
               )}
             </Pressable>
           </View>

@@ -235,7 +235,7 @@ export default function PengajuanIzinScreen() {
               }
             }}
             style={({ pressed }) => [styles.breadcrumbPill, pressed && styles.pressed]}>
-            <Text style={styles.breadcrumbText}>← Kembali ke Jadwal Praktikum</Text>
+            <Text style={styles.breadcrumbText}>Kembali ke Jadwal Praktikum</Text>
           </Pressable>
 
           {/* Header Layar */}
@@ -528,7 +528,7 @@ export default function PengajuanIzinScreen() {
                 router.replace('/praktikan/riwayat');
               }}
               style={styles.modalButton}>
-              <Text style={styles.modalButtonText}>Lihat di Tab Riwayat →</Text>
+              <Text style={styles.modalButtonText}>Lihat di Tab Riwayat</Text>
             </Pressable>
           </View>
         </View>

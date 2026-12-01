@@ -160,7 +160,7 @@ export default function PraktikanTagihanDetailScreen() {
           <EmptyState
             title="Tagihan Tidak Ditemukan"
             message="Data tagihan denda tidak ditemukan atau bukan milik akun Anda."
-            actionText="← Kembali ke Daftar Tagihan"
+            actionText="Kembali ke Daftar Tagihan"
             onAction={() => router.replace('/praktikan/tagihan' as Href)}
           />
         </View>
@@ -178,7 +178,7 @@ export default function PraktikanTagihanDetailScreen() {
           accessibilityRole="button"
           onPress={() => router.replace('/praktikan/tagihan' as Href)}
           style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}>
-          <Text style={styles.backBtnText}>← Semua Tagihan</Text>
+          <Text style={styles.backBtnText}>Semua Tagihan</Text>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -319,7 +319,7 @@ export default function PraktikanTagihanDetailScreen() {
                     Alasan: {payment.failureReason}
                   </Text>
                 ) : null}
-                <Text style={styles.attemptLink}>Pantau Status Transaksi →</Text>
+                <Text style={styles.attemptLink}>Pantau Status Transaksi</Text>
               </Pressable>
             ))}
           </View>

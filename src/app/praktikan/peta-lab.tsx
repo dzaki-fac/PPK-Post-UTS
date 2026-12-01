@@ -103,7 +103,7 @@ export default function PraktikanPetaLabScreen() {
                 router.replace('/praktikan/jadwal');
               }
             }}>
-            <Text style={styles.breadcrumbText}>← Kembali ke Jadwal</Text>
+            <Text style={styles.breadcrumbText}>Kembali ke Jadwal</Text>
           </Pressable>
 
           <View style={styles.headerTitleRow}>

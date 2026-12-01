@@ -189,7 +189,7 @@ export default function AslabPindahAnggotaScreen() {
           <Pressable
             style={({ pressed }) => [styles.backChip, pressed && styles.pressed]}
             onPress={() => router.replace('/aslab/anggota' as Href)}>
-            <Text style={styles.backChipText}>← Kembali ke Anggota Lab</Text>
+            <Text style={styles.backChipText}>Kembali ke Anggota Lab</Text>
           </Pressable>
 
           <Text style={styles.title}>Pindah Laboratorium Anggota</Text>
@@ -373,7 +373,7 @@ export default function AslabPindahAnggotaScreen() {
                         {tr.role.toUpperCase()} • {tr.memberId}
                       </Text>
                       <Text style={styles.historySub}>
-                        {fromNama} → {toNama} • {formatWib(tr.createdAt)}
+                        {fromNama} ke {toNama} • {formatWib(tr.createdAt)}
                       </Text>
                       {tr.reason ? <Text style={styles.historyReason}>Alasan: {tr.reason}</Text> : null}
                     </View>

@@ -440,7 +440,7 @@ export default function AslabAnggotaScreen() {
               <Pressable
                 style={({ pressed }) => [styles.btnNeutral, pressed && styles.pressed]}
                 onPress={() => router.push('/aslab/pindah-anggota' as Href)}>
-                <Text style={styles.btnNeutralText}>Pindah Anggota →</Text>
+                <Text style={styles.btnNeutralText}>Pindah Anggota</Text>
               </Pressable>
             </View>
 

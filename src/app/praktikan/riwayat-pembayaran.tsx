@@ -121,7 +121,7 @@ export default function PraktikanRiwayatPembayaranScreen() {
           accessibilityRole="button"
           onPress={() => router.replace('/praktikan/tagihan' as Href)}
           style={({ pressed }) => [styles.backBtn, pressed && styles.pressed]}>
-          <Text style={styles.backBtnText}>← Daftar Tagihan</Text>
+          <Text style={styles.backBtnText}>Daftar Tagihan</Text>
         </Pressable>
       </View>
 
@@ -211,7 +211,7 @@ export default function PraktikanRiwayatPembayaranScreen() {
             ? item.failureReason
             : `Order ID: ${item.id}`}
         </Text>
-        <Text style={styles.footerAction}>Cek Status →</Text>
+        <Text style={styles.footerAction}>Cek Status</Text>
       </View>
     </Pressable>
   );

@@ -194,7 +194,7 @@ export default function LoginScreen() {
                   {submitting ? (
                     <ActivityIndicator color="#FFFFFF" size="small" />
                   ) : (
-                    <Text style={styles.primaryBtnText}>Masuk ke Portal →</Text>
+                    <Text style={styles.primaryBtnText}>Masuk ke Portal</Text>
                   )}
                 </Pressable>
 
@@ -233,7 +233,7 @@ export default function LoginScreen() {
                   <Pressable
                     onPress={() => router.push('/register' as Href)}
                     hitSlop={8}>
-                    <Text style={styles.footerLink}>Daftar sekarang →</Text>
+                    <Text style={styles.footerLink}>Daftar sekarang</Text>
                   </Pressable>
                 </View>
               </View>

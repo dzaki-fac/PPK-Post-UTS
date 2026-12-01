@@ -212,7 +212,7 @@ export default function AslabImporLabScreen() {
       <Pressable
         style={({ pressed }) => [styles.backChip, pressed && styles.pressed]}
         onPress={() => router.replace('/aslab/laboratorium' as Href)}>
-        <Text style={styles.backChipText}>← Kembali ke Manajemen Lab</Text>
+        <Text style={styles.backChipText}>Kembali ke Manajemen Lab</Text>
       </Pressable>
 
       <Text style={styles.title}>Impor Laboratorium</Text>

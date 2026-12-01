@@ -30,7 +30,7 @@ export default function AsistenLokasiLabRedirectScreen() {
           <Pressable
             style={({ pressed }) => [styles.primaryBtn, pressed && styles.pressed]}
             onPress={() => router.replace('/asisten/jadwal' as Href)}>
-            <Text style={styles.primaryBtnText}>← Kembali ke Jadwal Sesi</Text>
+            <Text style={styles.primaryBtnText}>Kembali ke Jadwal Sesi</Text>
           </Pressable>
           <Pressable
             style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}

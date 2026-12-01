@@ -172,15 +172,15 @@ export function LabActivitySheet({
                     onPress={() => handleOpenSession(ongoingSession.id)}>
                     <Text style={styles.primaryButtonText}>
                       {ongoingSession.status === 'dibuka'
-                        ? 'Buka Form Presensi →'
-                        : 'Lihat Detail Sesi →'}
+                        ? 'Buka Form Presensi'
+                        : 'Lihat Detail Sesi'}
                     </Text>
                   </TouchableOpacity>
                 ) : (
                   <TouchableOpacity
                     style={[styles.primaryButton, { backgroundColor: accentColor }]}
                     onPress={() => handleOpenSession(ongoingSession.id)}>
-                    <Text style={styles.primaryButtonText}>Kelola Sesi Ini →</Text>
+                    <Text style={styles.primaryButtonText}>Kelola Sesi Ini</Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -234,7 +234,7 @@ export function LabActivitySheet({
                 style={[styles.secondaryButton, { borderColor: accentColor }]}
                 onPress={() => handleOpenSession(nextSession.id)}>
                 <Text style={[styles.secondaryButtonText, { color: accentColor }]}>
-                  Lihat Jadwal Lengkap →
+                  Lihat Jadwal Lengkap
                 </Text>
               </TouchableOpacity>
             </View>

@@ -257,7 +257,7 @@ export default function PraktikanRiwayatScreen() {
                 }
               }}
               style={({ pressed }) => [styles.linkWrap, pressed && styles.cardPressed]}>
-              <Text style={styles.linkText}>Lihat Berkas / Surat Pendukung →</Text>
+              <Text style={styles.linkText}>Lihat Berkas / Surat Pendukung</Text>
             </Pressable>
           ) : null}
         </View>
@@ -696,7 +696,7 @@ export default function PraktikanRiwayatScreen() {
                     });
                   }
                 }}>
-                <Text style={styles.modalSecondaryBtnText}>Lihat Detail Sesi →</Text>
+                <Text style={styles.modalSecondaryBtnText}>Lihat Detail Sesi</Text>
               </Pressable>
               <Pressable
                 style={styles.modalPrimaryBtn}

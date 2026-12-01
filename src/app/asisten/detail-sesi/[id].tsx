@@ -266,13 +266,13 @@ export default function DetailSesiAsprakScreen() {
       <View style={styles.container}>
         <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 12) }]}>
           <Pressable style={styles.backButton} onPress={handleBack} accessibilityRole="button">
-            <Text style={styles.backButtonText}>← Kembali ke Jadwal</Text>
+            <Text style={styles.backButtonText}>Kembali ke Jadwal</Text>
           </Pressable>
         </View>
         <EmptyState
           title="Sesi Tidak Ditemukan"
           message="Sesi praktikum yang Anda cari tidak terdaftar dalam jadwal Firestore."
-          actionText="← Kembali ke Jadwal"
+          actionText="Kembali ke Jadwal"
           onAction={handleBack}
         />
       </View>
@@ -284,13 +284,13 @@ export default function DetailSesiAsprakScreen() {
       <View style={styles.container}>
         <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 12) }]}>
           <Pressable style={styles.backButton} onPress={handleBack} accessibilityRole="button">
-            <Text style={styles.backButtonText}>← Kembali ke Jadwal</Text>
+            <Text style={styles.backButtonText}>Kembali ke Jadwal</Text>
           </Pressable>
         </View>
         <EmptyState
           title="Akses Lab Dibatasi"
           message="Anda tidak mengampu laboratorium ini. Asprak hanya dapat mengelola sesi pada laboratorium yang ditugaskan."
-          actionText="← Kembali ke Jadwal Saya"
+          actionText="Kembali ke Jadwal Saya"
           onAction={() => router.replace('/asisten/jadwal')}
         />
       </View>
@@ -302,7 +302,7 @@ export default function DetailSesiAsprakScreen() {
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.contentWrap}>
           <Pressable style={styles.backButton} onPress={handleBack} accessibilityRole="button">
-            <Text style={styles.backButtonText}>← Kembali ke Jadwal Praktikum</Text>
+            <Text style={styles.backButtonText}>Kembali ke Jadwal Praktikum</Text>
           </Pressable>
 
           <View style={styles.pageHeader}>

@@ -86,7 +86,7 @@ export default function AslabDashboardScreen() {
               accessibilityLabel="Buka Peta Laboratorium"
               onPress={() => router.push('/aslab/peta-lab' as Href)}
               style={({ pressed }) => [styles.mapShortcutBtn, pressed && styles.pressed]}>
-              <Text style={styles.mapShortcutText}>Peta Lab →</Text>
+              <Text style={styles.mapShortcutText}>Peta Lab</Text>
             </Pressable>
           </View>
         </View>
@@ -171,7 +171,7 @@ export default function AslabDashboardScreen() {
                   accessibilityRole="button"
                   onPress={() => router.push('/aslab/jadwal' as Href)}
                   style={({ pressed }) => [styles.inlineLinkBtn, pressed && styles.pressed]}>
-                  <Text style={styles.inlineLinkText}>Kelola Jadwal →</Text>
+                  <Text style={styles.inlineLinkText}>Kelola Jadwal</Text>
                 </Pressable>
               </View>
 

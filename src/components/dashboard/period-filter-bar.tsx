@@ -59,7 +59,7 @@ export function PeriodFilterBar({
           accessibilityLabel="Periode sebelumnya"
           onPress={() => onShiftPeriod(-1)}
           style={({ pressed }) => [styles.arrowBtn, pressed && styles.pressed]}>
-          <Text style={styles.arrowText}>←</Text>
+          <Text style={styles.arrowText}>‹</Text>
         </Pressable>
 
         <View style={styles.labelWrap}>
@@ -74,7 +74,7 @@ export function PeriodFilterBar({
           accessibilityLabel="Periode berikutnya"
           onPress={() => onShiftPeriod(1)}
           style={({ pressed }) => [styles.arrowBtn, pressed && styles.pressed]}>
-          <Text style={styles.arrowText}>→</Text>
+          <Text style={styles.arrowText}>›</Text>
         </Pressable>
 
         <Pressable

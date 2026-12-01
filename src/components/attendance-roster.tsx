@@ -129,7 +129,7 @@ export function AttendanceRoster({
               Ketuk untuk meninjau rekomendasi AI dan menetapkan persetujuan izin.
             </Text>
           </View>
-          <Text style={styles.izinBannerAction}>Periksa →</Text>
+          <Text style={styles.izinBannerAction}>Periksa</Text>
         </Pressable>
       ) : null}
 

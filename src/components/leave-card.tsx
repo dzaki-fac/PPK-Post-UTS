@@ -111,7 +111,7 @@ export function LeaveCard({
               }
             }}
             style={({ pressed }) => [styles.linkWrap, pressed && styles.pressed]}>
-            <Text style={styles.linkText}>Lihat Berkas Lampiran / Surat Bukti →</Text>
+            <Text style={styles.linkText}>Lihat Berkas Lampiran / Surat Bukti</Text>
           </Pressable>
         ) : null}
       </View>

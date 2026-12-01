@@ -98,7 +98,7 @@ export default function AsistenPetaLabScreen() {
                 router.replace('/asisten/jadwal');
               }
             }}>
-            <Text style={styles.breadcrumbText}>← Kembali ke Kelola Sesi</Text>
+            <Text style={styles.breadcrumbText}>Kembali ke Kelola Sesi</Text>
           </Pressable>
 
           <View style={styles.headerTitleRow}>

@@ -137,7 +137,7 @@ export default function RegisterScreen() {
                 onPress={handleBackToLogin}
                 accessibilityRole="button">
                 <Text style={styles.backBreadcrumbText}>
-                  ← Kembali ke Halaman Masuk
+                 Kembali ke Halaman Masuk
                 </Text>
               </Pressable>
 
@@ -352,7 +352,7 @@ export default function RegisterScreen() {
                   {submitting ? (
                     <ActivityIndicator color="#FFFFFF" size="small" />
                   ) : (
-                    <Text style={styles.primaryBtnText}>Daftar Akun →</Text>
+                    <Text style={styles.primaryBtnText}>Daftar Akun</Text>
                   )}
                 </Pressable>
 
@@ -394,7 +394,7 @@ export default function RegisterScreen() {
                         styles.footerLink,
                         !isPraktikan && styles.textAsisten,
                       ]}>
-                      Masuk di sini →
+                      Masuk di sini
                     </Text>
                   </Pressable>
                 </View>

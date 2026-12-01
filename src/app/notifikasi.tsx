@@ -157,7 +157,7 @@ export default function NotifikasiScreen() {
           onPress={() => router.back()}
           accessibilityRole="button"
           accessibilityLabel="Kembali">
-          <Text style={styles.backText}>← Kembali</Text>
+          <Text style={styles.backText}>Kembali</Text>
         </Pressable>
         <View style={styles.headerTitleWrap}>
           <Text style={styles.headerTitle}>Pusat Notifikasi</Text>

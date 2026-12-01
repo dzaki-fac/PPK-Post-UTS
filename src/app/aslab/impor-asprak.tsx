@@ -191,7 +191,7 @@ export default function AslabImporAsprakScreen() {
       <Pressable
         style={({ pressed }) => [styles.backChip, pressed && styles.pressed]}
         onPress={() => router.replace('/aslab/anggota' as Href)}>
-        <Text style={styles.backChipText}>← Kembali ke Anggota Lab</Text>
+        <Text style={styles.backChipText}>Kembali ke Anggota Lab</Text>
       </Pressable>
 
       <Text style={styles.title}>Impor Asprak</Text>

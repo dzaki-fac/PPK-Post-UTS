@@ -79,7 +79,7 @@ export default function TestAiScreen() {
               else router.replace('/');
             }}
             style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
-            <Text style={styles.backButtonText}>← Kembali</Text>
+            <Text style={styles.backButtonText}>Kembali</Text>
           </Pressable>
           <Text style={styles.headerTag}>Offline On-Device AI</Text>
         </View>

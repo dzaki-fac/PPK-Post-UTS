@@ -13,7 +13,7 @@ Untuk mempermudah pemahaman arsitektur dan kolaborasi pengembang, dokumentasi pr
 | Berkas | Fokus Utama | Tautan |
 |---|---|:---:|
 | **`DESIGN.md`** | **Single Source of Truth Desain:** Token warna resmi 3 peran (`#EA580C`, `#0D9488`, `#4F46E5`), navbar 2 baris responsif, ukuran seragam pill `← Kembali ...`, kontrol peta rapi, serta larangan emoji & titik bulat status dekoratif (*anti-slop*). | [Baca DESIGN.md](./DESIGN.md) |
-| **`SRS.md`** | **Spesifikasi Kebutuhan Sprint 1:** Antarmuka, tata letak Flexbox, navigasi Expo Router, simulasi alur asisten & praktikan, serta state runtime in-memory. | [Baca SRS.md](./SRS.md) |
+| **`SRS.md`** | **Spesifikasi Kebutuhan Sprint 1:** Antarmuka, tata letak Flexbox, navigasi Expo Router, simulasi alur asisten & praktikan, state runtime in-memory, dan pembagian tugas 2 programmer. | [Baca SRS.md](./SRS.md) |
 | **`SRS2.md`** | **Spesifikasi Kebutuhan Sprint 2:** Integrasi Firebase Authentication multi-metode, Cloud Firestore real-time, modul pengajuan izin, klasifikasi AI Model EDOM, dan pembagian tugas 2 programmer. | [Baca SRS2.md](./SRS2.md) |
 | **`SRS3.md`** | **Spesifikasi Kebutuhan Sprint 3:** Validasi lokasi presensi (*geofencing*) & QR Code, pengelolaan koordinat lab, peta laboratorium interaktif + live tracking & rute, push notification berbasis peristiwa, serta ketahanan perangkat. | [Baca SRS3.md](./SRS3.md) |
 | **`SRS4.md`** | **Spesifikasi Kebutuhan Sprint 4:** Pemisahan peran **Aslab** & **Asprak**, 3 alur *bulk/single insert* terpisah (lab, praktikan, asprak) + template & daftar tinjauan, pemindahan anggota, dashboard keberlangsungan lab, keterlambatan (*grace period*) & denda tetap, integrasi **Midtrans Sandbox** via backend tepercaya, serta notifikasi & riwayat pembayaran. | [Baca SRS4.md](./SRS4.md) |
@@ -311,7 +311,16 @@ npm --prefix functions run build
 
 ## 7. Status Integrasi & Kolaborasi Git
 
-### A. Sprint 2 (Firebase, AI EDOM & Role Portal — Selesai & Terintegrasi)
+### A. Sprint 1 (Antarmuka, Navigasi & Alur Praktikum In-Memory — Selesai & Teruji)
+
+| No | Modul / Fitur | Programmer Penanggung Jawab | Status Integrasi | Keterangan Hasil |
+|---|---|:---:|:---:|---|
+| 1 | **Portal Peran, RoleHeader & State Runtime (`PraktikumContext`)** | Programmer 1 | **Selesai (100%)** | Pemilihan peran/identitas dummy, modal `Ganti Akun`, token tema `DESIGN.md`, dan sinkronisasi state in-memory. |
+| 2 | **Portal Praktikan (Jadwal, Presensi Kode 4 Digit & Riwayat)** | Programmer 1 | **Selesai (100%)** | Filter status & `Kelas Saya`, validasi kesesuaian kelas, anti-duplikasi presensi, serta riwayat kehadiran WIB. |
+| 3 | **Portal Asisten (CRUD Sesi, Buka/Tutup/Reopen & Roster)** | Programmer 2 | **Selesai (100%)** | Tambah/edit/hapus sesi, kontrol buka/tutup/buka kembali sesi dengan `ConfirmationModal`, dan rekap roster kelas. |
+| 4 | **Master Data Pengguna (CRUD Praktikan & Asisten)** | Programmer 2 | **Selesai (100%)** | Pengelolaan daftar praktikan (NIM 14 digit & kelas) dan asisten lab beserta pencarian instan. |
+
+### B. Sprint 2 (Firebase, AI EDOM & Role Portal — Selesai & Terintegrasi)
 
 | No | Modul / Fitur | Programmer Penanggung Jawab | Status Integrasi | Keterangan Hasil |
 |---|---|:---:|:---:|---|
@@ -328,7 +337,7 @@ npm --prefix functions run build
 | 11 | **Rekapitulasi Presensi & Izin** | Programmer 2 | **Selesai (100%)** | Mahasiswa izin berstatus disetujui tercatat resmi izin (bukan alpa). |
 | 12 | **Proteksi Saling Kunci & Auto-Close Sesi 2 Jam** | Programmer 2 | **Selesai (100%)** | Sesi otomatis ditutup setelah jadwal selesai / 2 jam sejak `openedAt` (khusus sesi yang dibuka setelah jam jadwal selesai, diberi durasi 2 jam dari `openedAt` agar presensi susulan/uji coba tetap berjalan), serta pencegahan tumpang tindih izin & presensi. |
 
-### B. Sprint 3 (Geofencing, Peta Lab Interaktif & Push Notification — Selesai & Terintegrasi di `main`)
+### C. Sprint 3 (Geofencing, Peta Lab Interaktif & Push Notification — Selesai & Terintegrasi di `main`)
 
 | No | Modul / Fitur | Programmer Penanggung Jawab | Status Integrasi | Keterangan Hasil |
 |---|---|:---:|:---:|---|
@@ -338,7 +347,7 @@ npm --prefix functions run build
 | 4 | **Push Notification Berbasis Peristiwa (FCM/Expo)** | Programmer 3 | **Selesai (100%)** | Notifikasi real-time saat sesi dibuka/dimulai, jadwal berubah, dan izin diputuskan, plus Pusat Notifikasi `/notifications`. |
 | 5 | **Ketahanan Izin, Kondisi Perangkat & Rules RBAC** | Programmer 3 | **Selesai (100%)** | Penanganan izin ditolak, GPS nonaktif, lokasi belum tersedia, mode offline (`NetInfo`), dan pembaruan `firestore.rules`. |
 
-### C. Sprint 4 (Aslab, Dashboard Lab, Denda & Midtrans Sandbox — Selesai & Terintegrasi di `main`)
+### D. Sprint 4 (Aslab, Dashboard Lab, Denda & Midtrans Sandbox — Selesai & Terintegrasi di `main`)
 
 | No | Modul / Fitur | Programmer Penanggung Jawab | Branch Git | Status | Keterangan Hasil |
 |---|---|:---:|---|:---:|---|

@@ -4,7 +4,8 @@
 **Institusi:** Departemen Informatika, Fakultas Sains dan Matematika, Universitas Diponegoro (UNDIP)  
 **Mata Praktikum:** Praktikum Pengembangan Platform Khusus (PPK)  
 **Platform Target:** Android (Expo Go & Production Build), iOS, dan Web Browser modern.  
-**Teknologi Utama:** React Native, Expo SDK 57, Expo Router, React Context State Management.
+**Teknologi Utama:** React Native, Expo SDK 57, Expo Router, React Context State Management.  
+**Strategi Kolaborasi:** Pembagian kerja paralel menjadi 2 sub-tim pengembang independen (**Programmer 1** dan **Programmer 2**) berbasis kontrak bersama `PraktikumContext` dan `DESIGN.md`.
 
 ---
 
@@ -179,7 +180,26 @@ Aplikasi menerapkan pola navigasi ketat untuk mencegah kebuntuan antarmuka (*dea
 
 ---
 
-## 6. Skenario Pengujian & Evaluasi Alur Praktikum
+## 6. Pembagian Tugas Pengembang (Programmer 1 & Programmer 2)
+
+Agar pengembangan Sprint 1 berjalan paralel tanpa konflik berkas maupun logika, pekerjaan dibagi menjadi dua tanggung jawab independen dengan kontrak bersama pada `PraktikumContext` (`src/context/praktikum-context.tsx`):
+
+| No | Modul / Fitur | Programmer | Berkas yang Dimiliki / Diubah | Spesifikasi Logika Kunci | Kriteria Lolos (Definition of Done) |
+|---|---|---|---|:---|---|
+| 1 | **Portal Pemilihan Peran, Navigasi & Header Universal** | **Programmer 1** | - `src/app/_layout.tsx`<br>- `src/app/index.tsx`<br>- `src/components/role-header.tsx` | • Portal pemilihan peran (*Praktikan* / *Asisten*) dan pemilihan akun dummy.<br>• Modal `Ganti Akun` & kembali ke portal utama tanpa reload.<br>• Navigasi dasar Expo Router & safe-area layout. | Pengguna dapat memilih peran/akun dan beralih akun dengan lancar dari navbar atas. |
+| 2 | **State Runtime In-Memory, Data Dummy & Komponen Bersama** | **Programmer 1** | - `src/context/praktikum-context.tsx`<br>- `src/data/`<br>- `src/constants/theme.ts`<br>- `src/components/sesi-card.tsx`<br>- `src/components/status-badge.tsx`<br>- `src/components/empty-state.tsx`<br>- `src/components/confirmation-modal.tsx` | • State runtime in-memory untuk sesi, presensi, daftar praktikan, dan asisten.<br>• Token warna `DESIGN.md` (`#EA580C` Praktikan, `#0D9488` Asisten), anti-slop tanpa emoji.<br>• Komponen kartu sesi, badge status, empty state, dan modal konfirmasi. | Seluruh aksi asisten dan praktikan langsung tersinkron di memori aplikasi saat berjalan. |
+| 3 | **Portal Praktikan (Jadwal, Presensi & Riwayat Pribadi)** | **Programmer 1** | - `src/app/praktikan/_layout.tsx`<br>- `src/app/praktikan/jadwal.tsx`<br>- `src/app/praktikan/detail-sesi/[id].tsx`<br>- `src/app/praktikan/riwayat.tsx` | • Daftar jadwal dengan filter status (`Semua`, `Dibuka`, `Belum Dibuka`, `Ditutup`) & `Kelas Saya`.<br>• Form presensi kode 4 digit, validasi kesesuaian kelas & anti-duplikasi (`FR-09`, `FR-10`).<br>• Riwayat kehadiran pribadi & persentase keaktifan (`FR-12`). | Praktikan hanya bisa presensi 1x saat sesi `dibuka` dengan kode & kelas sesuai, lalu tercatat di Riwayat. |
+| 4 | **Portal Asisten & Kontrol Siklus Sesi (CRUD, Buka/Tutup/Reopen)** | **Programmer 2** | - `src/app/asisten/_layout.tsx`<br>- `src/app/asisten/jadwal.tsx`<br>- `src/app/asisten/detail-sesi/[id].tsx` | • Route guard Asisten & 4 kartu metrik ringkasan (`FR-03.1`).<br>• Modal `+ Tambah Sesi` (auto-generate kode 4 digit & redirect ke detail sesi).<br>• Kontrol **Buka Sesi**, **Tutup Sesi**, **Buka Kembali Sesi**, **Edit**, dan **Hapus Sesi** dengan `ConfirmationModal` (`FR-04` s.d. `FR-08`). | Asisten dapat membuat, membuka, menyunting, menutup, membuka kembali, dan menghapus sesi secara konsisten. |
+| 5 | **Roster Kehadiran Kelas & Rekap Asisten** | **Programmer 2** | - `src/app/asisten/detail-sesi/[id].tsx`<br>- `src/app/asisten/rekap.tsx` | • Roster seluruh mahasiswa kelas pada sesi terkait (pemisahan **Hadir** + jam WIB vs **Belum Hadir**).<br>• Filter tab roster: `Semua`, `Hadir`, dan `Belum Hadir` (`FR-11`). | Perubahan presensi oleh praktikan langsung terlihat pada roster detail sesi dan rekap asisten. |
+| 6 | **Pengelolaan Data Master Pengguna (CRUD Praktikan & Asisten)** | **Programmer 2** | - `src/app/asisten/mahasiswa.tsx` | • Tab switcher kelola **Praktikan** dan **Asisten Lab**.<br>• Modal tambah/edit/hapus praktikan (NIM 14 digit, Kelas A/B) & asisten (minimal 1 asisten aktif) (`FR-13`).<br>• Search bar instan & filter kelas yang tersinkron ke portal utama. | Data praktikan dan asisten yang ditambah/diubah/dihapus langsung tercermin di portal login & roster. |
+
+### Kontrak Antarmuka Bersama (Sprint 1)
+- **Penyedia (`PraktikumContext` — Programmer 1):** Menyediakan hook `usePraktikum()` berisi daftar `sesiList`, `presensiList`, `daftarPraktikan`, `daftarAsisten`, akun aktif, serta mutator (`tambahSesi`, `ubahStatusSesi`, `suntingSesi`, `hapusSesi`, `catatPresensi`, dan CRUD master pengguna).
+- **Pengonsumsi (Programmer 2):** Menggunakan `usePraktikum()` pada seluruh layar `/asisten/*` tanpa menduplikasi state lokal, sehingga perubahan di Portal Asisten langsung konsisten dengan Portal Praktikan.
+
+---
+
+## 7. Skenario Pengujian & Evaluasi Alur Praktikum
 
 Untuk mendemonstrasikan pemenuhan seluruh kriteria Sprint 1, jalankan skenario berikut:
 

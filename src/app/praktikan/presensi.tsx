@@ -646,7 +646,7 @@ export default function PraktikanPresensiScreen() {
                   : 'Anda Sudah Melakukan Presensi'}
               </Text>
               <Text style={styles.verifiedSub}>
-                Kehadiran tercatat pada {attendanceRecord?.waktuKehadiran ?? '-'} â€¢{' '}
+                Kehadiran tercatat pada {attendanceRecord?.waktuKehadiran ?? '-'} •{' '}
                 {attendanceRecord?.lateness?.evaluatedBy === 'server'
                   ? 'Terverifikasi Server'
                   : 'Memverifikasi status di server...'}

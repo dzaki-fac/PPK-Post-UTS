@@ -109,9 +109,6 @@ export default function PraktikanPetaLabScreen() {
           <View style={styles.headerTitleRow}>
             <View style={styles.headerTitleCol}>
               <Text style={styles.screenTitle}>Peta Laboratorium</Text>
-              <Text style={styles.screenSubtitle}>
-                Departemen Informatika FSM UNDIP • Pantau Sesi & Posisi Fisik
-              </Text>
             </View>
 
             <View style={styles.liveIndicatorBadge}>

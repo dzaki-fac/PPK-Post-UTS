@@ -104,9 +104,6 @@ export default function AsistenPetaLabScreen() {
           <View style={styles.headerTitleRow}>
             <View style={styles.headerTitleCol}>
               <Text style={styles.screenTitle}>Monitoring Peta Laboratorium</Text>
-              <Text style={styles.screenSubtitle}>
-                Departemen Informatika FSM UNDIP • Status Real-Time Ruang & Sesi
-              </Text>
             </View>
 
             <View style={styles.liveIndicatorBadge}>

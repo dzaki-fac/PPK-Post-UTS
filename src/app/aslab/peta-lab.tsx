@@ -102,9 +102,6 @@ export default function AslabPetaLabScreen() {
           <View style={styles.headerTitleRow}>
             <View style={styles.headerTitleCol}>
               <Text style={styles.screenTitle}>Peta Laboratorium Aslab</Text>
-              <Text style={styles.screenSubtitle}>
-                Departemen Informatika FSM UNDIP • Pantauan Persebaran & Aktivitas Real-Time
-              </Text>
             </View>
 
             <View style={styles.liveIndicatorBadge}>

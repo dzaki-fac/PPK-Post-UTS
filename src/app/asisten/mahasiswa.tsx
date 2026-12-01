@@ -141,9 +141,6 @@ export default function AsprakKelasSayaScreen() {
       </View>
 
       <Text style={styles.screenTitle}>Daftar Praktikan Lab Diampu</Text>
-      <Text style={styles.screenSubtitle}>
-        Daftar praktikan pada laboratorium yang Anda ampu.
-      </Text>
 
       <View style={styles.metricsGrid}>
         <View style={styles.metricCard}>

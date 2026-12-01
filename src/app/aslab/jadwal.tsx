@@ -296,9 +296,6 @@ export default function AslabJadwalScreen() {
       <View style={styles.titleRow}>
         <View style={styles.titleWrap}>
           <Text style={styles.screenTitle}>Jadwal Sesi Laboratorium</Text>
-          <Text style={styles.screenSubtitle}>
-            Buat, perbarui, atau hapus jadwal sesi praktikum dan tautkan langsung ke laboratorium terkait.
-          </Text>
         </View>
         <Pressable
           accessibilityRole="button"

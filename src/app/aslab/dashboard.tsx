@@ -77,9 +77,6 @@ export default function AslabDashboardScreen() {
           <View style={styles.titleRow}>
             <View style={styles.titleWrap}>
               <Text style={styles.screenTitle}>Dashboard Keberlangsungan Lab</Text>
-              <Text style={styles.screenSubtitle}>
-                Pantau aktivitas praktikum seluruh laboratorium, status pelaksanaan sesi, riwayat kegiatan, dan ringkasan denda.
-              </Text>
             </View>
             <Pressable
               accessibilityRole="button"

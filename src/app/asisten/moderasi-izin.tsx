@@ -180,9 +180,6 @@ export default function ModerasiIzinScreen() {
       </View>
 
       <Text style={styles.headerTitle}>Moderasi Izin Praktikum</Text>
-      <Text style={styles.headerSubtitle}>
-        Tinjau dan tetapkan persetujuan permohonan izin praktikan.
-      </Text>
 
       {actionError ? (
         <View style={{ backgroundColor: '#FEE2E2', borderColor: '#FECACA', borderWidth: 1, borderRadius: 12, padding: 12 }}>

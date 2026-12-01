@@ -15,7 +15,6 @@ import { EmptyState } from '@/components/empty-state';
 import { SesiCard } from '@/components/sesi-card';
 import { useAuth } from '@/context/auth-context';
 import { normalizeClassCode, subscribeAllAttendances } from '@/services/attendance-service';
-import { buildFallbackDefaultLabs, subscribeLabs } from '@/services/lab-service';
 import { LeaveRequestDocument, subscribeLeaveRequests } from '@/services/leave-service';
 import {
   isSessionExpired,
@@ -25,7 +24,6 @@ import {
 } from '@/services/session-service';
 import {
   AttendanceDocument,
-  LabLocationDocument,
   SessionDocument,
   SessionStatus,
 } from '@/types/praktikum';
@@ -36,7 +34,6 @@ type ClassFilterType = 'semua' | 'A' | 'B';
 export default function JadwalAsprakScreen() {
   const { userDoc } = useAuth();
   const [sesiList, setSesiList] = useState<SessionDocument[]>([]);
-  const [labs, setLabs] = useState<LabLocationDocument[]>([]);
   const [attendances, setAttendances] = useState<AttendanceDocument[]>([]);
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequestDocument[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(true);
@@ -66,11 +63,6 @@ export default function JadwalAsprakScreen() {
             { autoCloseExpired: true }
           );
 
-    const unsubLabs = subscribeLabs(
-      (items) => setLabs(items.length > 0 ? items : buildFallbackDefaultLabs()),
-      () => setLabs(buildFallbackDefaultLabs())
-    );
-
     const unsubAttendances = subscribeAllAttendances((items) => {
       setAttendances(items);
     });
@@ -81,7 +73,6 @@ export default function JadwalAsprakScreen() {
 
     return () => {
       unsubSessions();
-      unsubLabs();
       unsubAttendances();
       unsubLeaves();
     };
@@ -117,13 +108,6 @@ export default function JadwalAsprakScreen() {
       ).length,
     [leaveRequests, assignedLabIds.length, scopedSessionIds]
   );
-
-  const assignedLabLabels = useMemo(() => {
-    if (assignedLabIds.length === 0) return 'Semua Lab';
-    const matched = labs.filter((l) => assignedLabIds.includes(l.id));
-    if (matched.length === 0) return `${assignedLabIds.length} Laboratorium`;
-    return matched.map((l) => l.nama).join(', ');
-  }, [assignedLabIds, labs]);
 
   const statusScopedSesiList = useMemo(() => {
     if (filter === 'semua') return sesiList;
@@ -192,15 +176,6 @@ export default function JadwalAsprakScreen() {
 
       <View style={styles.titleBlock}>
         <Text style={styles.headerTitle}>Pelaksanaan Sesi Praktikum</Text>
-        <Text style={styles.headerSubtitle}>
-          Buka sesi saat praktikum dimulai, pantau dan kelola presensi mahasiswa, serta tutup sesi setelah selesai.
-        </Text>
-        <View style={styles.scopePill}>
-          <Text style={styles.scopePillText}>
-            Lab Diampu: {assignedLabLabels}
-            {userDoc?.kelas ? ` • Fokus Kelas ${userDoc.kelas}` : ''}
-          </Text>
-        </View>
       </View>
 
       <View style={styles.metricsGrid}>

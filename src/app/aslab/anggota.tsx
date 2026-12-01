@@ -417,9 +417,6 @@ export default function AslabAnggotaScreen() {
         ListHeaderComponent={
           <View style={styles.headerBlock}>
             <Text style={styles.screenTitle}>Anggota Laboratorium</Text>
-            <Text style={styles.screenSubtitle}>
-              Kelola praktikan dan asprak per laboratorium, lakukan impor massal terpisah, serta pindahkan anggota antar-lab.
-            </Text>
 
             <View style={styles.quickActionGrid}>
               <Pressable

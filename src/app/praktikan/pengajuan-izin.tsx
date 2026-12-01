@@ -247,9 +247,6 @@ export default function PengajuanIzinScreen() {
             </View>
 
             <Text style={styles.title}>Pengajuan Izin Praktikum</Text>
-            <Text style={styles.subtitle}>
-              Ajukan permohonan ketidakhadiran untuk sesi praktikum Anda.
-            </Text>
           </View>
 
           {/* 3. Kartu Identitas Praktikan */}

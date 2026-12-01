@@ -7,8 +7,8 @@ import { RoleHeader } from '@/components/role-header';
 import {
   TabCalendarIcon,
   TabChartIcon,
+  TabDocumentIcon,
   TabMapIcon,
-  TabModerationIcon,
   TabUsersIcon,
 } from '@/components/tab-icons';
 import { useAuth } from '@/context/auth-context';
@@ -101,7 +101,7 @@ export default function AsistenLayout() {
             title: 'Moderasi Izin',
             tabBarLabel: 'Izin',
             tabBarIcon: ({ color, focused }) => (
-              <TabModerationIcon color={color} focused={focused} />
+              <TabDocumentIcon color={color} focused={focused} />
             ),
           }}
         />

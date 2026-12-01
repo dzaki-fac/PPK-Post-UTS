@@ -487,9 +487,6 @@ export default function PraktikanPresensiScreen() {
               </View>
             </View>
             <Text style={styles.pageTitle}>Halaman Presensi Praktikum</Text>
-            <Text style={styles.pageSubtitle}>
-              Kehadiran hanya dicatat jika perangkat Anda berada di dalam radius laboratorium dan sesi sedang dibuka
-            </Text>
           </View>
 
           {!device.isOnline ? (

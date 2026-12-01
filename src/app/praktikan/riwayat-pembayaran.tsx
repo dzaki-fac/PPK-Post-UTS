@@ -112,10 +112,6 @@ export default function PraktikanRiwayatPembayaranScreen() {
         <View style={styles.bannerLeft}>
           <Text style={styles.bannerEyebrow}>RIWAYAT TRANSAKSI</Text>
           <Text style={styles.bannerTitle}>Riwayat Pembayaran Denda</Text>
-          <Text style={styles.bannerSubtitle}>
-            Catatan seluruh percobaan transaksi Midtrans Snap beserta status
-            verifikasi dari server.
-          </Text>
         </View>
         <Pressable
           accessibilityRole="button"

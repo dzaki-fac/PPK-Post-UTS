@@ -323,10 +323,6 @@ export default function PraktikanRiwayatScreen() {
       </View>
 
       <Text style={styles.headerTitle}>Riwayat & Izin Praktikum</Text>
-      <Text style={styles.headerSubtitle}>
-        Daftar kehadiran presensi dan pemantauan status permohonan izin untuk{' '}
-        {userDoc?.nama ?? user?.displayName ?? currentPraktikan?.nama ?? 'Praktikan'}
-      </Text>
 
       {/* Segmented Switcher Navigasi: Presensi vs Permohonan Izin */}
       <View style={styles.segmentedContainer}>

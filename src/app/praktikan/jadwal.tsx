@@ -247,15 +247,6 @@ export default function PraktikanJadwalScreen() {
       </View>
 
       <Text style={styles.headerTitle}>Jadwal Praktikum</Text>
-      <Text style={styles.headerSubtitle}>
-        Pilih sesi praktikum untuk mengisi presensi atau melihat detail materi.
-      </Text>
-      <View style={styles.scopePill}>
-        <Text style={styles.scopePillText}>
-          Lab Terdaftar: {studentLabName}
-          {studentClass ? ` • Kelas ${studentClass}` : ''}
-        </Text>
-      </View>
 
       {/* Banner Ajukan Izin */}
       <Pressable

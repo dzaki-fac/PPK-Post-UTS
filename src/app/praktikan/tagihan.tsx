@@ -118,9 +118,6 @@ export default function PraktikanTagihanScreen() {
         <View style={styles.bannerLeft}>
           <Text style={styles.bannerEyebrow}>TAGIHAN & PEMBAYARAN</Text>
           <Text style={styles.bannerTitle}>Tagihan Denda Keterlambatan</Text>
-          <Text style={styles.bannerSubtitle}>
-            Pantau tagihan denda keterlambatan sesi praktikum dan selesaikan pembayaran.
-          </Text>
         </View>
         <Pressable
           accessibilityRole="button"

@@ -316,9 +316,6 @@ export default function RekapAsistenScreen() {
       </View>
 
       <Text style={styles.headerTitle}>Rekapitulasi Presensi</Text>
-      <Text style={styles.headerSubtitle}>
-        Pantau ringkasan kehadiran mahasiswa per sesi praktikum dan periksa roster kelas
-      </Text>
 
       {/* Banner Menuju Panel Moderasi Izin */}
       <Pressable

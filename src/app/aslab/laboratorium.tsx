@@ -372,9 +372,6 @@ export default function AslabLaboratoriumScreen() {
         ListHeaderComponent={
           <View style={styles.headerBlock}>
             <Text style={styles.screenTitle}>Manajemen Laboratorium</Text>
-            <Text style={styles.screenSubtitle}>
-              Kelola lokasi GPS, radius validasi presensi, toleransi keterlambatan, dan nominal denda tetap per laboratorium.
-            </Text>
 
             <View style={styles.topButtonRow}>
               <Pressable

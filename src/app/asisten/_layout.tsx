@@ -79,10 +79,13 @@ export default function AsistenLayout() {
           }}
         />
         <Tabs.Screen
-          name="lokasi-lab"
+          name="mahasiswa"
           options={{
-            href: null,
-            title: 'Lokasi Laboratorium',
+            title: 'Kelas Saya',
+            tabBarLabel: 'Kelas',
+            tabBarIcon: ({ color, focused }) => (
+              <TabUsersIcon color={color} focused={focused} />
+            ),
           }}
         />
         <Tabs.Screen
@@ -116,13 +119,10 @@ export default function AsistenLayout() {
           }}
         />
         <Tabs.Screen
-          name="mahasiswa"
+          name="lokasi-lab"
           options={{
-            title: 'Kelas Saya',
-            tabBarLabel: 'Kelas',
-            tabBarIcon: ({ color, focused }) => (
-              <TabUsersIcon color={color} focused={focused} />
-            ),
+            href: null,
+            title: 'Lokasi Laboratorium',
           }}
         />
         <Tabs.Screen

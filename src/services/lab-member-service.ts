@@ -416,8 +416,8 @@ export async function upsertSingleLabMember(params: {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLower)) {
     throw new Error('Format email tidak valid.');
   }
-  if (params.role === 'praktikan' && (!cleanNim || !/^\d{8,20}$/.test(cleanNim))) {
-    throw new Error('NIM praktikan wajib berupa 8-20 digit angka.');
+  if (params.role === 'praktikan' && (!cleanNim || !/^\d{14}$/.test(cleanNim))) {
+    throw new Error('NIM praktikan wajib berupa 14 digit angka.');
   }
 
   let matchedUid: string | null = null;

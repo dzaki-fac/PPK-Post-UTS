@@ -353,8 +353,19 @@ export default function AslabLaboratoriumScreen() {
 
   return (
     <View style={styles.root}>
+      <View style={styles.stickySearchWrap}>
+        <TextInput
+          style={styles.searchInput}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Cari nama lab, kode lab, atau gedung..."
+          placeholderTextColor="#94A3B8"
+        />
+      </View>
       <FlatList
         data={filteredLabs}
+        keyboardShouldPersistTaps="handled"
+        removeClippedSubviews={false}
         keyExtractor={(item) => item.id}
         renderItem={renderLabCard}
         contentContainerStyle={styles.listContent}
@@ -431,14 +442,6 @@ export default function AslabLaboratoriumScreen() {
                 );
               })}
             </ScrollView>
-
-            <TextInput
-              style={styles.searchInput}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder="Cari nama lab, kode lab, atau gedung..."
-              placeholderTextColor="#94A3B8"
-            />
           </View>
         }
         ListEmptyComponent={
@@ -719,6 +722,14 @@ export default function AslabLaboratoriumScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F8FAFC' },
+  stickySearchWrap: {
+    maxWidth: 960,
+    width: '100%',
+    alignSelf: 'center',
+    paddingHorizontal: Platform.OS === 'web' ? 20 : 14,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
   listContent: {
     maxWidth: 960,
     width: '100%',

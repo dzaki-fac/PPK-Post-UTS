@@ -69,7 +69,7 @@ export const IMPORT_TEMPLATES: Record<ImportBatchType, TemplateDefinition> = {
     baseFileName: 'template-impor-praktikan',
     title: 'Template Impor Praktikan',
     columns: [
-      { key: 'nim', required: true, description: 'NIM mahasiswa numerik 8-20 digit (unik per mata kuliah)', example: '24060123140001' },
+      { key: 'nim', required: true, description: 'NIM mahasiswa numerik 14 digit (unik per mata kuliah)', example: '24060123140001' },
       { key: 'nama', required: true, description: 'Nama lengkap mahasiswa', example: 'Bima Pratama' },
       { key: 'email', required: true, description: 'Email mahasiswa (kunci auto-link akun)', example: 'bima@students.undip.ac.id' },
       { key: 'kode_lab', required: false, description: 'Opsional; jika kosong memakai lab tujuan terpilih', example: 'PPK-LAB-1' },

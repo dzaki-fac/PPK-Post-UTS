@@ -158,14 +158,6 @@ export default function AsprakKelasSayaScreen() {
         </View>
       </View>
 
-      <TextInput
-        style={styles.searchInput}
-        value={searchQuery}
-        onChangeText={setSearchQuery}
-        placeholder="Cari nama, NIM, atau email praktikan..."
-        placeholderTextColor="#94A3B8"
-      />
-
       {scopedLabs.length > 0 ? (
         <ScrollView
           horizontal
@@ -205,9 +197,20 @@ export default function AsprakKelasSayaScreen() {
 
   return (
     <View style={styles.root}>
+      <View style={styles.stickySearchWrap}>
+        <TextInput
+          style={styles.searchInput}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Cari nama, NIM, atau email praktikan..."
+          placeholderTextColor="#94A3B8"
+        />
+      </View>
       <FlatList
         data={filteredStudents}
         extraData={`${selectedLabId}:${searchQuery}`}
+        keyboardShouldPersistTaps="handled"
+        removeClippedSubviews={false}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={renderHeader()}
         contentContainerStyle={styles.listContent}
@@ -246,6 +249,14 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: '#F8FAFC',
+  },
+  stickySearchWrap: {
+    maxWidth: 960,
+    width: '100%',
+    alignSelf: 'center',
+    paddingHorizontal: Platform.OS === 'web' ? 20 : 14,
+    paddingTop: 12,
+    paddingBottom: 4,
   },
   listContent: {
     maxWidth: 960,

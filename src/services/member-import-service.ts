@@ -43,7 +43,7 @@ export interface AsprakImportDraftData {
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const NIM_IMPORT_REGEX = /^\d{8,20}$/;
+const NIM_IMPORT_REGEX = /^\d{14}$/;
 
 export function createEmptyPraktikanDraftRow(defaultKodeLab = ''): PraktikanImportDraftData {
   return { nim: '', nama: '', email: '', kodeLab: defaultKodeLab };
@@ -146,7 +146,7 @@ export function validatePraktikanImportRows(
     else if (!resolvedLab) missingFields.push('kodeLab');
 
     if (nim && !NIM_IMPORT_REGEX.test(nim)) {
-      errors.push('NIM harus berupa 8-20 digit angka.');
+      errors.push('NIM harus berupa 14 digit angka.');
     }
     if (nama && nama.length < 2) {
       errors.push('Nama minimal 2 karakter.');
@@ -261,7 +261,7 @@ export function validateAsprakImportRows(
     if (nama && nama.length < 2) errors.push('Nama minimal 2 karakter.');
     if (email && !EMAIL_REGEX.test(email)) errors.push('Format email tidak valid.');
     if (nim && !NIM_IMPORT_REGEX.test(nim)) {
-      errors.push('NIM opsional harus berupa 8-20 digit angka bila diisi.');
+      errors.push('NIM opsional harus berupa 14 digit angka bila diisi.');
     }
 
     let isDuplicate = false;

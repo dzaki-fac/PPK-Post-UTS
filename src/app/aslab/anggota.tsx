@@ -397,9 +397,20 @@ export default function AslabAnggotaScreen() {
 
   return (
     <View style={styles.root}>
+      <View style={styles.stickySearchWrap}>
+        <TextInput
+          style={styles.searchInput}
+          value={searchQuery}
+          onChangeText={setSearchQuery}
+          placeholder="Cari nama, NIM, email, atau nama lab..."
+          placeholderTextColor="#94A3B8"
+        />
+      </View>
       <FlatList
         data={filteredMembers}
         extraData={`${selectedCourseId}:${roleFilter}:${selectedLabId}:${searchQuery}`}
+        keyboardShouldPersistTaps="handled"
+        removeClippedSubviews={false}
         keyExtractor={(item) => item.id}
         renderItem={renderMemberCard}
         contentContainerStyle={styles.listContent}
@@ -521,14 +532,6 @@ export default function AslabAnggotaScreen() {
                 );
               })}
             </ScrollView>
-
-            <TextInput
-              style={styles.searchInput}
-              value={searchQuery}
-              onChangeText={setSearchQuery}
-              placeholder="Cari nama, NIM, email, atau nama lab..."
-              placeholderTextColor="#94A3B8"
-            />
           </View>
         }
         ListEmptyComponent={
@@ -831,6 +834,14 @@ export default function AslabAnggotaScreen() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#F8FAFC' },
+  stickySearchWrap: {
+    maxWidth: 960,
+    width: '100%',
+    alignSelf: 'center',
+    paddingHorizontal: Platform.OS === 'web' ? 20 : 14,
+    paddingTop: 12,
+    paddingBottom: 4,
+  },
   listContent: {
     maxWidth: 960,
     width: '100%',

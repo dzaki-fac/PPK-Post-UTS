@@ -93,7 +93,7 @@ service cloud.firestore {
     }
 
     match /labs/{labId} {
-      allow read: if isAuthenticated();
+      allow read: if true;
       allow create: if isAslab()
         && (!request.resource.data.keys().hasAny(['courseId']) || managesCourse(request.resource.data.courseId));
       allow update, delete: if isAslab()
@@ -109,7 +109,14 @@ service cloud.firestore {
           && resource.data.emailLower == request.auth.token.email.lower())
       );
 
-      allow create, delete: if isAslab();
+      allow create: if isAslab() || (
+        isAuthenticated()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.role in ['praktikan', 'asprak']
+        && request.resource.data.status == 'active'
+      );
+
+      allow delete: if isAslab();
 
       allow update: if isAslab() || (
         isAuthenticated()
@@ -136,7 +143,14 @@ service cloud.firestore {
     // ===== P2 =====
     match /sessions/{sessionId} {
       allow read: if isAuthenticated();
-      allow create, delete: if isAslab();
+      allow create: if isAslab() || (
+        isAuthenticated()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.role in ['praktikan', 'asprak']
+        && request.resource.data.status == 'active'
+      );
+
+      allow delete: if isAslab();
       allow update: if isAslab() || (
         isAsprak() &&
         (!('labId' in resource.data) || teachesLab(resource.data.labId)) &&

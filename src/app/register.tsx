@@ -1,5 +1,5 @@
 import { Redirect, router, type Href } from 'expo-router';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -15,6 +15,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GoogleProfileModal } from '@/components/google-profile-modal';
 import { UserDocument, UserRole, useAuth } from '@/context/auth-context';
+import { buildFallbackDefaultLabs, subscribeLabs } from '@/services/lab-service';
+import type { LabLocationDocument } from '@/types/praktikum';
 import { getHomeRouteByRole } from '@/utils/role';
 
 export default function RegisterScreen() {
@@ -29,6 +31,14 @@ export default function RegisterScreen() {
     logout,
   } = useAuth();
 
+  const fallbackLabs: LabLocationDocument[] = buildFallbackDefaultLabs().map((item) => ({
+    ...item,
+    updatedBy: 'system',
+    createdAt: '',
+    updatedAt: '',
+  }));
+
+  const [labs, setLabs] = useState<LabLocationDocument[]>(fallbackLabs);
   const [peran, setPeran] = useState<UserRole>('praktikan');
   const [nama, setNama] = useState('');
   const [email, setEmail] = useState('');
@@ -36,18 +46,49 @@ export default function RegisterScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [nim, setNim] = useState('');
   const [kelas, setKelas] = useState<'A' | 'B'>('A');
-  const [peranLab, setPeranLab] = useState('Pengampu Lab Komputasi');
+  const [kelasAsprak, setKelasAsprak] = useState<'all' | 'A' | 'B'>('all');
+  const [selectedLabId, setSelectedLabId] = useState(
+    fallbackLabs[0]?.id || 'lab-komputasi-1'
+  );
+  const [selectedLabIds, setSelectedLabIds] = useState<string[]>(
+    fallbackLabs[0]?.id ? [fallbackLabs[0].id] : ['lab-komputasi-1']
+  );
   const [showPassword, setShowPassword] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [googleSubmitting, setGoogleSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    const unsub = subscribeLabs(
+      (list) => {
+        if (list.length > 0) {
+          setLabs(list);
+          setSelectedLabId((prev) =>
+            list.some((l) => l.id === prev) ? prev : list[0].id
+          );
+          setSelectedLabIds((prev) => {
+            const valid = prev.filter((id) => list.some((l) => l.id === id));
+            return valid.length > 0 ? valid : [list[0].id];
+          });
+        }
+      },
+      () => {}
+    );
+    return () => unsub();
+  }, []);
+
   if (!loading && user && userDoc && role) {
     return <Redirect href={getHomeRouteByRole(role)} />;
   }
 
   const isPraktikan = peran === 'praktikan';
+
+  const toggleAsprakLab = (labId: string) => {
+    setSelectedLabIds((prev) =>
+      prev.includes(labId) ? prev.filter((id) => id !== labId) : [...prev, labId]
+    );
+  };
 
   const navigateByProfile = (profile: UserDocument) => {
     router.replace(getHomeRouteByRole(profile.peran));
@@ -76,6 +117,16 @@ export default function RegisterScreen() {
       return;
     }
 
+    if (isPraktikan && !selectedLabId) {
+      setErrorMsg('Pilih laboratorium praktikum terlebih dahulu.');
+      return;
+    }
+
+    if (!isPraktikan && selectedLabIds.length === 0) {
+      setErrorMsg('Pilih minimal satu laboratorium yang diampu.');
+      return;
+    }
+
     setSubmitting(true);
     try {
       const profile = await register(
@@ -84,8 +135,10 @@ export default function RegisterScreen() {
         nama,
         peran,
         nim || undefined,
-        isPraktikan ? kelas : undefined,
-        !isPraktikan ? peranLab : undefined
+        isPraktikan ? kelas : kelasAsprak === 'all' ? undefined : kelasAsprak,
+        undefined,
+        isPraktikan ? selectedLabId : undefined,
+        !isPraktikan ? selectedLabIds : undefined
       );
       navigateByProfile(profile);
     } catch (err) {
@@ -239,44 +292,130 @@ export default function RegisterScreen() {
                 </View>
 
                 {isPraktikan ? (
-                  <View style={styles.formGroup}>
-                    <Text style={styles.label}>Kelas Praktikum</Text>
-                    <View style={styles.optionRow}>
-                      {(['A', 'B'] as const).map((k) => {
-                        const active = kelas === k;
-                        return (
-                          <Pressable
-                            key={k}
-                            style={({ pressed }) => [
-                              styles.kelasBtn,
-                              active && styles.kelasBtnActive,
-                              pressed && styles.pressed,
-                            ]}
-                            onPress={() => setKelas(k)}>
-                            <Text
-                              style={[
-                                styles.kelasBtnText,
-                                active && styles.textPraktikan,
-                              ]}>
-                              Kelas {k}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
+                  <>
+                    <View style={styles.formGroup}>
+                      <Text style={styles.label}>Laboratorium Praktikum</Text>
+                      <View style={styles.labChipWrap}>
+                        {labs.map((lab) => {
+                          const active = selectedLabId === lab.id;
+                          return (
+                            <Pressable
+                              key={lab.id}
+                              style={({ pressed }) => [
+                                styles.labChip,
+                                active && styles.labChipActivePraktikan,
+                                pressed && styles.pressed,
+                              ]}
+                              onPress={() => setSelectedLabId(lab.id)}
+                              disabled={submitting || googleSubmitting}>
+                              <Text
+                                style={[
+                                  styles.labChipText,
+                                  active && styles.textPraktikan,
+                                ]}>
+                                {lab.kode ? `${lab.kode} • ` : ''}
+                                {lab.nama}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
                     </View>
-                  </View>
+
+                    <View style={styles.formGroup}>
+                      <Text style={styles.label}>Kelas Praktikum</Text>
+                      <View style={styles.optionRow}>
+                        {(['A', 'B'] as const).map((k) => {
+                          const active = kelas === k;
+                          return (
+                            <Pressable
+                              key={k}
+                              style={({ pressed }) => [
+                                styles.kelasBtn,
+                                active && styles.kelasBtnActive,
+                                pressed && styles.pressed,
+                              ]}
+                              onPress={() => setKelas(k)}
+                              disabled={submitting || googleSubmitting}>
+                              <Text
+                                style={[
+                                  styles.kelasBtnText,
+                                  active && styles.textPraktikan,
+                                ]}>
+                                Kelas {k}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  </>
                 ) : (
-                  <View style={styles.formGroup}>
-                    <Text style={styles.label}>Peran Laboratorium (Opsional)</Text>
-                    <TextInput
-                      style={styles.input}
-                      value={peranLab}
-                      onChangeText={setPeranLab}
-                      placeholder="Pengampu Lab Komputasi"
-                      placeholderTextColor="#94A3B8"
-                      editable={!submitting && !googleSubmitting}
-                    />
-                  </View>
+                  <>
+                    <View style={styles.formGroup}>
+                      <Text style={styles.label}>Laboratorium Diampu (bisa pilih lebih dari 1)</Text>
+                      <View style={styles.labChipWrap}>
+                        {labs.map((lab) => {
+                          const active = selectedLabIds.includes(lab.id);
+                          return (
+                            <Pressable
+                              key={lab.id}
+                              style={({ pressed }) => [
+                                styles.labChip,
+                                active && styles.labChipActiveAsisten,
+                                pressed && styles.pressed,
+                              ]}
+                              onPress={() => toggleAsprakLab(lab.id)}
+                              disabled={submitting || googleSubmitting}>
+                              <Text
+                                style={[
+                                  styles.labChipText,
+                                  active && styles.textAsisten,
+                                ]}>
+                                {active ? '✓ ' : ''}
+                                {lab.kode ? `${lab.kode} • ` : ''}
+                                {lab.nama}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+
+                    <View style={styles.formGroup}>
+                      <Text style={styles.label}>Kelas Diampu</Text>
+                      <View style={styles.optionRow}>
+                        {(
+                          [
+                            { key: 'all', label: 'Kelas A & B' },
+                            { key: 'A', label: 'Kelas A' },
+                            { key: 'B', label: 'Kelas B' },
+                          ] as const
+                        ).map((opt) => {
+                          const active = kelasAsprak === opt.key;
+                          return (
+                            <Pressable
+                              key={opt.key}
+                              style={({ pressed }) => [
+                                styles.kelasBtn,
+                                active && styles.kelasBtnActiveAsisten,
+                                pressed && styles.pressed,
+                              ]}
+                              onPress={() => setKelasAsprak(opt.key)}
+                              disabled={submitting || googleSubmitting}>
+                              <Text
+                                style={[
+                                  styles.kelasBtnText,
+                                  active && styles.textAsisten,
+                                ]}>
+                                {opt.label}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
+                    </View>
+                  </>
                 )}
 
                 <View style={styles.formGroup}>
@@ -575,8 +714,38 @@ const styles = StyleSheet.create({
     borderColor: '#EA580C',
     backgroundColor: '#FFF7ED',
   },
+  kelasBtnActiveAsisten: {
+    borderColor: '#0D9488',
+    backgroundColor: '#F0FDFA',
+  },
   kelasBtnText: {
-    fontSize: 13.5,
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  labChipWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  labChip: {
+    paddingHorizontal: 11,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
+  },
+  labChipActivePraktikan: {
+    borderColor: '#EA580C',
+    backgroundColor: '#FFF7ED',
+  },
+  labChipActiveAsisten: {
+    borderColor: '#0D9488',
+    backgroundColor: '#F0FDFA',
+  },
+  labChipText: {
+    fontSize: 12,
     fontWeight: '700',
     color: '#475569',
   },

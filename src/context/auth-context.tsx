@@ -11,7 +11,7 @@ import {
   updateProfile,
 } from 'firebase/auth';
 import { doc, getDoc, onSnapshot, setDoc } from 'firebase/firestore';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import { GoogleSignin, statusCodes } from '@react-native-google-signin/google-signin';
 
@@ -48,7 +48,9 @@ interface AuthContextType {
     peran: RawUserRole,
     nim?: string,
     kelas?: 'A' | 'B',
-    peranLab?: string
+    peranLab?: string,
+    labId?: string,
+    labIds?: string[]
   ) => Promise<UserDocument>;
   loginWithGoogle: () => Promise<GoogleLoginResult>;
   completeGoogleProfile: (
@@ -56,7 +58,9 @@ interface AuthContextType {
     peran: RawUserRole,
     nim?: string,
     kelas?: 'A' | 'B',
-    peranLab?: string
+    peranLab?: string,
+    labId?: string,
+    labIds?: string[]
   ) => Promise<UserDocument>;
   logout: () => Promise<void>;
   refreshUserDoc: () => Promise<UserDocument | null>;
@@ -135,7 +139,11 @@ function validateProfileFields(
     return { cleanNama, cleanNim, cleanKelas };
   }
 
-  return { cleanNama, cleanNim };
+  return {
+    cleanNama,
+    cleanNim,
+    cleanKelas: kelas === 'A' || kelas === 'B' ? kelas : undefined,
+  };
 }
 
 function buildUserDocument(
@@ -145,7 +153,9 @@ function buildUserDocument(
   peran: RawUserRole,
   nim?: string,
   kelas?: 'A' | 'B',
-  peranLab?: string
+  peranLab?: string,
+  labId?: string,
+  labIds?: string[]
 ): UserDocument {
   const now = new Date().toISOString();
   const normalizedEmail = email.trim().toLowerCase();
@@ -162,9 +172,23 @@ function buildUserDocument(
   };
 
   if (normalizedPeran === 'praktikan') {
-    base.kelas = kelas;
+    base.kelas = kelas ?? 'A';
+    if (labId?.trim()) {
+      base.labId = labId.trim();
+    }
   } else {
-    base.peranLab = peranLab?.trim() || 'Pengampu Lab Komputasi';
+    if (kelas === 'A' || kelas === 'B') {
+      base.kelas = kelas;
+    }
+    const cleanLabIds = Array.from(
+      new Set((labIds ?? []).map((id) => id.trim()).filter(Boolean))
+    );
+    if (cleanLabIds.length > 0) {
+      base.labIds = cleanLabIds;
+    }
+    if (peranLab?.trim()) {
+      base.peranLab = peranLab.trim();
+    }
   }
 
   return base;
@@ -177,6 +201,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [userDoc, setUserDoc] = useState<UserDocument | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [needsProfileCompletion, setNeedsProfileCompletion] = useState<boolean>(false);
+  const suppressProfilePromptRef = useRef<boolean>(false);
 
   const persistUserDoc = useCallback((docData: UserDocument | null) => {
     setUserDoc(docData);
@@ -229,7 +254,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             const data = snap.data() as UserDocument;
             persistUserDoc({ ...data, uid: snap.id });
             setNeedsProfileCompletion(false);
-          } else {
+          } else if (!suppressProfilePromptRef.current) {
             persistUserDoc(null);
             setNeedsProfileCompletion(true);
           }
@@ -312,7 +337,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       peran: RawUserRole,
       nim?: string,
       kelas?: 'A' | 'B',
-      peranLab?: string
+      peranLab?: string,
+      labId?: string,
+      labIds?: string[]
     ): Promise<UserDocument> => {
       if (!isFirebaseConfigured()) {
         throw new Error(
@@ -330,6 +357,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       const { cleanNama, cleanNim, cleanKelas } = validateProfileFields(nama, peran, nim, kelas);
 
+      suppressProfilePromptRef.current = true;
       try {
         const credential = await createUserWithEmailAndPassword(auth, cleanEmail, password);
         try {
@@ -345,7 +373,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           peran,
           cleanNim,
           cleanKelas,
-          peranLab
+          peranLab,
+          labId,
+          labIds
         );
 
         await setDoc(doc(db, 'users', credential.user.uid), profile);
@@ -359,6 +389,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return profile;
       } catch (error) {
         throw new Error(mapFirebaseAuthError(error));
+      } finally {
+        suppressProfilePromptRef.current = false;
       }
     },
     [persistUserDoc]
@@ -441,7 +473,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       peran: RawUserRole,
       nim?: string,
       kelas?: 'A' | 'B',
-      peranLab?: string
+      peranLab?: string,
+      labId?: string,
+      labIds?: string[]
     ): Promise<UserDocument> => {
       const current = auth.currentUser;
       if (!current) {
@@ -466,7 +500,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           peran,
           cleanNim,
           cleanKelas,
-          peranLab
+          peranLab,
+          labId,
+          labIds
         );
 
         await setDoc(doc(db, 'users', current.uid), profile);

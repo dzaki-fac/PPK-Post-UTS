@@ -266,7 +266,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'space-between',
+    justifyContent: 'center',
     paddingHorizontal: Platform.OS === 'web' ? 20 : 16,
     paddingTop: Platform.OS === 'web' ? 28 : 20,
     paddingBottom: Platform.OS === 'web' ? 28 : 20,
@@ -274,14 +274,13 @@ const styles = StyleSheet.create({
   centerContainer: {
     width: '100%',
     maxWidth: 440,
-    flex: 1,
     alignSelf: 'center',
-    justifyContent: 'space-between',
-    gap: 14,
+    justifyContent: 'center',
+    gap: 20,
   },
   brandBlock: {
     gap: 12,
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
   logoRow: {
     flexDirection: 'row',

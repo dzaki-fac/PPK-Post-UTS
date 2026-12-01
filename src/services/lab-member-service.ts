@@ -23,7 +23,9 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 
+import { DEFAULT_COURSE_ID } from '@/constants/praktikum-config';
 import { db, firebaseConfig } from '@/lib/firebase';
+import { buildFallbackDefaultLabs, getAllLabs } from '@/services/lab-service';
 import type {
   LabLocationDocument,
   LabMemberDocument,
@@ -68,6 +70,31 @@ export async function linkLabMembersOnLogin(params: {
     );
     const snap = await getDocs(q);
     if (snap.empty) {
+      if (
+        params.currentUserDoc &&
+        (params.currentUserDoc.peran === 'praktikan' ||
+          params.currentUserDoc.peran === 'asprak' ||
+          params.currentUserDoc.peran === 'asisten')
+      ) {
+        const anyForEmailSnap = await getDocs(
+          query(
+            collection(db, LAB_MEMBERS_COLLECTION),
+            where('emailLower', '==', emailLower)
+          )
+        );
+        if (anyForEmailSnap.empty) {
+          await syncSelfRegisteredMemberToLabMembers({
+            uid: params.uid,
+            email: emailLower,
+            nama: params.currentUserDoc.nama,
+            role: params.currentUserDoc.peran === 'praktikan' ? 'praktikan' : 'asprak',
+            nim: params.currentUserDoc.nim,
+            kelas: params.currentUserDoc.kelas ?? null,
+            labId: params.currentUserDoc.labId,
+            labIds: params.currentUserDoc.labIds,
+          });
+        }
+      }
       return;
     }
 
@@ -142,6 +169,119 @@ export async function linkLabMembersOnLogin(params: {
     }
   } catch (error) {
     console.warn('Penautan lab_members saat login dilewati (non-fatal):', error);
+  }
+}
+
+/**
+ * Mendaftarkan akun baru (registrasi manual / Google Sign-In) ke koleksi `/lab_members`
+ * agar muncul di dashboard Anggota Aslab dan dapat dikelola (ubah kelas, pindah role, hapus).
+ */
+export async function syncSelfRegisteredMemberToLabMembers(params: {
+  uid: string;
+  email?: string | null;
+  nama: string;
+  role: LabMemberRole;
+  nim?: string;
+  kelas?: 'A' | 'B' | null;
+  labId?: string;
+  labIds?: string[];
+  courseId?: string;
+}): Promise<void> {
+  const emailLower = normalizeEmailLower(params.email ?? '');
+  const cleanNama = params.nama.trim();
+  const cleanNim = params.nim ? normalizeNim(params.nim) : undefined;
+  if (!params.uid || !emailLower || cleanNama.length < 2) {
+    return;
+  }
+
+  try {
+    const existingSnap = await getDocs(
+      query(
+        collection(db, LAB_MEMBERS_COLLECTION),
+        where('emailLower', '==', emailLower)
+      )
+    );
+    if (!existingSnap.empty) {
+      return;
+    }
+
+    let allLabs: LabLocationDocument[] = [];
+    try {
+      allLabs = await getAllLabs();
+    } catch {
+      allLabs = [];
+    }
+    if (allLabs.length === 0) {
+      allLabs = buildFallbackDefaultLabs().map((item) => ({
+        ...item,
+        updatedBy: params.uid,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      }));
+    }
+
+    const now = new Date().toISOString();
+    const labById = new Map(allLabs.map((l) => [l.id, l]));
+
+    if (params.role === 'praktikan') {
+      const targetLabId = params.labId?.trim() || allLabs[0]?.id || 'lab-komputasi-1';
+      const labObj = labById.get(targetLabId);
+      const courseId = params.courseId ?? labObj?.courseId ?? DEFAULT_COURSE_ID;
+      const memberId = cleanNim
+        ? buildPraktikanMemberId(courseId, cleanNim)
+        : `${sanitizeDocKey(courseId)}_praktikan_${params.uid}`;
+      const payload: LabMemberDocument = {
+        id: memberId,
+        courseId,
+        labId: targetLabId,
+        role: 'praktikan',
+        ...(cleanNim ? { nim: cleanNim } : {}),
+        kelas: params.kelas === 'B' ? 'B' : 'A',
+        nama: cleanNama,
+        email: emailLower,
+        emailLower,
+        uid: params.uid,
+        status: 'active',
+        createdBy: params.uid,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await setDoc(doc(db, LAB_MEMBERS_COLLECTION, memberId), payload);
+      return;
+    }
+
+    const chosenLabIds = Array.from(
+      new Set((params.labIds ?? []).map((id) => id.trim()).filter(Boolean))
+    );
+    const targetLabIds =
+      chosenLabIds.length > 0
+        ? chosenLabIds
+        : [params.labId?.trim() || allLabs[0]?.id || 'lab-komputasi-1'];
+
+    for (const labId of targetLabIds) {
+      const labObj = labById.get(labId);
+      const courseId = params.courseId ?? labObj?.courseId ?? DEFAULT_COURSE_ID;
+      const memberId = buildAsprakMemberId(labId, emailLower);
+      const payload: LabMemberDocument = {
+        id: memberId,
+        courseId,
+        labId,
+        role: 'asprak',
+        ...(cleanNim ? { nim: cleanNim } : {}),
+        ...(params.kelas === 'A' || params.kelas === 'B' ? { kelas: params.kelas } : {}),
+        nama: cleanNama,
+        email: emailLower,
+        emailLower,
+        uid: params.uid,
+        status: 'active',
+        createdBy: params.uid,
+        createdAt: now,
+        updatedAt: now,
+      };
+      await setDoc(doc(db, LAB_MEMBERS_COLLECTION, memberId), payload);
+    }
+  } catch (error) {
+    console.warn('Sinkronisasi registrasi mandiri ke /lab_members dilewati:', error);
   }
 }
 

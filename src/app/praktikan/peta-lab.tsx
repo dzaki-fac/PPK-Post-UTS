@@ -96,6 +96,9 @@ export default function PraktikanPetaLabScreen() {
               styles.breadcrumbPill,
               pressed && styles.breadcrumbPressed,
             ]}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Kembali ke Jadwal"
             onPress={() => {
               if (router.canGoBack()) {
                 router.back();
@@ -103,7 +106,7 @@ export default function PraktikanPetaLabScreen() {
                 router.replace('/praktikan/jadwal');
               }
             }}>
-            <Text style={styles.breadcrumbText}>Kembali ke Jadwal</Text>
+            <Text style={styles.breadcrumbText}>← Kembali ke Jadwal</Text>
           </Pressable>
 
           <View style={styles.headerTitleRow}>

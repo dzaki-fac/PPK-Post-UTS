@@ -108,8 +108,8 @@ const styles = StyleSheet.create({
   },
   value: {
     fontSize: 20,
-    fontWeight: '800',
-    letterSpacing: -0.3,
+    fontWeight: '700',
+    letterSpacing: -0.2,
   },
   label: {
     marginTop: 3,

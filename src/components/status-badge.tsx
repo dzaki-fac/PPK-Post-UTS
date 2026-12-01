@@ -26,35 +26,34 @@ interface StatusStyleConfig {
   label: string;
   bg: string;
   text: string;
-  dot: string;
 }
 
 function getStatusConfig(status: BadgeStatusType): StatusStyleConfig {
   switch (status) {
     case 'dibuka':
-      return { label: 'Dibuka', bg: '#DCFCE7', text: '#15803D', dot: '#16A34A' };
+      return { label: 'Dibuka', bg: '#DCFCE7', text: '#15803D' };
     case 'belum-dibuka':
-      return { label: 'Belum Dibuka', bg: '#FEF3C7', text: '#B45309', dot: '#D97706' };
+      return { label: 'Belum Dibuka', bg: '#FEF3C7', text: '#B45309' };
     case 'ditutup':
-      return { label: 'Ditutup', bg: '#F1F5F9', text: '#475569', dot: '#64748B' };
+      return { label: 'Ditutup', bg: '#F1F5F9', text: '#475569' };
     case 'hadir':
-      return { label: 'Hadir', bg: '#DCFCE7', text: '#15803D', dot: '#16A34A' };
+      return { label: 'Hadir', bg: '#DCFCE7', text: '#15803D' };
     case 'belum-hadir':
-      return { label: 'Belum Hadir', bg: '#FEE2E2', text: '#B91C1C', dot: '#DC2626' };
+      return { label: 'Belum Hadir', bg: '#FEE2E2', text: '#B91C1C' };
     case 'terlambat':
-      return { label: 'Terlambat', bg: '#FEF3C7', text: '#B45309', dot: '#D97706' };
+      return { label: 'Terlambat', bg: '#FEF3C7', text: '#B45309' };
     case 'izin':
-      return { label: 'Izin', bg: '#DBEAFE', text: '#1D4ED8', dot: '#2563EB' };
+      return { label: 'Izin', bg: '#DBEAFE', text: '#1D4ED8' };
     case 'unpaid':
-      return { label: 'Belum Dibayar', bg: '#FEE2E2', text: '#B91C1C', dot: '#DC2626' };
+      return { label: 'Belum Dibayar', bg: '#FEE2E2', text: '#B91C1C' };
     case 'pending':
-      return { label: 'Menunggu Pembayaran', bg: '#FEF3C7', text: '#B45309', dot: '#D97706' };
+      return { label: 'Menunggu Pembayaran', bg: '#FEF3C7', text: '#B45309' };
     case 'paid':
-      return { label: 'Lunas', bg: '#DCFCE7', text: '#15803D', dot: '#16A34A' };
+      return { label: 'Lunas', bg: '#DCFCE7', text: '#15803D' };
     case 'success':
-      return { label: 'Berhasil', bg: '#DCFCE7', text: '#15803D', dot: '#16A34A' };
+      return { label: 'Berhasil', bg: '#DCFCE7', text: '#15803D' };
     case 'failed':
-      return { label: 'Gagal', bg: '#FEE2E2', text: '#B91C1C', dot: '#DC2626' };
+      return { label: 'Gagal', bg: '#FEE2E2', text: '#B91C1C' };
   }
 }
 
@@ -97,17 +96,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 5,
     gap: 6,
-  },
-  dot: {
-    borderRadius: 999,
-  },
-  dotSmall: {
-    width: 6,
-    height: 6,
-  },
-  dotMedium: {
-    width: 7,
-    height: 7,
   },
   label: {
     fontWeight: '700',

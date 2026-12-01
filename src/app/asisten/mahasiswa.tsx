@@ -134,12 +134,6 @@ export default function AsprakKelasSayaScreen() {
 
   const renderHeader = () => (
     <View style={styles.header}>
-      <View style={styles.eyebrowRow}>
-        <View style={styles.eyebrowBadge}>
-          <Text style={styles.eyebrowText}>KELAS SAYA</Text>
-        </View>
-      </View>
-
       <Text style={styles.screenTitle}>Daftar Praktikan Lab Diampu</Text>
 
       <View style={styles.metricsGrid}>

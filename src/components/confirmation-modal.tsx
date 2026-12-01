@@ -66,7 +66,10 @@ export function ConfirmationModal({
       animationType="fade"
       onRequestClose={onCancel}>
       <View style={styles.backdrop}>
-        <Pressable style={styles.backdropDismiss} onPress={onCancel} />
+        <Pressable
+          style={styles.backdropDismiss}
+          onPress={isLoading ? undefined : onCancel}
+        />
         <View style={styles.popupCard}>
           <View
             style={[
@@ -133,11 +136,11 @@ const styles = StyleSheet.create({
     padding: 24,
     maxWidth: 460,
     width: '100%',
-    shadowColor: '#000000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
-    shadowRadius: 24,
-    elevation: 10,
+    shadowColor: '#0F172A',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 3,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     zIndex: 1,

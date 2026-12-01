@@ -66,14 +66,8 @@ export default function AslabDashboardScreen() {
       contentContainerStyle={styles.scrollContent}
       showsVerticalScrollIndicator={false}>
       <View style={styles.centerContainer}>
-        {/* Header Eyebrow & Judul */}
+        {/* Header Judul */}
         <View style={styles.headerBlock}>
-          <View style={styles.eyebrowRow}>
-            <View style={styles.eyebrowBadge}>
-              <Text style={styles.eyebrowText}>ASISTEN LABORATORIUM (ASLAB)</Text>
-            </View>
-          </View>
-
           <View style={styles.titleRow}>
             <View style={styles.titleWrap}>
               <Text style={styles.screenTitle}>Dashboard Keberlangsungan Lab</Text>
@@ -432,9 +426,9 @@ const styles = StyleSheet.create({
   },
   screenTitle: {
     fontSize: 22,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
-    letterSpacing: -0.3,
+    letterSpacing: -0.2,
   },
   screenSubtitle: {
     fontSize: 13,
@@ -445,14 +439,16 @@ const styles = StyleSheet.create({
     minHeight: 44,
     paddingHorizontal: 14,
     borderRadius: 10,
-    backgroundColor: Colors.aslabPrimary,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
     alignItems: 'center',
     justifyContent: 'center',
   },
   mapShortcutText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#334155',
   },
   metricsGrid: {
     flexDirection: 'row',

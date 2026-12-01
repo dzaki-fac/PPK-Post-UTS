@@ -211,8 +211,11 @@ export default function AslabImporLabScreen() {
     <View style={styles.headerWrap}>
       <Pressable
         style={({ pressed }) => [styles.backChip, pressed && styles.pressed]}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="Kembali ke Manajemen Lab"
         onPress={() => router.replace('/aslab/laboratorium' as Href)}>
-        <Text style={styles.backChipText}>Kembali ke Manajemen Lab</Text>
+        <Text style={styles.backChipText}>← Kembali ke Manajemen Lab</Text>
       </Pressable>
 
       <Text style={styles.title}>Impor Laboratorium</Text>

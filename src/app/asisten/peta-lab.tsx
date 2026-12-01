@@ -91,6 +91,9 @@ export default function AsistenPetaLabScreen() {
               styles.breadcrumbPill,
               pressed && styles.breadcrumbPressed,
             ]}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Kembali ke Kelola Sesi"
             onPress={() => {
               if (router.canGoBack()) {
                 router.back();
@@ -98,7 +101,7 @@ export default function AsistenPetaLabScreen() {
                 router.replace('/asisten/jadwal');
               }
             }}>
-            <Text style={styles.breadcrumbText}>Kembali ke Kelola Sesi</Text>
+            <Text style={styles.breadcrumbText}>← Kembali ke Kelola Sesi</Text>
           </Pressable>
 
           <View style={styles.headerTitleRow}>

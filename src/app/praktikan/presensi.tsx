@@ -468,6 +468,7 @@ export default function PraktikanPresensiScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Kembali ke Jadwal Praktikum"
+            hitSlop={8}
             onPress={() => {
               if (router.canGoBack()) {
                 router.back();
@@ -476,16 +477,11 @@ export default function PraktikanPresensiScreen() {
               }
             }}
             style={({ pressed }) => [styles.breadcrumbPill, pressed && styles.btnPressed]}>
-            <Text style={styles.breadcrumbText}>Kembali ke Jadwal Praktikum</Text>
+            <Text style={styles.breadcrumbText}>← Kembali ke Jadwal Praktikum</Text>
           </Pressable>
 
           {/* Header */}
           <View style={styles.pageHeader}>
-            <View style={styles.eyebrowRow}>
-              <View style={styles.eyebrowBadge}>
-                <Text style={styles.eyebrowText}>PRESENSI GEOFENCING</Text>
-              </View>
-            </View>
             <Text style={styles.pageTitle}>Halaman Presensi Praktikum</Text>
           </View>
 
@@ -1109,7 +1105,7 @@ const styles = StyleSheet.create({
   },
   pageTitle: {
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
     lineHeight: 28,
   },
@@ -1246,8 +1242,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#F8FAFC',
     borderRadius: 10,
     padding: 10,
-    borderLeftWidth: 3,
-    borderLeftColor: '#EA580C',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     gap: 2,
   },
   materiLabel: {

@@ -289,10 +289,6 @@ export default function AslabJadwalScreen() {
 
   const renderHeader = () => (
     <View style={styles.header}>
-      <View style={styles.eyebrowBadge}>
-        <Text style={styles.eyebrowText}>MANAJEMEN JADWAL SESI (ASLAB)</Text>
-      </View>
-
       <View style={styles.titleRow}>
         <View style={styles.titleWrap}>
           <Text style={styles.screenTitle}>Jadwal Sesi Laboratorium</Text>

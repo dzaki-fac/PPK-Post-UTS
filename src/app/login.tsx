@@ -2,6 +2,7 @@ import { Redirect, router, type Href } from 'expo-router';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -107,7 +108,11 @@ export default function LoginScreen() {
               <View style={styles.brandBlock}>
                 <View style={styles.logoRow}>
                   <View style={styles.logoBadge}>
-                    <Text style={styles.logoBadgeText}>PPK</Text>
+                    <Image
+                      source={require('@/assets/images/splash-icon.png')}
+                      style={styles.logoImage}
+                      resizeMode="contain"
+                    />
                   </View>
                   <View>
                     <Text style={styles.brandTitle}>LabPortal</Text>
@@ -121,9 +126,6 @@ export default function LoginScreen() {
               {/* Auth Card */}
               <View style={styles.card}>
                 <Text style={styles.cardTitle}>Masuk ke Portal</Text>
-                <Text style={styles.cardSubtitle}>
-                  Masuk menggunakan akun terdaftar Anda untuk melanjutkan.
-                </Text>
 
                 {!firebaseReady ? (
                   <View style={styles.configWarning}>
@@ -237,19 +239,6 @@ export default function LoginScreen() {
                   </Pressable>
                 </View>
               </View>
-
-              {/* Role Accent Hint */}
-              <View style={styles.roleLegend}>
-                <View style={[styles.legendItem, styles.legendPraktikan]}>
-                  <Text style={[styles.legendText, styles.legendPraktikanText]}>Portal Praktikan</Text>
-                </View>
-                <View style={[styles.legendItem, styles.legendAsisten]}>
-                  <Text style={[styles.legendText, styles.legendAsistenText]}>Portal Asprak</Text>
-                </View>
-                <View style={[styles.legendItem, styles.legendAslab]}>
-                  <Text style={[styles.legendText, styles.legendAslabText]}>Portal Aslab</Text>
-                </View>
-              </View>
             </View>
           </ScrollView>
         </KeyboardAvoidingView>
@@ -309,11 +298,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  logoBadgeText: {
-    fontSize: 15,
-    fontWeight: '900',
-    color: '#EA580C',
-    letterSpacing: 0.6,
+  logoImage: {
+    width: 30,
+    height: 30,
   },
   brandTitle: {
     fontSize: 20,

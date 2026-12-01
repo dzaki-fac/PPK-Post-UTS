@@ -227,6 +227,7 @@ export default function PengajuanIzinScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Kembali ke Jadwal Praktikum"
+            hitSlop={8}
             onPress={() => {
               if (router.canGoBack()) {
                 router.back();
@@ -235,17 +236,11 @@ export default function PengajuanIzinScreen() {
               }
             }}
             style={({ pressed }) => [styles.breadcrumbPill, pressed && styles.pressed]}>
-            <Text style={styles.breadcrumbText}>Kembali ke Jadwal Praktikum</Text>
+            <Text style={styles.breadcrumbText}>← Kembali ke Jadwal Praktikum</Text>
           </Pressable>
 
           {/* Header Layar */}
           <View style={styles.header}>
-            <View style={styles.eyebrowRow}>
-              <View style={styles.eyebrowBadge}>
-                <Text style={styles.eyebrowText}>PORTAL MAHASISWA</Text>
-              </View>
-            </View>
-
             <Text style={styles.title}>Pengajuan Izin Praktikum</Text>
           </View>
 

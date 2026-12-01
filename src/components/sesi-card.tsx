@@ -199,15 +199,9 @@ const styles = StyleSheet.create({
     padding: 18,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.04,
-    shadowRadius: 5,
-    elevation: 2,
   },
   cardPressed: {
     opacity: 0.92,
-    transform: [{ scale: 0.995 }],
     borderColor: '#CBD5E1',
   },
   headerRow: {
@@ -225,7 +219,7 @@ const styles = StyleSheet.create({
   },
   praktikumTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   kelasChip: {

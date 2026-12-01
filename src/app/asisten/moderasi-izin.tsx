@@ -162,6 +162,7 @@ export default function ModerasiIzinScreen() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Kembali ke Kelola Sesi"
+        hitSlop={8}
         onPress={() => {
           if (router.canGoBack()) {
             router.back();
@@ -170,14 +171,8 @@ export default function ModerasiIzinScreen() {
           }
         }}
         style={({ pressed }) => [styles.breadcrumbPill, pressed && styles.pressed]}>
-        <Text style={styles.breadcrumbText}>Kembali ke Kelola Sesi</Text>
+        <Text style={styles.breadcrumbText}>← Kembali ke Kelola Sesi</Text>
       </Pressable>
-
-      <View style={styles.eyebrowRow}>
-        <View style={styles.eyebrowBadge}>
-          <Text style={styles.eyebrowText}>PANEL ASPRAK</Text>
-        </View>
-      </View>
 
       <Text style={styles.headerTitle}>Moderasi Izin Praktikum</Text>
 

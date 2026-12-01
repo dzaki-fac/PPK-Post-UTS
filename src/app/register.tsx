@@ -135,34 +135,17 @@ export default function RegisterScreen() {
               <Pressable
                 style={({ pressed }) => [styles.backBreadcrumb, pressed && styles.pressed]}
                 onPress={handleBackToLogin}
-                accessibilityRole="button">
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Kembali ke Halaman Masuk">
                 <Text style={styles.backBreadcrumbText}>
-                 Kembali ke Halaman Masuk
+                  ← Kembali ke Halaman Masuk
                 </Text>
               </Pressable>
 
               {/* Register Card */}
               <View style={styles.card}>
-                <View style={styles.headerBadgeWrap}>
-                  <View
-                    style={[
-                      styles.roleEyebrow,
-                      isPraktikan ? styles.roleEyebrowPraktikan : styles.roleEyebrowAsisten,
-                    ]}>
-                    <Text
-                      style={[
-                        styles.roleEyebrowText,
-                        isPraktikan ? styles.textPraktikan : styles.textAsisten,
-                      ]}>
-                      {isPraktikan ? 'REGISTRASI PRAKTIKAN' : 'REGISTRASI ASPRAK'}
-                    </Text>
-                  </View>
-                </View>
-
                 <Text style={styles.cardTitle}>Buat Akun Baru</Text>
-                <Text style={styles.cardSubtitle}>
-                  Daftarkan akun pribadi Anda untuk mulai menggunakan sistem presensi cloud LabPortal.
-                </Text>
 
                 {errorMsg ? (
                   <View style={styles.errorBox}>

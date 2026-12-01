@@ -168,12 +168,6 @@ export default function JadwalAsprakScreen() {
 
   const renderHeader = () => (
     <View style={styles.header}>
-      <View style={styles.eyebrowRow}>
-        <View style={styles.eyebrowBadge}>
-          <Text style={styles.eyebrowText}>ASISTEN PRAKTIKUM (ASPRAK)</Text>
-        </View>
-      </View>
-
       <View style={styles.titleBlock}>
         <Text style={styles.headerTitle}>Pelaksanaan Sesi Praktikum</Text>
       </View>
@@ -457,9 +451,9 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontSize: 22,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
-    letterSpacing: -0.3,
+    letterSpacing: -0.2,
   },
   headerSubtitle: {
     fontSize: 13,
@@ -497,20 +491,20 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   metricCardDibuka: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#BBF7D0',
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E2E8F0',
   },
   metricCardPresensi: {
-    backgroundColor: '#F0FDFA',
-    borderColor: '#99F6E4',
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E2E8F0',
   },
   metricCardIzin: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
+    backgroundColor: '#FFFFFF',
+    borderColor: '#E2E8F0',
   },
   metricVal: {
-    fontSize: 24,
-    fontWeight: '900',
+    fontSize: 22,
+    fontWeight: '700',
     color: '#0F172A',
   },
   metricLbl: {

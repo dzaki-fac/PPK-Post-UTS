@@ -7,6 +7,7 @@ interface EmptyStateProps {
   message: string;
   actionText?: string;
   onAction?: () => void;
+  accentColor?: string;
 }
 
 export function EmptyState({
@@ -14,6 +15,7 @@ export function EmptyState({
   message,
   actionText,
   onAction,
+  accentColor = '#EA580C',
 }: EmptyStateProps) {
   return (
     <View style={styles.container}>
@@ -24,7 +26,11 @@ export function EmptyState({
       <Text style={styles.message}>{message}</Text>
       {actionText && onAction ? (
         <Pressable
-          style={({ pressed }) => [styles.actionButton, pressed && styles.actionPressed]}
+          style={({ pressed }) => [
+            styles.actionButton,
+            { backgroundColor: accentColor },
+            pressed && styles.actionPressed,
+          ]}
           onPress={onAction}
           accessibilityRole="button">
           <Text style={styles.actionText}>{actionText}</Text>
@@ -73,10 +79,13 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     marginTop: 20,
+    minHeight: 44,
     paddingHorizontal: 18,
     paddingVertical: 10,
     backgroundColor: '#EA580C',
     borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   actionPressed: {
     opacity: 0.85,

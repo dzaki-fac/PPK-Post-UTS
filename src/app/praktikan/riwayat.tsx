@@ -316,12 +316,6 @@ export default function PraktikanRiwayatScreen() {
 
   const renderHeader = () => (
     <View style={styles.header}>
-      <View style={styles.eyebrowRow}>
-        <View style={styles.eyebrowBadge}>
-          <Text style={styles.eyebrowText}>REKAP PRIBADI</Text>
-        </View>
-      </View>
-
       <Text style={styles.headerTitle}>Riwayat & Izin Praktikum</Text>
 
       {/* Segmented Switcher Navigasi: Presensi vs Permohonan Izin */}

@@ -265,8 +265,13 @@ export default function DetailSesiAsprakScreen() {
     return (
       <View style={styles.container}>
         <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 12) }]}>
-          <Pressable style={styles.backButton} onPress={handleBack} accessibilityRole="button">
-            <Text style={styles.backButtonText}>Kembali ke Jadwal</Text>
+          <Pressable
+            style={styles.backButton}
+            onPress={handleBack}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Kembali ke Jadwal">
+            <Text style={styles.backButtonText}>← Kembali ke Jadwal</Text>
           </Pressable>
         </View>
         <EmptyState
@@ -274,6 +279,7 @@ export default function DetailSesiAsprakScreen() {
           message="Sesi praktikum yang Anda cari tidak terdaftar dalam jadwal Firestore."
           actionText="Kembali ke Jadwal"
           onAction={handleBack}
+          accentColor="#0D9488"
         />
       </View>
     );
@@ -283,8 +289,13 @@ export default function DetailSesiAsprakScreen() {
     return (
       <View style={styles.container}>
         <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 12) }]}>
-          <Pressable style={styles.backButton} onPress={handleBack} accessibilityRole="button">
-            <Text style={styles.backButtonText}>Kembali ke Jadwal</Text>
+          <Pressable
+            style={styles.backButton}
+            onPress={handleBack}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Kembali ke Jadwal">
+            <Text style={styles.backButtonText}>← Kembali ke Jadwal</Text>
           </Pressable>
         </View>
         <EmptyState
@@ -292,6 +303,7 @@ export default function DetailSesiAsprakScreen() {
           message="Anda tidak mengampu laboratorium ini. Asprak hanya dapat mengelola sesi pada laboratorium yang ditugaskan."
           actionText="Kembali ke Jadwal Saya"
           onAction={() => router.replace('/asisten/jadwal')}
+          accentColor="#0D9488"
         />
       </View>
     );
@@ -301,8 +313,13 @@ export default function DetailSesiAsprakScreen() {
     <View style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
         <View style={styles.contentWrap}>
-          <Pressable style={styles.backButton} onPress={handleBack} accessibilityRole="button">
-            <Text style={styles.backButtonText}>Kembali ke Jadwal Praktikum</Text>
+          <Pressable
+            style={styles.backButton}
+            onPress={handleBack}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Kembali ke Jadwal Praktikum">
+            <Text style={styles.backButtonText}>← Kembali ke Jadwal Praktikum</Text>
           </Pressable>
 
           <View style={styles.pageHeader}>

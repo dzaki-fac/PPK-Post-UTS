@@ -239,13 +239,6 @@ export default function PraktikanJadwalScreen() {
 
   const renderHeader = () => (
     <View style={styles.header}>
-      {/* Eyebrow & Live Indicator */}
-      <View style={styles.eyebrowRow}>
-        <View style={styles.eyebrowBadge}>
-          <Text style={styles.eyebrowText}>PORTAL MAHASISWA</Text>
-        </View>
-      </View>
-
       <Text style={styles.headerTitle}>Jadwal Praktikum</Text>
 
       {/* Banner Ajukan Izin */}
@@ -598,10 +591,10 @@ const styles = StyleSheet.create({
     color: '#065F46',
   },
   headerTitle: {
-    fontSize: Platform.OS === 'web' ? 32 : 26,
-    fontWeight: '900',
+    fontSize: Platform.OS === 'web' ? 28 : 24,
+    fontWeight: '700',
     color: '#0F172A',
-    letterSpacing: -0.6,
+    letterSpacing: -0.4,
   },
   headerSubtitle: {
     fontSize: 14,
@@ -655,23 +648,18 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E2E8F0',
     gap: 3,
-    shadowColor: '#000000',
-    shadowOpacity: 0.03,
-    shadowOffset: { width: 0, height: 2 },
-    shadowRadius: 6,
-    elevation: 1,
   },
   metricCardDibuka: {
-    borderColor: '#BBF7D0',
-    backgroundColor: '#F0FDF4',
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
   },
   metricCardHadir: {
-    borderColor: '#FED7AA',
-    backgroundColor: '#FFF7ED',
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
   },
   metricCardIzin: {
-    borderColor: '#BFDBFE',
-    backgroundColor: '#EFF6FF',
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
   },
   pendingStudentNotice: {
     flexDirection: 'row',
@@ -778,9 +766,9 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   mapBanner: {
-    backgroundColor: '#EFF6FF',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#BFDBFE',
+    borderColor: '#E2E8F0',
     borderRadius: 14,
     padding: 14,
     flexDirection: 'row',
@@ -799,28 +787,30 @@ const styles = StyleSheet.create({
   },
   mapBannerTitle: {
     fontSize: 13,
-    fontWeight: '800',
-    color: '#1E40AF',
+    fontWeight: '700',
+    color: '#0F172A',
   },
   mapTag: {
-    backgroundColor: '#DBEAFE',
+    backgroundColor: '#F1F5F9',
     paddingHorizontal: 6,
     paddingVertical: 1,
     borderRadius: 6,
   },
   mapTagText: {
     fontSize: 9.5,
-    fontWeight: '800',
-    color: '#1D4ED8',
+    fontWeight: '700',
+    color: '#475569',
     letterSpacing: 0.3,
   },
   mapBannerSub: {
     fontSize: 12,
     lineHeight: 17,
-    color: '#475569',
+    color: '#64748B',
   },
   mapBannerBtn: {
-    backgroundColor: '#2563EB',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
@@ -831,12 +821,12 @@ const styles = StyleSheet.create({
   mapBannerBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#334155',
   },
   izinBanner: {
-    backgroundColor: '#FFF7ED',
+    backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#FED7AA',
+    borderColor: '#E2E8F0',
     borderRadius: 14,
     padding: 14,
     flexDirection: 'row',
@@ -850,24 +840,29 @@ const styles = StyleSheet.create({
   },
   izinBannerTitle: {
     fontSize: 13,
-    fontWeight: '800',
-    color: '#C2410C',
+    fontWeight: '700',
+    color: '#0F172A',
   },
   izinBannerSub: {
-    fontSize: 11,
-    color: '#9A3412',
-    lineHeight: 16,
+    fontSize: 12,
+    color: '#64748B',
+    lineHeight: 17,
   },
   izinBannerBtn: {
-    backgroundColor: '#EA580C',
-    borderRadius: 8,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
     paddingHorizontal: 12,
     paddingVertical: 8,
+    minHeight: 36,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   izinBannerBtnText: {
-    color: '#FFFFFF',
-    fontSize: 11,
-    fontWeight: '800',
+    color: '#334155',
+    fontSize: 12,
+    fontWeight: '700',
   },
   cardPressed: {
     opacity: 0.85,

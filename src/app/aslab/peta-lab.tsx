@@ -89,6 +89,9 @@ export default function AslabPetaLabScreen() {
               styles.breadcrumbPill,
               pressed && styles.breadcrumbPressed,
             ]}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Kembali ke Dashboard Aslab"
             onPress={() => {
               if (router.canGoBack()) {
                 router.back();
@@ -96,7 +99,7 @@ export default function AslabPetaLabScreen() {
                 router.replace('/aslab/dashboard' as Href);
               }
             }}>
-            <Text style={styles.breadcrumbText}>Kembali ke Dashboard Aslab</Text>
+            <Text style={styles.breadcrumbText}>← Kembali ke Dashboard Aslab</Text>
           </Pressable>
 
           <View style={styles.headerTitleRow}>

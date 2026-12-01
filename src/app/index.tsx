@@ -1,6 +1,6 @@
 import { Redirect, type Href } from 'expo-router';
 import React from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '@/context/auth-context';
 import { getHomeRouteByRole } from '@/utils/role';
@@ -12,7 +12,11 @@ export default function IndexScreen() {
     return (
       <View style={styles.loadingScreen}>
         <View style={styles.logoBadge}>
-          <Text style={styles.logoBadgeText}>PPK</Text>
+          <Image
+            source={require('@/assets/images/splash-icon.png')}
+            style={styles.logoImage}
+            resizeMode="contain"
+          />
         </View>
         <ActivityIndicator size="large" color="#EA580C" />
         <Text style={styles.loadingText}>Memuat sesi LabPortal...</Text>
@@ -46,11 +50,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  logoBadgeText: {
-    fontSize: 16,
-    fontWeight: '900',
-    color: '#EA580C',
-    letterSpacing: 0.6,
+  logoImage: {
+    width: 32,
+    height: 32,
   },
   loadingText: {
     fontSize: 13,

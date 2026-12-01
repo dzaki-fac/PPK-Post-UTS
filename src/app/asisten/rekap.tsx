@@ -309,12 +309,6 @@ export default function RekapAsistenScreen() {
 
   const renderHeader = () => (
     <View style={styles.header}>
-      <View style={styles.eyebrowRow}>
-        <View style={styles.eyebrowBadge}>
-          <Text style={styles.eyebrowText}>REKAPITULASI KELAS</Text>
-        </View>
-      </View>
-
       <Text style={styles.headerTitle}>Rekapitulasi Presensi</Text>
 
       {/* Banner Menuju Panel Moderasi Izin */}

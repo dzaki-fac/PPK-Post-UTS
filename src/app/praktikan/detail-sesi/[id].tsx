@@ -111,8 +111,10 @@ export default function PraktikanDetailSesiScreen() {
           <Pressable
             style={styles.backButton}
             onPress={handleBack}
-            accessibilityRole="button">
-            <Text style={styles.backButtonText}>Kembali</Text>
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Kembali">
+            <Text style={styles.backButtonText}>← Kembali</Text>
           </Pressable>
         </View>
         <EmptyState
@@ -152,9 +154,10 @@ export default function PraktikanDetailSesiScreen() {
           <Pressable
             style={({ pressed }) => [styles.backBreadcrumb, pressed && styles.btnPressed]}
             onPress={handleBack}
+            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Kembali ke Jadwal Praktikum">
-            <Text style={styles.backBreadcrumbText}>Kembali ke Jadwal Praktikum</Text>
+            <Text style={styles.backBreadcrumbText}>← Kembali ke Jadwal Praktikum</Text>
           </Pressable>
 
           {/* Page Heading */}

@@ -188,8 +188,11 @@ export default function AslabPindahAnggotaScreen() {
         <View style={styles.inner}>
           <Pressable
             style={({ pressed }) => [styles.backChip, pressed && styles.pressed]}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Kembali ke Anggota Lab"
             onPress={() => router.replace('/aslab/anggota' as Href)}>
-            <Text style={styles.backChipText}>Kembali ke Anggota Lab</Text>
+            <Text style={styles.backChipText}>← Kembali ke Anggota Lab</Text>
           </Pressable>
 
           <Text style={styles.title}>Pindah Laboratorium Anggota</Text>

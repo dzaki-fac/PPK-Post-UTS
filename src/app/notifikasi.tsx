@@ -3,6 +3,7 @@
 import { router, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   FlatList,
   Platform,
   Pressable,
@@ -15,7 +16,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DeviceStatusBanner } from '@/components/device-status-banner';
 import { EmptyState } from '@/components/empty-state';
-import { useAuth } from '@/context/auth-context';
+import { UserRole, useAuth } from '@/context/auth-context';
 import { useDeviceResilience } from '@/hooks/use-device-resilience';
 import {
   getNotificationPermissionState,
@@ -23,6 +24,7 @@ import {
   subscribeUserNotifications,
 } from '@/services/notification-service';
 import { NotificationDocument, NotificationEventType } from '@/types/praktikum';
+import { getHomeRouteByRole } from '@/utils/role';
 
 const EVENT_LABEL: Record<NotificationEventType, string> = {
   session_opened: 'Sesi Dibuka',
@@ -42,7 +44,17 @@ const DELIVERY_LABEL: Record<NotificationDocument['deliveryStatus'], string> = {
   in_app_only: 'Tersedia di aplikasi',
 };
 
-function targetRoute(item: NotificationDocument): Href | null {
+function targetRoute(item: NotificationDocument, role: UserRole | null): Href | null {
+  if (role === 'aslab') {
+    if (item.relatedSessionId) return '/aslab/jadwal' as Href;
+    if (item.relatedFineId) return '/aslab/dashboard' as Href;
+    return null;
+  }
+  if (role === 'asprak') {
+    if (item.relatedSessionId) return `/asisten/detail-sesi/${item.relatedSessionId}` as Href;
+    if (item.relatedLeaveId) return '/asisten/moderasi-izin' as Href;
+    return null;
+  }
   if (item.relatedFineId) return `/praktikan/tagihan/${item.relatedFineId}` as Href;
   if (
     item.eventType === 'fine_created' ||
@@ -100,7 +112,7 @@ export default function NotifikasiScreen() {
         console.warn('Gagal menandai notifikasi dibaca:', error);
       }
     }
-    const route = targetRoute(item);
+    const route = targetRoute(item, role);
     if (route) router.push(route);
   };
 
@@ -119,7 +131,11 @@ export default function NotifikasiScreen() {
 
   const renderItem = ({ item }: { item: NotificationDocument }) => (
     <Pressable
-      style={({ pressed }) => [styles.card, pressed && styles.cardPressed, !item.isRead && styles.cardUnread]}
+      style={({ pressed }) => [
+        styles.card,
+        pressed && styles.cardPressed,
+        !item.isRead && { borderColor: accent },
+      ]}
       onPress={() => void handleOpen(item)}
       accessibilityRole="button"
       accessibilityLabel={`Buka notifikasi ${item.title}`}>
@@ -128,8 +144,8 @@ export default function NotifikasiScreen() {
           <Text style={[styles.eventText, { color: accent }]}>{EVENT_LABEL[item.eventType]}</Text>
         </View>
         {!item.isRead ? (
-          <View style={[styles.eventPill, { backgroundColor: '#FFF7ED' }]}>
-            <Text style={[styles.eventText, { color: '#EA580C' }]}>BARU</Text>
+          <View style={[styles.eventPill, { backgroundColor: tint }]}>
+            <Text style={[styles.eventText, { color: accent }]}>BARU</Text>
           </View>
         ) : null}
       </View>
@@ -154,10 +170,17 @@ export default function NotifikasiScreen() {
       <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) }]}>
         <Pressable
           style={styles.backPill}
-          onPress={() => router.back()}
+          hitSlop={8}
+          onPress={() => {
+            if (router.canGoBack()) {
+              router.back();
+            } else {
+              router.replace(getHomeRouteByRole(role));
+            }
+          }}
           accessibilityRole="button"
           accessibilityLabel="Kembali">
-          <Text style={styles.backText}>Kembali</Text>
+          <Text style={styles.backText}>← Kembali</Text>
         </Pressable>
         <View style={styles.headerTitleWrap}>
           <Text style={styles.headerTitle}>Pusat Notifikasi</Text>
@@ -202,7 +225,12 @@ export default function NotifikasiScreen() {
           renderItem={renderItem}
           ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
           ListEmptyComponent={
-            loading ? null : (
+            loading ? (
+              <View style={styles.loadingState}>
+                <ActivityIndicator size="large" color={accent} />
+                <Text style={styles.loadingText}>Memuat notifikasi...</Text>
+              </View>
+            ) : (
               <EmptyState
                 title="Belum Ada Notifikasi"
                 message="Pemberitahuan sesi dibuka, perubahan jadwal, dan keputusan izin akan tampil di sini."
@@ -288,12 +316,11 @@ const styles = StyleSheet.create({
     padding: 14,
   },
   cardPressed: { opacity: 0.85 },
-  cardUnread: { borderColor: '#FED7AA' },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   eventPill: { borderRadius: 20, paddingHorizontal: 10, paddingVertical: 4 },
   eventText: { fontSize: 11, fontWeight: '800' },
-  unreadDot: { minWidth: 22, alignItems: 'center' },
-  unreadDotText: { color: '#EA580C', fontSize: 10 },
+  loadingState: { alignItems: 'center', justifyContent: 'center', paddingVertical: 48, gap: 10 },
+  loadingText: { fontSize: 13, color: '#64748B', fontWeight: '600' },
   title: { color: '#0F172A', fontWeight: '800', fontSize: 15, marginTop: 10 },
   body: { color: '#334155', fontSize: 13, lineHeight: 19, marginTop: 5 },
   footer: {

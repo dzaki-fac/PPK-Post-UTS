@@ -1,6 +1,7 @@
 import { router, type Href } from 'expo-router';
 import React, { useState } from 'react';
 import {
+  Image,
   Platform,
   Pressable,
   StyleSheet,
@@ -110,17 +111,17 @@ export function RoleHeader() {
           <Pressable
             style={({ pressed }) => [styles.brandRow, pressed && styles.btnPressed]}
             onPress={() => router.replace(getHomeRouteByRole(role) as Href)}
+            hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="PPK LabPortal Beranda">
             <View style={styles.logoBadge}>
-              <Text style={styles.logoBadgeText}>PPK</Text>
+              <Image
+                source={require('@/assets/images/splash-icon.png')}
+                style={styles.logoImage}
+                resizeMode="contain"
+              />
             </View>
-            <View>
-              <Text style={styles.brandTitle}>LabPortal</Text>
-              {!isCompact && (
-                <Text style={styles.brandSubtitle}>Presensi & Manajemen Lab</Text>
-              )}
-            </View>
+            <Text style={styles.brandTitle}>LabPortal</Text>
           </Pressable>
 
           {/* Right Group */}
@@ -130,6 +131,7 @@ export function RoleHeader() {
             <Pressable
               style={({ pressed }) => [styles.logoutBtn, pressed && styles.btnPressed]}
               onPress={() => router.push('/notifikasi' as Href)}
+              hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel="Buka pusat notifikasi">
               <Text style={styles.logoutBtnText}>Notifikasi</Text>
@@ -138,6 +140,7 @@ export function RoleHeader() {
             <Pressable
               style={({ pressed }) => [styles.logoutBtn, pressed && styles.btnPressed]}
               onPress={() => setLogoutModalVisible(true)}
+              hitSlop={8}
               accessibilityRole="button"
               accessibilityLabel="Keluar dari akun">
               <Text style={styles.logoutBtnText}>Keluar</Text>
@@ -157,7 +160,9 @@ export function RoleHeader() {
         confirmVariant="danger"
         isLoading={loggingOut}
         onConfirm={handleConfirmLogout}
-        onCancel={() => setLogoutModalVisible(false)}>
+        onCancel={() => {
+          if (!loggingOut) setLogoutModalVisible(false);
+        }}>
         <View style={styles.accountSummary}>
           <Text style={styles.summaryName}>{name}</Text>
           <Text style={styles.summaryMeta}>{userDoc?.email ?? '-'}</Text>
@@ -216,17 +221,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  logoBadgeText: {
-    fontSize: 10,
-    fontWeight: '900',
-    color: '#EA580C',
-    letterSpacing: 0.4,
+  logoImage: {
+    width: 20,
+    height: 20,
   },
   brandTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
-    letterSpacing: -0.3,
+    letterSpacing: -0.2,
   },
   brandSubtitle: {
     fontSize: 10,
@@ -257,16 +260,16 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   userPillPraktikan: {
-    backgroundColor: '#FFF7ED',
-    borderColor: '#FED7AA',
+    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
   },
   userPillAsisten: {
-    backgroundColor: '#F0FDFA',
-    borderColor: '#99F6E4',
+    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
   },
   userPillAslab: {
-    backgroundColor: Colors.aslabTint,
-    borderColor: Colors.aslabBorder,
+    backgroundColor: '#F8FAFC',
+    borderColor: '#E2E8F0',
   },
   userInfoWrap: {
     gap: 1,

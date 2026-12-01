@@ -144,13 +144,40 @@ app.post(
   }
 );
 
+async function deleteDocsByQueries(
+  refs: FirebaseFirestore.Query<FirebaseFirestore.DocumentData>[]
+): Promise<void> {
+  const seenPaths = new Set<string>();
+  const allRefs: FirebaseFirestore.DocumentReference<FirebaseFirestore.DocumentData>[] = [];
+
+  for (const q of refs) {
+    const snap = await q.get();
+    for (const d of snap.docs) {
+      if (!seenPaths.has(d.ref.path)) {
+        seenPaths.add(d.ref.path);
+        allRefs.push(d.ref);
+      }
+    }
+  }
+
+  const CHUNK = 400;
+  for (let i = 0; i < allRefs.length; i += CHUNK) {
+    const batch = adminDb.batch();
+    allRefs.slice(i, i + CHUNK).forEach((ref) => batch.delete(ref));
+    await batch.commit();
+  }
+}
+
 app.post(
   '/api/admin/delete-user',
   requireFirebaseAuth,
   async (req: AuthenticatedRequest, res: Response) => {
-    const targetUid = String(req.body?.uid ?? '').trim();
-    if (!targetUid || !req.uid) {
-      res.status(400).json({ error: 'uid target wajib diisi.' });
+    const rawUid = String(req.body?.uid ?? '').trim();
+    const rawEmail = String(req.body?.email ?? '').trim().toLowerCase();
+    const rawNim = String(req.body?.nim ?? '').replace(/\s+/g, '');
+
+    if ((!rawUid && !rawEmail) || !req.uid) {
+      res.status(400).json({ error: 'uid atau email target wajib diisi.' });
       return;
     }
 
@@ -162,25 +189,92 @@ app.post(
         return;
       }
 
-      const targetSnap = await adminDb.collection('users').doc(targetUid).get();
-      const targetRole = String(targetSnap.data()?.peran ?? '').toLowerCase();
-      if (targetRole === 'aslab') {
-        res.status(403).json({ error: 'Akun Aslab tidak dapat dihapus melalui endpoint ini.' });
-        return;
+      const uidSet = new Set<string>();
+      const nimSet = new Set<string>();
+      const emailSet = new Set<string>();
+      if (rawUid) uidSet.add(rawUid);
+      if (rawNim) nimSet.add(rawNim);
+      if (rawEmail) emailSet.add(rawEmail);
+
+      if (rawEmail) {
+        const authUser = await adminAuth.getUserByEmail(rawEmail).catch(() => null);
+        if (authUser?.uid) uidSet.add(authUser.uid);
+
+        const [byEmail, byEmailLower, byMemberEmail] = await Promise.all([
+          adminDb.collection('users').where('email', '==', rawEmail).get(),
+          adminDb.collection('users').where('emailLower', '==', rawEmail).get(),
+          adminDb.collection('lab_members').where('emailLower', '==', rawEmail).get(),
+        ]);
+        [...byEmail.docs, ...byEmailLower.docs].forEach((d) => {
+          uidSet.add(d.id);
+          const nimVal = String(d.data()?.nim ?? '').replace(/\s+/g, '');
+          if (nimVal) nimSet.add(nimVal);
+        });
+        byMemberEmail.docs.forEach((d) => {
+          const u = String(d.data()?.uid ?? '').trim();
+          const n = String(d.data()?.nim ?? '').replace(/\s+/g, '');
+          if (u) uidSet.add(u);
+          if (n) nimSet.add(n);
+        });
       }
 
-      await adminDb.collection('users').doc(targetUid).delete().catch(() => {});
-      await adminAuth.deleteUser(targetUid).catch((err: any) => {
-        if (err?.code !== 'auth/user-not-found') throw err;
-      });
+      for (const targetUid of Array.from(uidSet)) {
+        const targetSnap = await adminDb.collection('users').doc(targetUid).get();
+        if (targetSnap.exists) {
+          const data = targetSnap.data() || {};
+          const targetRole = String(data.peran ?? '').toLowerCase();
+          if (targetRole === 'aslab') {
+            res.status(403).json({ error: 'Akun Aslab tidak dapat dihapus melalui endpoint ini.' });
+            return;
+          }
+          const e = String(data.emailLower ?? data.email ?? '').trim().toLowerCase();
+          const n = String(data.nim ?? '').replace(/\s+/g, '');
+          if (e) emailSet.add(e);
+          if (n) nimSet.add(n);
+        }
+      }
 
-      res.status(200).json({ ok: true, uid: targetUid });
+      // Hapus seluruh data terkait user: lab_members, attendances, leave_requests, fines, payments, notifications, users
+      const deleteQueries: FirebaseFirestore.Query<FirebaseFirestore.DocumentData>[] = [];
+      for (const e of emailSet) {
+        deleteQueries.push(adminDb.collection('lab_members').where('emailLower', '==', e));
+        deleteQueries.push(adminDb.collection('users').where('email', '==', e));
+        deleteQueries.push(adminDb.collection('users').where('emailLower', '==', e));
+      }
+      for (const u of uidSet) {
+        deleteQueries.push(adminDb.collection('lab_members').where('uid', '==', u));
+        deleteQueries.push(adminDb.collection('attendances').where('studentId', '==', u));
+        deleteQueries.push(adminDb.collection('leave_requests').where('studentId', '==', u));
+        deleteQueries.push(adminDb.collection('fines').where('studentId', '==', u));
+        deleteQueries.push(adminDb.collection('payments').where('studentId', '==', u));
+        deleteQueries.push(adminDb.collection('notifications').where('targetUserId', '==', u));
+      }
+      for (const n of nimSet) {
+        deleteQueries.push(adminDb.collection('attendances').where('studentNim', '==', n));
+        deleteQueries.push(adminDb.collection('attendances').where('studentId', '==', n));
+        deleteQueries.push(adminDb.collection('leave_requests').where('studentNim', '==', n));
+        deleteQueries.push(adminDb.collection('leave_requests').where('studentId', '==', n));
+        deleteQueries.push(adminDb.collection('fines').where('studentNim', '==', n));
+        deleteQueries.push(adminDb.collection('fines').where('studentId', '==', n));
+        deleteQueries.push(adminDb.collection('payments').where('studentNim', '==', n));
+      }
+
+      await deleteDocsByQueries(deleteQueries);
+
+      for (const targetUid of uidSet) {
+        await adminDb.collection('users').doc(targetUid).delete().catch(() => {});
+        await adminAuth.deleteUser(targetUid).catch((err: any) => {
+          if (err?.code !== 'auth/user-not-found') throw err;
+        });
+      }
+
+      res.status(200).json({ ok: true, deletedUids: Array.from(uidSet) });
     } catch (err) {
       res.status(500).json({
         error:
           err instanceof Error
             ? err.message
-            : 'Gagal menghapus akun pengguna dari Firebase Auth.',
+            : 'Gagal menghapus akun dan seluruh data pengguna.',
       });
     }
   }

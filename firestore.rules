@@ -143,14 +143,7 @@ service cloud.firestore {
     // ===== P2 =====
     match /sessions/{sessionId} {
       allow read: if isAuthenticated();
-      allow create: if isAslab() || (
-        isAuthenticated()
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.role in ['praktikan', 'asprak']
-        && request.resource.data.status == 'active'
-      );
-
-      allow delete: if isAslab();
+      allow create, delete: if isAslab();
       allow update: if isAslab() || (
         isAsprak() &&
         (!('labId' in resource.data) || teachesLab(resource.data.labId)) &&
@@ -190,7 +183,8 @@ service cloud.firestore {
           request.resource.data.verificationMethod == 'manual-asprak'
         ))
       );
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isAslab();
     }
 
     match /fines/{fineId} {
@@ -198,7 +192,8 @@ service cloud.firestore {
         resource.data.studentId == request.auth.uid ||
         managesCourse(resource.data.courseId)
       );
-      allow write: if false;
+      allow create, update: if false;
+      allow delete: if isAslab();
     }
 
     match /payments/{paymentId} {
@@ -206,7 +201,8 @@ service cloud.firestore {
         resource.data.studentId == request.auth.uid ||
         managesCourse(resource.data.courseId)
       );
-      allow write: if false;
+      allow create, update: if false;
+      allow delete: if isAslab();
     }
 
     match /payment_events/{eventId} {
@@ -222,7 +218,7 @@ service cloud.firestore {
       allow update: if isAuthenticated()
         && resource.data.targetUserId == request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
-      allow delete: if false;
+      allow delete: if isAslab();
     }
 
     match /system_health/{docId} {

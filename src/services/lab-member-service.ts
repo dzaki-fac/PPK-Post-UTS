@@ -376,11 +376,11 @@ export async function updateLabMemberProfile(
 export async function softRemoveLabMember(member: LabMemberDocument): Promise<void> {
   const emailLower = normalizeEmailLower(member.emailLower || member.email || '');
   const uidSet = new Set<string>();
-  if (member.uid) {
-    uidSet.add(member.uid);
-  }
+  const nimSet = new Set<string>();
+  if (member.uid) uidSet.add(member.uid);
+  if (member.nim) nimSet.add(normalizeNim(member.nim));
 
-  // Hapus seluruh dokumen anggota terkait di /lab_members secara permanen
+  // Kumpulkan semua uid & nim terkait akun tersebut
   const memberIdsToDelete = new Set<string>([member.id]);
   if (emailLower) {
     try {
@@ -389,11 +389,12 @@ export async function softRemoveLabMember(member: LabMemberDocument): Promise<vo
       );
       byEmailSnap.docs.forEach((d) => {
         memberIdsToDelete.add(d.id);
-        const uidVal = (d.data() as LabMemberDocument).uid;
-        if (uidVal) uidSet.add(uidVal);
+        const data = d.data() as LabMemberDocument;
+        if (data.uid) uidSet.add(data.uid);
+        if (data.nim) nimSet.add(normalizeNim(data.nim));
       });
     } catch {
-      // tetap hapus member.id
+      // tetap lanjut
     }
   }
   if (member.uid) {
@@ -401,24 +402,16 @@ export async function softRemoveLabMember(member: LabMemberDocument): Promise<vo
       const byUidSnap = await getDocs(
         query(collection(db, LAB_MEMBERS_COLLECTION), where('uid', '==', member.uid))
       );
-      byUidSnap.docs.forEach((d) => memberIdsToDelete.add(d.id));
+      byUidSnap.docs.forEach((d) => {
+        memberIdsToDelete.add(d.id);
+        const data = d.data() as LabMemberDocument;
+        if (data.nim) nimSet.add(normalizeNim(data.nim));
+      });
     } catch {
       // abaikan
     }
   }
 
-  for (const id of memberIdsToDelete) {
-    try {
-      await deleteDoc(doc(db, LAB_MEMBERS_COLLECTION, id));
-    } catch {
-      await updateDoc(doc(db, LAB_MEMBERS_COLLECTION, id), {
-        status: 'removed',
-        updatedAt: new Date().toISOString(),
-      }).catch(() => {});
-    }
-  }
-
-  // Cari & hapus dokumen profil akun pada koleksi /users agar login ulang dianggap akun baru
   if (emailLower) {
     try {
       const [uByEmail, uByEmailLower] = await Promise.all([
@@ -426,14 +419,56 @@ export async function softRemoveLabMember(member: LabMemberDocument): Promise<vo
         getDocs(query(collection(db, USERS_COLLECTION), where('emailLower', '==', emailLower))),
       ]);
       [...uByEmail.docs, ...uByEmailLower.docs].forEach((d) => {
-        const peran = String((d.data() as UserDocument).peran ?? '').toLowerCase();
+        const uData = d.data() as UserDocument;
+        const peran = String(uData.peran ?? '').toLowerCase();
         if (peran !== 'aslab') {
           uidSet.add(d.id);
+          if (uData.nim) nimSet.add(normalizeNim(uData.nim));
         }
       });
     } catch {
-      // abaikan jika query gagal
+      // abaikan
     }
+  }
+
+  // Hapus semua histori presensi, izin, denda, pembayaran, dan notifikasi di Firestore
+  const deleteByStudentField = async (
+    colName: string,
+    field: 'studentId' | 'studentNim' | 'targetUserId',
+    value: string
+  ) => {
+    if (!value) return;
+    try {
+      const snap = await getDocs(query(collection(db, colName), where(field, '==', value)));
+      await Promise.all(snap.docs.map((d) => deleteDoc(d.ref).catch(() => {})));
+    } catch {
+      // non-fatal, dituntaskan juga oleh backend
+    }
+  };
+
+  for (const targetUid of uidSet) {
+    await Promise.all([
+      deleteByStudentField('attendances', 'studentId', targetUid),
+      deleteByStudentField('leave_requests', 'studentId', targetUid),
+      deleteByStudentField('fines', 'studentId', targetUid),
+      deleteByStudentField('payments', 'studentId', targetUid),
+      deleteByStudentField('notifications', 'targetUserId', targetUid),
+    ]);
+  }
+  for (const targetNim of nimSet) {
+    await Promise.all([
+      deleteByStudentField('attendances', 'studentNim', targetNim),
+      deleteByStudentField('attendances', 'studentId', targetNim),
+      deleteByStudentField('leave_requests', 'studentNim', targetNim),
+      deleteByStudentField('leave_requests', 'studentId', targetNim),
+      deleteByStudentField('fines', 'studentNim', targetNim),
+      deleteByStudentField('fines', 'studentId', targetNim),
+      deleteByStudentField('payments', 'studentNim', targetNim),
+    ]);
+  }
+
+  for (const id of memberIdsToDelete) {
+    await deleteDoc(doc(db, LAB_MEMBERS_COLLECTION, id)).catch(() => {});
   }
 
   for (const targetUid of uidSet) {
@@ -447,23 +482,27 @@ export async function softRemoveLabMember(member: LabMemberDocument): Promise<vo
     } catch (error) {
       console.warn('Gagal menghapus dokumen /users:', error);
     }
+  }
 
-    // Best-effort hapus dari Firebase Auth via backend Admin SDK bila URL backend tersedia
-    const apiBase = (process.env.EXPO_PUBLIC_PAYMENT_API_URL?.trim() || '').replace(/\/+$/, '');
-    if (apiBase && auth.currentUser) {
-      try {
-        const idToken = await auth.currentUser.getIdToken();
-        await fetch(`${apiBase}/api/admin/delete-user`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${idToken}`,
-          },
-          body: JSON.stringify({ uid: targetUid }),
-        });
-      } catch {
-        // Non-fatal: penghapusan /users di Firestore sudah membuat login ulang diminta pilih peran & kelas
-      }
+  // Panggil backend Admin SDK untuk menghapus akun dari Firebase Authentication + memastikan seluruh data bersih
+  const apiBase = (process.env.EXPO_PUBLIC_PAYMENT_API_URL?.trim() || '').replace(/\/+$/, '');
+  if (apiBase && auth.currentUser) {
+    try {
+      const idToken = await auth.currentUser.getIdToken();
+      await fetch(`${apiBase}/api/admin/delete-user`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          uid: Array.from(uidSet)[0] || '',
+          email: emailLower,
+          nim: Array.from(nimSet)[0] || '',
+        }),
+      });
+    } catch {
+      // Non-fatal bila backend sedang tidak terjangkau
     }
   }
 }

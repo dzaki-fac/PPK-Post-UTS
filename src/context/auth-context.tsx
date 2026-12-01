@@ -537,6 +537,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(null);
       persistUserDoc(null);
       setNeedsProfileCompletion(false);
+      AsyncStorage.getAllKeys()
+        .then((keys) => {
+          const portalKeys = keys.filter((k) => k.startsWith('@ppk_labportal_'));
+          if (portalKeys.length > 0) {
+            return AsyncStorage.multiRemove(portalKeys);
+          }
+          return undefined;
+        })
+        .catch(() => {});
     } catch (error) {
       throw new Error(mapFirebaseAuthError(error));
     }

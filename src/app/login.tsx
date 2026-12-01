@@ -123,9 +123,10 @@ export default function LoginScreen() {
                 </View>
               </View>
 
-              {/* Auth Card */}
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>Masuk ke Portal</Text>
+              {/* Auth Card Centered */}
+              <View style={styles.cardWrap}>
+                <View style={styles.card}>
+                  <Text style={styles.cardTitle}>Masuk ke Portal</Text>
 
                 {!firebaseReady ? (
                   <View style={styles.configWarning}>
@@ -238,6 +239,7 @@ export default function LoginScreen() {
                     <Text style={styles.footerLink}>Daftar sekarang</Text>
                   </Pressable>
                 </View>
+                </View>
               </View>
             </View>
           </ScrollView>
@@ -266,7 +268,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: 'center',
+    justifyContent: 'flex-start',
     paddingHorizontal: Platform.OS === 'web' ? 20 : 16,
     paddingTop: Platform.OS === 'web' ? 28 : 20,
     paddingBottom: Platform.OS === 'web' ? 28 : 20,
@@ -274,13 +276,17 @@ const styles = StyleSheet.create({
   centerContainer: {
     width: '100%',
     maxWidth: 440,
+    flexGrow: 1,
     alignSelf: 'center',
+    gap: 16,
+  },
+  cardWrap: {
+    flex: 1,
     justifyContent: 'center',
-    gap: 20,
   },
   brandBlock: {
     gap: 12,
-    alignItems: 'center',
+    alignItems: 'flex-start',
   },
   logoRow: {
     flexDirection: 'row',

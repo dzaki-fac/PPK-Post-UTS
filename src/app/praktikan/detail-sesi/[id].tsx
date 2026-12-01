@@ -142,7 +142,7 @@ export default function PraktikanDetailSesiScreen() {
   const handleOpenPresensiPage = () => {
     router.push({
       pathname: '/praktikan/presensi',
-      params: { sessionId: sesi.id },
+      params: { sessionId: sesi.id, ts: String(Date.now()) },
     } as unknown as Href);
   };
 

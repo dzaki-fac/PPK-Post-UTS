@@ -78,7 +78,8 @@ service cloud.firestore {
           && request.resource.data.peran == resource.data.peran
           && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['managedCourseIds']))
         || (isAslab()
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['labId', 'labIds', 'kelas', 'emailLower', 'updatedAt']))
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['peran', 'labId', 'labIds', 'kelas', 'nim', 'nama', 'emailLower', 'updatedAt'])
+          && (request.resource.data.peran == resource.data.peran || request.resource.data.peran in ['praktikan', 'asprak']))
         || (isAsprak() && resource.data.peran in ['praktikan', 'asprak', 'asisten'])
       );
 

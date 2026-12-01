@@ -20,6 +20,8 @@ import { Colors } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { ensureDefaultCourse, subscribeManagedCourses } from '@/services/course-service';
 import {
+  changeLabMemberRole,
+  provisionMemberAuthAccount,
   softRemoveLabMember,
   subscribeMembersByCourse,
   syncAsprakLabAssignments,
@@ -55,6 +57,8 @@ export default function AslabAnggotaScreen() {
   const [formNama, setFormNama] = useState('');
   const [formEmail, setFormEmail] = useState('');
   const [formNim, setFormNim] = useState('');
+  const [formPassword, setFormPassword] = useState('');
+  const [showFormPassword, setShowFormPassword] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [savingForm, setSavingForm] = useState(false);
 
@@ -143,27 +147,48 @@ export default function AslabAnggotaScreen() {
 
   const openAddModal = () => {
     const defaultLabId = selectedLabId !== 'ALL' ? selectedLabId : labs[0]?.id ?? '';
+    const nextRole: LabMemberRole = roleFilter === 'asprak' ? 'asprak' : 'praktikan';
     setEditingMember(null);
-    setFormRole(roleFilter === 'asprak' ? 'asprak' : 'praktikan');
+    setFormRole(nextRole);
     setFormLabId(defaultLabId);
     setFormLabIds(defaultLabId ? [defaultLabId] : []);
-    setFormKelas('all');
+    setFormKelas(nextRole === 'asprak' ? 'all' : 'A');
     setFormNama('');
     setFormEmail('');
     setFormNim('');
+    setFormPassword('');
+    setShowFormPassword(false);
     setFormError(null);
     setFormVisible(true);
   };
 
   const openEditModal = (member: LabMemberDocument) => {
+    const existingAsprakLabs = members
+      .filter(
+        (m) =>
+          m.role === 'asprak' &&
+          m.emailLower === member.emailLower &&
+          m.status === 'active'
+      )
+      .map((m) => m.labId);
     setEditingMember(member);
     setFormRole(member.role);
     setFormLabId(member.labId);
-    setFormLabIds([member.labId]);
-    setFormKelas(member.kelas === 'A' || member.kelas === 'B' ? member.kelas : 'all');
+    setFormLabIds(existingAsprakLabs.length > 0 ? existingAsprakLabs : [member.labId]);
+    setFormKelas(
+      member.role === 'praktikan'
+        ? member.kelas === 'B'
+          ? 'B'
+          : 'A'
+        : member.kelas === 'A' || member.kelas === 'B'
+        ? member.kelas
+        : 'all'
+    );
     setFormNama(member.nama);
     setFormEmail(member.email);
     setFormNim(member.nim ?? '');
+    setFormPassword('');
+    setShowFormPassword(false);
     setFormError(null);
     setFormVisible(true);
   };
@@ -201,21 +226,57 @@ export default function AslabAnggotaScreen() {
     setFormError(null);
     setSavingForm(true);
     try {
+      if (formRole === 'praktikan' && formKelas !== 'A' && formKelas !== 'B') {
+        throw new Error('Praktikan wajib memilih Kelas A atau Kelas B.');
+      }
       const kelasValue = formKelas === 'all' ? null : formKelas;
       if (editingMember) {
-        await updateLabMemberProfile(editingMember.id, {
-          nama: formNama,
-          email: formEmail,
-          kelas: kelasValue,
-          uid: editingMember.uid,
-        });
-        setBanner({
-          type: 'success',
-          text: `Data anggota "${formNama.trim()}" berhasil diperbarui.`,
-        });
+        if (formRole !== editingMember.role) {
+          const targetLab = labs.find((l) => l.id === formLabId);
+          await changeLabMemberRole({
+            member: editingMember,
+            nextRole: formRole,
+            courseId: selectedCourse.id,
+            nama: formNama,
+            email: formEmail,
+            nim: formNim,
+            kelas: kelasValue,
+            lab: targetLab,
+            labIds: formLabIds,
+            createdBy: userDoc.uid,
+            existingCourseMembers: members,
+          });
+          setBanner({
+            type: 'success',
+            text: `Peran "${formNama.trim()}" berhasil diubah menjadi ${formRole === 'praktikan' ? 'Praktikan' : 'Asprak'}.`,
+          });
+        } else {
+          await updateLabMemberProfile(editingMember.id, {
+            nama: formNama,
+            email: formEmail,
+            kelas: kelasValue,
+            uid: editingMember.uid,
+          });
+          setBanner({
+            type: 'success',
+            text: `Data anggota "${formNama.trim()}" berhasil diperbarui.`,
+          });
+        }
       } else if (formRole === 'asprak') {
         if (formLabIds.length === 0) {
           throw new Error('Pilih minimal satu laboratorium tujuan untuk asprak.');
+        }
+        let provisionedUid: string | null = null;
+        if (formPassword.trim().length > 0) {
+          provisionedUid = await provisionMemberAuthAccount({
+            email: formEmail,
+            password: formPassword,
+            nama: formNama,
+            role: 'asprak',
+            nim: formNim,
+            kelas: kelasValue,
+            labIds: formLabIds,
+          });
         }
         await syncAsprakLabAssignments({
           courseId: selectedCourse.id,
@@ -225,18 +286,31 @@ export default function AslabAnggotaScreen() {
           kelas: kelasValue,
           createdBy: userDoc.uid,
           existingCourseMembers: members,
+          knownUid: provisionedUid,
         });
         const labNames = formLabIds
           .map((id) => labNameById.get(id) ?? id)
           .join(', ');
         setBanner({
           type: 'success',
-          text: `Asprak "${formNama.trim()}" berhasil ditugaskan ke ${labNames}${kelasValue ? ` (Kelas ${kelasValue})` : ''}.`,
+          text: `Asprak "${formNama.trim()}" berhasil ditugaskan ke ${labNames}${kelasValue ? ` (Kelas ${kelasValue})` : ''}${provisionedUid ? ' dan akun login telah dibuat' : ''}.`,
         });
       } else {
         const lab = labs.find((l) => l.id === formLabId);
         if (!lab) {
           throw new Error('Pilih laboratorium tujuan terlebih dahulu.');
+        }
+        let provisionedUid: string | null = null;
+        if (formPassword.trim().length > 0) {
+          provisionedUid = await provisionMemberAuthAccount({
+            email: formEmail,
+            password: formPassword,
+            nama: formNama,
+            role: 'praktikan',
+            nim: formNim,
+            kelas: kelasValue,
+            labId: lab.id,
+          });
         }
         await upsertSingleLabMember({
           courseId: selectedCourse.id,
@@ -250,7 +324,7 @@ export default function AslabAnggotaScreen() {
         });
         setBanner({
           type: 'success',
-          text: `Praktikan "${formNama.trim()}" berhasil ditambahkan ke ${lab.nama}${kelasValue ? ` (Kelas ${kelasValue})` : ''}.`,
+          text: `Praktikan "${formNama.trim()}" berhasil ditambahkan ke ${lab.nama} (Kelas ${kelasValue})${provisionedUid ? ' dan akun login telah dibuat' : ''}.`,
         });
       }
       setFormVisible(false);
@@ -571,72 +645,79 @@ export default function AslabAnggotaScreen() {
                 </View>
               ) : null}
 
-              {!editingMember ? (
-                <>
-                  <View style={styles.fieldGroup}>
-                    <Text style={styles.fieldLabel}>Peran Anggota *</Text>
-                    <View style={styles.segmentedRow}>
-                      {(['praktikan', 'asprak'] as const).map((r) => {
-                        const active = formRole === r;
-                        return (
-                          <Pressable
-                            key={r}
-                            style={[styles.segBtn, active && styles.segBtnActive]}
-                            onPress={() => setFormRole(r)}>
-                            <Text style={[styles.segBtnText, active && styles.segBtnTextActive]}>
-                              {r === 'praktikan' ? 'Praktikan' : 'Asprak'}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-                  </View>
+              <View style={styles.fieldGroup}>
+                <Text style={styles.fieldLabel}>Peran Anggota *</Text>
+                <View style={styles.segmentedRow}>
+                  {(['praktikan', 'asprak'] as const).map((r) => {
+                    const active = formRole === r;
+                    return (
+                      <Pressable
+                        key={r}
+                        style={[styles.segBtn, active && styles.segBtnActive]}
+                        onPress={() => {
+                          setFormRole(r);
+                          if (r === 'praktikan' && formKelas === 'all') {
+                            setFormKelas('A');
+                          }
+                        }}>
+                        <Text style={[styles.segBtnText, active && styles.segBtnTextActive]}>
+                          {r === 'praktikan' ? 'Praktikan' : 'Asprak'}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
 
-                  <View style={styles.fieldGroup}>
-                    <Text style={styles.fieldLabel}>
-                      {formRole === 'asprak'
-                        ? 'Laboratorium Diampu (bisa pilih lebih dari 1) *'
-                        : 'Laboratorium Tujuan *'}
-                    </Text>
-                    <ScrollView
-                      horizontal
-                      showsHorizontalScrollIndicator={false}
-                      contentContainerStyle={styles.chipRow}>
-                      {labs.map((lab) => {
-                        const active =
-                          formRole === 'asprak'
-                            ? formLabIds.includes(lab.id)
-                            : formLabId === lab.id;
-                        return (
-                          <Pressable
-                            key={lab.id}
-                            style={[styles.chip, active && styles.chipActive]}
-                            onPress={() =>
-                              formRole === 'asprak' ? toggleFormLab(lab.id) : setFormLabId(lab.id)
-                            }>
-                            <Text style={[styles.chipText, active && styles.chipTextActive]}>
-                              {active && formRole === 'asprak' ? '✓ ' : ''}
-                              {lab.kode} • {lab.nama}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </ScrollView>
-                  </View>
-                </>
+              {!editingMember || formRole !== editingMember.role ? (
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.fieldLabel}>
+                    {formRole === 'asprak'
+                      ? 'Laboratorium Diampu (bisa pilih lebih dari 1) *'
+                      : 'Laboratorium Tujuan *'}
+                  </Text>
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    contentContainerStyle={styles.chipRow}>
+                    {labs.map((lab) => {
+                      const active =
+                        formRole === 'asprak'
+                          ? formLabIds.includes(lab.id)
+                          : formLabId === lab.id;
+                      return (
+                        <Pressable
+                          key={lab.id}
+                          style={[styles.chip, active && styles.chipActive]}
+                          onPress={() =>
+                            formRole === 'asprak' ? toggleFormLab(lab.id) : setFormLabId(lab.id)
+                          }>
+                          <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                            {active && formRole === 'asprak' ? '✓ ' : ''}
+                            {lab.kode} • {lab.nama}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
               ) : null}
 
               <View style={styles.fieldGroup}>
                 <Text style={styles.fieldLabel}>
-                  {formRole === 'asprak' ? 'Kelas Diampu' : 'Kelas (Opsional)'}
+                  {formRole === 'asprak' ? 'Kelas Diampu' : 'Kelas Praktikum *'}
                 </Text>
                 <View style={styles.segmentedRow}>
-                  {(
-                    [
-                      { key: 'all', label: 'Semua Kelas' },
-                      { key: 'A', label: 'Kelas A' },
-                      { key: 'B', label: 'Kelas B' },
-                    ] as const
+                  {(formRole === 'asprak'
+                    ? ([
+                        { key: 'all', label: 'Semua Kelas' },
+                        { key: 'A', label: 'Kelas A' },
+                        { key: 'B', label: 'Kelas B' },
+                      ] as const)
+                    : ([
+                        { key: 'A', label: 'Kelas A' },
+                        { key: 'B', label: 'Kelas B' },
+                      ] as const)
                   ).map((opt) => {
                     const active = formKelas === opt.key;
                     return (
@@ -677,7 +758,7 @@ export default function AslabAnggotaScreen() {
                 />
               </View>
 
-              {!editingMember ? (
+              {!editingMember || formRole === 'praktikan' ? (
                 <View style={styles.fieldGroup}>
                   <Text style={styles.fieldLabel}>
                     NIM {formRole === 'praktikan' ? '*' : '(Opsional)'}
@@ -685,9 +766,32 @@ export default function AslabAnggotaScreen() {
                   <TextInput
                     style={styles.input}
                     value={formNim}
-                    onChangeText={setFormNim}
+                    onChangeText={(t) => setFormNim(t.replace(/[^0-9]/g, '').slice(0, 14))}
                     keyboardType="numeric"
+                    maxLength={14}
                     placeholder="24060123140001"
+                    placeholderTextColor="#94A3B8"
+                  />
+                </View>
+              ) : null}
+
+              {!editingMember ? (
+                <View style={styles.fieldGroup}>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Text style={styles.fieldLabel}>Kata Sandi Login (Opsional)</Text>
+                    <Pressable onPress={() => setShowFormPassword((v) => !v)}>
+                      <Text style={{ fontSize: 12, fontWeight: '700', color: Colors.aslabPrimary }}>
+                        {showFormPassword ? 'Sembunyikan' : 'Tampilkan'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                  <TextInput
+                    style={styles.input}
+                    value={formPassword}
+                    onChangeText={setFormPassword}
+                    secureTextEntry={!showFormPassword}
+                    autoCapitalize="none"
+                    placeholder="Minimal 6 karakter agar bisa langsung login"
                     placeholderTextColor="#94A3B8"
                   />
                 </View>

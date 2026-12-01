@@ -408,35 +408,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return { user: firebaseUser, userDoc: data, isNewUser: false };
       }
 
-      // Pengguna baru Google Sign-in: Otomatis buat dan simpan profil ke Cloud Firestore (/users)
-      // agar akun Google langsung tercatat di database sistem (sebagai praktikan/mahasiswa aktif)
-      const now = new Date().toISOString();
-      const defaultName =
-        firebaseUser.displayName?.trim() ||
-        firebaseUser.email?.split('@')[0] ||
-        'Mahasiswa Google';
-      const autoNim = `240601241${Math.floor(10000 + Math.random() * 90000)}`;
-
-      const newProfile: UserDocument = {
-        uid: firebaseUser.uid,
-        email: (firebaseUser.email || '').trim().toLowerCase(),
-        nama: defaultName,
-        peran: 'praktikan',
-        nim: autoNim,
-        kelas: 'A',
-        createdAt: now,
-        updatedAt: now,
-      };
-
-      await setDoc(doc(db, 'users', firebaseUser.uid), newProfile);
-      await linkLabMembersOnLogin({
-        uid: firebaseUser.uid,
-        email: newProfile.email,
-        currentUserDoc: newProfile,
-      });
-      persistUserDoc(newProfile);
+      // Pengguna baru Google Sign-in: Minta pengguna melengkapi peran (Praktikan / Asprak)
+      // dan kelas (A / B) melalui GoogleProfileModal sebelum menyimpan dokumen /users.
+      persistUserDoc(null);
       setNeedsProfileCompletion(true);
-      return { user: firebaseUser, userDoc: newProfile, isNewUser: true };
+      return { user: firebaseUser, userDoc: null, isNewUser: true };
     } catch (error: any) {
       if (
         error?.code === statusCodes.SIGN_IN_CANCELLED ||

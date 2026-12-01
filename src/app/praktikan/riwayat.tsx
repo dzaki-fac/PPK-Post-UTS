@@ -76,18 +76,24 @@ export default function PraktikanRiwayatScreen() {
     };
   }, [studentId, userDoc?.nim]);
 
+  const allSessions = useMemo(
+    () => (firestoreSessions.length > 0 ? firestoreSessions : dummySesi),
+    [firestoreSessions, dummySesi]
+  );
+
   const effectiveSessions = useMemo(() => {
-    const raw = firestoreSessions.length > 0 ? firestoreSessions : dummySesi;
     const studentLabId = userDoc?.labId;
-    if (!studentLabId) return raw;
-    const scoped = raw.filter((s) => !('labId' in s && s.labId) || s.labId === studentLabId);
-    return scoped.length > 0 ? scoped : raw;
-  }, [firestoreSessions, dummySesi, userDoc?.labId]);
+    if (!studentLabId) return allSessions;
+    const scoped = allSessions.filter((s) => !('labId' in s && s.labId) || s.labId === studentLabId);
+    return scoped.length > 0 ? scoped : allSessions;
+  }, [allSessions, userDoc?.labId]);
 
   const riwayatList: RiwayatItem[] = useMemo(() => {
     if (firestoreAttendances.length > 0) {
       return firestoreAttendances.map((att) => {
-        const sesi = effectiveSessions.find((s) => s.id === att.sessionId);
+        const sesi =
+          allSessions.find((s) => s.id === att.sessionId) ??
+          dummySesi.find((s) => s.id === att.sessionId);
         return {
           id: att.id,
           sesiId: att.sessionId,
@@ -104,7 +110,7 @@ export default function PraktikanRiwayatScreen() {
       return getRiwayatPraktikan(currentPraktikan.id);
     }
     return [];
-  }, [firestoreAttendances, effectiveSessions, currentPraktikan, getRiwayatPraktikan]);
+  }, [firestoreAttendances, allSessions, dummySesi, currentPraktikan, getRiwayatPraktikan]);
 
   const studentLabId = userDoc?.labId;
   const studentClassUpper = (userDoc?.kelas ?? '').toUpperCase();
@@ -117,11 +123,11 @@ export default function PraktikanRiwayatScreen() {
     });
   }, [effectiveSessions, studentLabId, studentClassUpper]);
 
-  const totalSesiTersedia = scopedSessions.length;
   const totalHadir = riwayatList.filter((r) => r.attendanceStatus !== 'izin').length;
+  const totalSesiTersedia = Math.max(scopedSessions.length, totalHadir);
   const persentase =
     totalSesiTersedia > 0
-      ? Math.round((totalHadir / totalSesiTersedia) * 100)
+      ? Math.min(100, Math.round((totalHadir / totalSesiTersedia) * 100))
       : 0;
 
   // Statistik Izin
@@ -183,8 +189,9 @@ export default function PraktikanRiwayatScreen() {
           <View style={styles.detailItem}>
             <Text style={styles.detailLabel}>Jadwal Sesi:</Text>
             <Text style={styles.detailValue}>
-              {item.sesi?.tanggal} • {item.sesi?.waktuMulai} -{' '}
-              {item.sesi?.waktuSelesai} WIB
+              {item.sesi?.tanggal && item.sesi?.waktuMulai && item.sesi?.waktuSelesai
+                ? `${item.sesi.tanggal} • ${item.sesi.waktuMulai} - ${item.sesi.waktuSelesai} WIB`
+                : `Sesi ${item.sesiId}`}
             </Text>
           </View>
         </View>

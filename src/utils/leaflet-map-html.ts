@@ -102,6 +102,36 @@ export function buildHybridMapHtml(params: BuildHybridMapHtmlParams): string {
     if (el) el.textContent = text;
   }
 
+  let activeInfoWin = null;
+  window.__closeMapPopup = function() {
+    if (activeInfoWin && typeof activeInfoWin.close === 'function') {
+      activeInfoWin.close();
+    }
+    if (lMap && typeof lMap.closePopup === 'function') {
+      lMap.closePopup();
+    }
+  };
+
+  window.__selectLabDetail = function(labId) {
+    if (!labId) return;
+    postToHost({ type: 'SELECT_LAB', labId: String(labId) });
+  };
+
+  function buildLabPopupHtml(lab, color) {
+    return (
+      '<div style="font-family:-apple-system,BlinkMacSystemFont,\\'Segoe UI\\',sans-serif;font-size:12px;line-height:1.4;color:#0F172A;min-width:170px;max-width:240px;">' +
+        '<div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:4px;">' +
+          '<strong style="font-size:13px;line-height:1.3;color:#0F172A;">' + esc(lab.nama) + '</strong>' +
+          '<button type="button" onclick="window.__closeMapPopup && window.__closeMapPopup()" aria-label="Tutup" style="border:none;background:#F1F5F9;color:#475569;width:22px;height:22px;border-radius:999px;font-size:14px;font-weight:700;line-height:22px;text-align:center;cursor:pointer;flex-shrink:0;padding:0;">&times;</button>' +
+        '</div>' +
+        '<div style="color:#475569;">' + esc(lab.gedung) + '</div>' +
+        '<div style="color:#475569;">Radius: ' + esc(lab.radius) + ' m</div>' +
+        '<div style="color:' + color + ';font-weight:700;margin-top:3px;">' + esc(lab.statusLabel) + '</div>' +
+        '<button type="button" onclick="window.__selectLabDetail && window.__selectLabDetail(\\'' + esc(lab.id) + '\\')" style="margin-top:8px;width:100%;border:none;background:' + esc(DATA.accent) + ';color:#FFFFFF;border-radius:7px;padding:6px 10px;font-size:11px;font-weight:700;cursor:pointer;">Lihat Detail Sesi</button>' +
+      '</div>'
+    );
+  }
+
   function computeSpreadLabs(rawLabs) {
     const list = Array.isArray(rawLabs) ? rawLabs : [];
     const placed = [];
@@ -398,11 +428,7 @@ export function buildHybridMapHtml(params: BuildHybridMapHtmlParams): string {
               iconAnchor: [32, 14],
             });
             const marker = L.marker([visualLat, visualLng], { icon }).addTo(markersLayer);
-            marker.bindPopup(
-              '<strong>' + esc(lab.nama) + '</strong><br/>' +
-              esc(lab.gedung) + '<br/>Radius: ' + esc(lab.radius) + ' m<br/>' +
-              '<span style="color:' + color + ';font-weight:700">' + esc(lab.statusLabel) + '</span>'
-            );
+            marker.bindPopup(buildLabPopupHtml(lab, color), { closeButton: false });
             marker.on('click', () => {
               postToHost({ type: 'SELECT_LAB', labId: lab.id });
             });
@@ -626,7 +652,8 @@ export function buildHybridMapHtml(params: BuildHybridMapHtmlParams): string {
       fullscreenControl: false,
     });
 
-    const infoWin = new google.maps.InfoWindow();
+    const infoWin = new google.maps.InfoWindow({ headerDisabled: true });
+    activeInfoWin = infoWin;
     const gMarkers = {};
     let gSelectedCircle = null;
     let gBounds = new google.maps.LatLngBounds();
@@ -675,11 +702,7 @@ export function buildHybridMapHtml(params: BuildHybridMapHtmlParams): string {
           icon: makeSvgPin(lab.kode, activeColor, isSel),
         });
         marker.addListener('click', () => {
-          infoWin.setContent(
-            '<div style="font-family:sans-serif;font-size:12px;line-height:1.4;color:#0F172A"><strong>' +
-            esc(lab.nama) + '</strong><br/>' + esc(lab.gedung) + '<br/>Radius: ' + esc(lab.radius) +
-            ' m<br/><span style="color:' + color + ';font-weight:700">' + esc(lab.statusLabel) + '</span></div>'
-          );
+          infoWin.setContent(buildLabPopupHtml(lab, color));
           infoWin.open(map, marker);
           postToHost({ type: 'SELECT_LAB', labId: lab.id });
         });

@@ -331,7 +331,9 @@ const styles = StyleSheet.create({
     color: '#475569',
   },
   sheetBody: {
-    flex: 1,
+    maxHeight: Platform.OS === 'web' ? 310 : 290,
+    flexGrow: 0,
+    flexShrink: 1,
   },
   bodyContent: {
     paddingHorizontal: 16,

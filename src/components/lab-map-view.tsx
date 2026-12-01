@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Linking,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TouchableOpacity,
@@ -309,6 +310,11 @@ export function LabMapView({
     setMapReloadKey((prev) => prev + 1);
   };
 
+  const activitiesRef = useRef(activities);
+  useEffect(() => {
+    activitiesRef.current = activities;
+  }, [activities]);
+
   const handleWebViewMessage = useCallback(
     (event: WebViewMessageEvent) => {
       try {
@@ -317,7 +323,7 @@ export function LabMapView({
           | HybridMapStatusMessage;
 
         if (parsed.type === 'SELECT_LAB' && parsed.labId) {
-          const found = activities.find((a) => a.lab.id === parsed.labId);
+          const found = activitiesRef.current.find((a) => a.lab.id === parsed.labId);
           if (found) onSelectLab(found);
           return;
         }
@@ -347,7 +353,7 @@ export function LabMapView({
         // Abaikan pesan non-JSON
       }
     },
-    [activities, onSelectLab]
+    [onSelectLab]
   );
 
   const centerToUser = () => {
@@ -553,6 +559,35 @@ export function LabMapView({
           </View>
         </TouchableOpacity>
       </View>
+
+      {/* Strip Lab Cepat untuk membuka Detail Praktikum pada Mobile */}
+      {!selectedActivity && activities.length > 0 && (
+        <View style={styles.labStripWrap}>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.labStripContent}>
+            {activities.map((item) => {
+              const dotColor = item.ongoingSession
+                ? '#16A34A'
+                : item.nextSession
+                ? '#D97706'
+                : '#64748B';
+              return (
+                <TouchableOpacity
+                  key={item.lab.id}
+                  style={styles.labChip}
+                  onPress={() => onSelectLab(item)}
+                  accessibilityLabel={`Detail ${item.lab.nama}`}>
+                  <View style={[styles.labChipDot, { backgroundColor: dotColor }]} />
+                  <Text style={styles.labChipCode}>{item.lab.kode || item.lab.nama}</Text>
+                  <Text style={styles.labChipAction}>Detail</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
+        </View>
+      )}
     </View>
   );
 }
@@ -692,5 +727,48 @@ const styles = StyleSheet.create({
   routeConnector: {
     width: 8,
     height: 2,
+  },
+  labStripWrap: {
+    position: 'absolute',
+    left: 0,
+    right: 68,
+    bottom: 14,
+    zIndex: 15,
+  },
+  labStripContent: {
+    paddingLeft: 12,
+    paddingRight: 8,
+    gap: 8,
+  },
+  labChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 999,
+    paddingHorizontal: 11,
+    paddingVertical: 7,
+    shadowColor: '#0F172A',
+    shadowOpacity: 0.1,
+    shadowRadius: 5,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
+  labChipDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  labChipCode: {
+    fontSize: 11.5,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  labChipAction: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#0D9488',
   },
 });

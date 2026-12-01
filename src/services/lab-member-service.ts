@@ -1,3 +1,10 @@
+import { getApps, initializeApp } from 'firebase/app';
+import {
+  createUserWithEmailAndPassword,
+  getAuth,
+  signOut,
+  updateProfile,
+} from 'firebase/auth';
 import {
   arrayRemove,
   arrayUnion,
@@ -6,6 +13,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getFirestore,
   onSnapshot,
   query,
   setDoc,
@@ -15,7 +23,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 
-import { db } from '@/lib/firebase';
+import { db, firebaseConfig } from '@/lib/firebase';
 import type {
   LabLocationDocument,
   LabMemberDocument,
@@ -579,6 +587,251 @@ export async function syncAsprakLabAssignments(params: {
       });
     } catch (err) {
       console.warn('Gagal menyinkronkan labIds/kelas asprak ke /users:', err);
+    }
+  }
+}
+
+/**
+ * Membuat akun Firebase Authentication baru menggunakan secondary app instance
+ * agar sesi Aslab yang sedang login tidak ter-sign-out, lalu menyimpan dokumen `/users/{uid}`.
+ */
+export async function provisionMemberAuthAccount(params: {
+  email: string;
+  password: string;
+  nama: string;
+  role: LabMemberRole;
+  nim?: string;
+  kelas?: 'A' | 'B' | null;
+  labId?: string;
+  labIds?: string[];
+}): Promise<string> {
+  const emailLower = normalizeEmailLower(params.email);
+  const cleanNama = params.nama.trim();
+  const cleanNim = params.nim ? normalizeNim(params.nim) : undefined;
+
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLower)) {
+    throw new Error('Format email anggota tidak valid.');
+  }
+  if (params.password.length < 6) {
+    throw new Error('Kata sandi anggota minimal 6 karakter.');
+  }
+  if (cleanNama.length < 2) {
+    throw new Error('Nama anggota wajib diisi minimal 2 karakter.');
+  }
+  if (params.role === 'praktikan') {
+    if (!cleanNim || !/^\d{14}$/.test(cleanNim)) {
+      throw new Error('NIM praktikan wajib berupa 14 digit angka.');
+    }
+    if (params.kelas !== 'A' && params.kelas !== 'B') {
+      throw new Error('Praktikan wajib memilih Kelas A atau Kelas B.');
+    }
+  }
+
+  const provisionApp =
+    getApps().find((a) => a.name === 'member-provision') ??
+    initializeApp(firebaseConfig, 'member-provision');
+  const secondaryAuth = getAuth(provisionApp);
+  const secondaryDb = getFirestore(provisionApp);
+
+  try {
+    const cred = await createUserWithEmailAndPassword(secondaryAuth, emailLower, params.password);
+    try {
+      await updateProfile(cred.user, { displayName: cleanNama });
+    } catch {
+      // non-fatal
+    }
+
+    const now = new Date().toISOString();
+    const userPayload: Record<string, unknown> = {
+      uid: cred.user.uid,
+      email: emailLower,
+      emailLower,
+      nama: cleanNama,
+      peran: params.role,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    if (cleanNim) {
+      userPayload.nim = cleanNim;
+    }
+    if (params.kelas === 'A' || params.kelas === 'B') {
+      userPayload.kelas = params.kelas;
+    }
+    if (params.role === 'praktikan' && params.labId) {
+      userPayload.labId = params.labId;
+    } else if (params.role === 'asprak' && params.labIds && params.labIds.length > 0) {
+      userPayload.labIds = params.labIds;
+    }
+
+    await setDoc(doc(secondaryDb, USERS_COLLECTION, cred.user.uid), userPayload);
+    return cred.user.uid;
+  } catch (error: any) {
+    const code = error?.code ?? '';
+    if (code === 'auth/email-already-in-use') {
+      throw new Error(
+        'Email sudah terdaftar di sistem autentikasi. Kosongkan kolom kata sandi untuk menautkan akun yang sudah ada.'
+      );
+    }
+    if (code === 'auth/weak-password') {
+      throw new Error('Kata sandi terlalu lemah. Gunakan minimal 6 karakter.');
+    }
+    if (code === 'auth/invalid-email') {
+      throw new Error('Format email tidak valid.');
+    }
+    throw error;
+  } finally {
+    try {
+      await signOut(secondaryAuth);
+    } catch {
+      // abaikan
+    }
+  }
+}
+
+/**
+ * Mengubah peran anggota (`praktikan` <-> `asprak`) beserta penugasan lab & kelasnya,
+ * sekaligus menyinkronkan perubahan `peran` di `/users/{uid}`.
+ */
+export async function changeLabMemberRole(params: {
+  member: LabMemberDocument;
+  nextRole: LabMemberRole;
+  courseId: string;
+  nama: string;
+  email: string;
+  nim?: string;
+  kelas?: 'A' | 'B' | null;
+  lab?: LabLocationDocument;
+  labIds?: string[];
+  createdBy: string;
+  existingCourseMembers: LabMemberDocument[];
+}): Promise<void> {
+  const cleanNama = params.nama.trim();
+  const emailLower = normalizeEmailLower(params.email);
+  const cleanNim = params.nim ? normalizeNim(params.nim) : undefined;
+
+  if (cleanNama.length < 2) {
+    throw new Error('Nama anggota wajib diisi minimal 2 karakter.');
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailLower)) {
+    throw new Error('Format email anggota tidak valid.');
+  }
+
+  if (params.nextRole === 'praktikan') {
+    if (!params.lab) {
+      throw new Error('Pilih laboratorium tujuan untuk praktikan.');
+    }
+    if (!cleanNim || !/^\d{14}$/.test(cleanNim)) {
+      throw new Error('NIM praktikan wajib berupa 14 digit angka.');
+    }
+    if (params.kelas !== 'A' && params.kelas !== 'B') {
+      throw new Error('Praktikan wajib memilih Kelas A atau Kelas B.');
+    }
+  } else {
+    if (!params.labIds || params.labIds.length === 0) {
+      throw new Error('Pilih minimal satu laboratorium untuk diampu oleh asprak.');
+    }
+  }
+
+  let matchedUid: string | null = params.member.uid ?? null;
+  if (!matchedUid) {
+    try {
+      const userSnap = await getDocs(
+        query(collection(db, USERS_COLLECTION), where('email', '==', emailLower))
+      );
+      if (!userSnap.empty) {
+        matchedUid = userSnap.docs[0].id;
+      }
+    } catch {
+      matchedUid = null;
+    }
+  }
+
+  const now = new Date().toISOString();
+  const batch = writeBatch(db);
+
+  // Nonaktifkan entri role lama untuk email/member ini
+  const oldDocs = params.existingCourseMembers.filter(
+    (m) =>
+      m.status === 'active' &&
+      m.role === params.member.role &&
+      (m.id === params.member.id || m.emailLower === params.member.emailLower)
+  );
+  for (const oldDoc of oldDocs) {
+    batch.update(doc(db, LAB_MEMBERS_COLLECTION, oldDoc.id), {
+      status: 'removed',
+      updatedAt: now,
+    });
+  }
+
+  if (params.nextRole === 'praktikan' && params.lab) {
+    const newId = buildPraktikanMemberId(params.courseId, cleanNim!);
+    const nextDoc: LabMemberDocument = {
+      id: newId,
+      courseId: params.courseId,
+      labId: params.lab.id,
+      role: 'praktikan',
+      nim: cleanNim,
+      kelas: params.kelas!,
+      nama: cleanNama,
+      email: emailLower,
+      emailLower,
+      uid: matchedUid,
+      status: 'active',
+      createdBy: params.member.createdBy ?? params.createdBy,
+      createdAt: params.member.createdAt ?? now,
+      updatedAt: now,
+    };
+    batch.set(doc(db, LAB_MEMBERS_COLLECTION, newId), nextDoc, { merge: true });
+  } else if (params.nextRole === 'asprak' && params.labIds) {
+    const targetLabIds = Array.from(new Set(params.labIds));
+    for (const labId of targetLabIds) {
+      const memberId = buildAsprakMemberId(labId, emailLower);
+      batch.set(
+        doc(db, LAB_MEMBERS_COLLECTION, memberId),
+        {
+          id: memberId,
+          courseId: params.courseId,
+          labId,
+          role: 'asprak',
+          nama: cleanNama,
+          email: emailLower,
+          emailLower,
+          uid: matchedUid,
+          status: 'active',
+          kelas: params.kelas ? params.kelas : deleteField(),
+          createdBy: params.member.createdBy ?? params.createdBy,
+          createdAt: params.member.createdAt ?? now,
+          updatedAt: now,
+        },
+        { merge: true }
+      );
+    }
+  }
+
+  await batch.commit();
+
+  if (matchedUid) {
+    try {
+      const userUpdates: Record<string, unknown> = {
+        peran: params.nextRole,
+        nama: cleanNama,
+        emailLower,
+        updatedAt: now,
+      };
+      if (params.nextRole === 'praktikan' && params.lab) {
+        userUpdates.labId = params.lab.id;
+        userUpdates.labIds = deleteField();
+        userUpdates.kelas = params.kelas;
+        if (cleanNim) userUpdates.nim = cleanNim;
+      } else if (params.nextRole === 'asprak' && params.labIds) {
+        userUpdates.labIds = Array.from(new Set(params.labIds));
+        userUpdates.labId = deleteField();
+        userUpdates.kelas = params.kelas ? params.kelas : deleteField();
+      }
+      await updateDoc(doc(db, USERS_COLLECTION, matchedUid), userUpdates);
+    } catch (err) {
+      console.warn('Gagal menyinkronkan perubahan peran ke /users:', err);
     }
   }
 }

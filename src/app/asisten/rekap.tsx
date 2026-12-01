@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
+import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   FlatList,
   Platform,
@@ -359,6 +360,8 @@ export default function RekapAsistenScreen() {
         renderItem={renderRekapCard}
         ListHeaderComponent={renderHeader}
         contentContainerStyle={styles.listContainer}
+        onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           <EmptyState
@@ -427,10 +430,10 @@ const styles = StyleSheet.create({
     color: '#065F46',
   },
   headerTitle: {
-    fontSize: Platform.OS === 'web' ? 32 : 26,
-    fontWeight: '900',
+    fontSize: 22,
+    fontWeight: '700',
     color: '#0F172A',
-    letterSpacing: -0.6,
+    letterSpacing: -0.3,
   },
   headerSubtitle: {
     fontSize: 14,

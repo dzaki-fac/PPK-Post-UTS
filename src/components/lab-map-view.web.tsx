@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   ScrollView,
   StyleSheet,
@@ -211,13 +212,6 @@ export function LabMapView({
 
   return (
     <View style={styles.container}>
-      {/* Web Simulation Banner */}
-      <View style={styles.webNoticeBanner}>
-        <Text style={styles.webNoticeText}>
-          Peta Interaktif Aktif: Ketuk marker laboratorium pada peta atau pilih kartu di bawah untuk melihat aktivitas & radius.
-        </Text>
-      </View>
-
       {geoError && (
         <View style={styles.geoWarningBanner}>
           <Text style={styles.geoWarningText}>{geoError}</Text>
@@ -258,13 +252,15 @@ export function LabMapView({
       )}
 
       {/* Visual Spatial Campus Map Representation */}
-      <View style={styles.mapCanvas}>
+      <ScrollView
+        style={styles.mapCanvas}
+        contentContainerStyle={styles.mapCanvasContent}
+        onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
+        showsVerticalScrollIndicator>
         <View style={styles.campusGridHeader}>
           <Text style={styles.campusTitle}>
             {selectedActivity ? selectedActivity.lab.nama.toUpperCase() : 'GEDUNG E & F — FSM UNDIP'}
-          </Text>
-          <Text style={styles.campusSubtitle}>
-            Koordinat: {mapTargetLat.toFixed(5)}, {mapTargetLng.toFixed(5)}
           </Text>
         </View>
 
@@ -276,7 +272,6 @@ export function LabMapView({
             overflow: 'hidden',
             borderWidth: 1,
             borderColor: '#CBD5E1',
-            marginBottom: 12,
             backgroundColor: '#E2E8F0',
           }}>
           <iframe
@@ -291,10 +286,7 @@ export function LabMapView({
         </View>
 
         {/* Floor 2 & 3 Schematics */}
-        <ScrollView
-          style={styles.labGridScroll}
-          contentContainerStyle={styles.labGridContent}
-          showsVerticalScrollIndicator={false}>
+        <View style={styles.labGridContent}>
           {activities.map((item) => {
             const isSelected = item.lab.id === selectedLabId;
             const hasOngoing = Boolean(item.ongoingSession);
@@ -316,14 +308,18 @@ export function LabMapView({
                       style={[
                         styles.markerPinCircle,
                         {
-                          backgroundColor: hasOngoing
-                            ? '#16A34A'
-                            : isSelected
-                            ? accentColor
-                            : '#64748B',
+                          backgroundColor: isSelected ? '#F8FAFC' : '#F1F5F9',
+                          borderColor: isSelected ? accentColor : hasOngoing ? '#BBF7D0' : '#E2E8F0',
                         },
                       ]}>
-                      <Text style={styles.markerPinCode} numberOfLines={1}>{item.lab.kode}</Text>
+                      <Text
+                        style={[
+                          styles.markerPinCode,
+                          { color: isSelected ? accentColor : hasOngoing ? '#15803D' : '#475569' },
+                        ]}
+                        numberOfLines={1}>
+                        {item.lab.kode}
+                      </Text>
                     </View>
                     <View style={styles.spatialTitleCol}>
                       <Text style={styles.spatialLabName}>{item.lab.nama}</Text>
@@ -349,10 +345,6 @@ export function LabMapView({
                   <Text style={styles.spatialMetaText}>
                     Radius: <Text style={styles.boldText}>{item.lab.radiusMeter}m</Text>
                   </Text>
-                  <Text style={styles.spatialMetaText}>•</Text>
-                  <Text style={styles.spatialMetaText}>
-                    Koordinat: {item.lab.latitude.toFixed(5)}, {item.lab.longitude.toFixed(5)}
-                  </Text>
                   {item.distanceMeters !== undefined && (
                     <>
                       <Text style={styles.spatialMetaText}>•</Text>
@@ -361,10 +353,10 @@ export function LabMapView({
                           styles.spatialMetaText,
                           {
                             color: item.isUserInsideRadius ? '#15803D' : '#B91C1C',
-                            fontWeight: '700',
+                            fontWeight: '600',
                           },
                         ]}>
-                        Jarak: {item.distanceMeters}m ({item.isUserInsideRadius ? 'Dalam Radius' : 'Luar Radius'})
+                        {item.distanceMeters}m ({item.isUserInsideRadius ? 'Dalam Radius' : 'Luar Radius'})
                       </Text>
                     </>
                   )}
@@ -373,36 +365,26 @@ export function LabMapView({
                 {/* Sesi info snippet */}
                 {item.ongoingSession ? (
                   <View style={styles.spatialSessionSnippet}>
-                    <Text style={styles.snippetLabel}>Praktikum Berlangsung:</Text>
+                    <Text style={styles.snippetLabel}>Berlangsung:</Text>
                     <Text style={styles.snippetValue} numberOfLines={1}>
                       {item.ongoingSession.praktikum} ({item.ongoingSession.kelas}) • {item.ongoingSession.waktuMulai} - {item.ongoingSession.waktuSelesai}
                     </Text>
                   </View>
                 ) : item.nextSession ? (
                   <View style={styles.spatialNextSnippet}>
-                    <Text style={styles.snippetNextLabel}>Sesi Berikutnya:</Text>
+                    <Text style={styles.snippetNextLabel}>Berikutnya:</Text>
                     <Text style={styles.snippetNextValue} numberOfLines={1}>
                       {item.nextSession.praktikum} ({item.nextSession.kelas}) • {item.nextSession.tanggal}
                     </Text>
                   </View>
                 ) : (
-                  <Text style={styles.noSessionSnippet}>Tidak ada sesi terdaftar</Text>
+                  <Text style={styles.noSessionSnippet}>Belum ada sesi</Text>
                 )}
               </TouchableOpacity>
             );
           })}
-        </ScrollView>
-      </View>
-
-      {/* User Location Bar */}
-      {userLocation && (
-        <View style={styles.userLocationBar}>
-          <Text style={styles.userLocationText}>
-            Posisi Web Anda: {userLocation.latitude.toFixed(6)}, {userLocation.longitude.toFixed(6)}
-            {userLocation.accuracy ? ` (Akurasi ±${Math.round(userLocation.accuracy)}m)` : ''}
-          </Text>
         </View>
-      )}
+      </ScrollView>
     </View>
   );
 }
@@ -410,30 +392,9 @@ export function LabMapView({
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+    minHeight: 0,
     backgroundColor: '#F8FAFC',
     position: 'relative',
-  },
-  webNoticeBanner: {
-    backgroundColor: '#EFF6FF',
-    borderBottomWidth: 1,
-    borderBottomColor: '#DBEAFE',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  webNoticeDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: '#2563EB',
-  },
-  webNoticeText: {
-    flex: 1,
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#1E40AF',
   },
   geoWarningBanner: {
     backgroundColor: '#FFFBEB',
@@ -480,8 +441,12 @@ const styles = StyleSheet.create({
   },
   mapCanvas: {
     flex: 1,
+    minHeight: 0,
+  },
+  mapCanvasContent: {
     padding: 16,
     gap: 12,
+    paddingBottom: 96,
   },
   campusGridHeader: {
     flexDirection: 'row',
@@ -502,12 +467,8 @@ const styles = StyleSheet.create({
     fontWeight: '500',
     color: '#64748B',
   },
-  labGridScroll: {
-    flex: 1,
-  },
   labGridContent: {
     gap: 10,
-    paddingBottom: 96,
   },
   labSpatialCard: {
     backgroundColor: '#FFFFFF',
@@ -516,15 +477,10 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     padding: 14,
     gap: 8,
-    shadowColor: '#0F172A',
-    shadowOpacity: 0.04,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 },
   },
   labSpatialCardSelected: {
-    borderWidth: 2,
+    borderWidth: 1.5,
     backgroundColor: '#FFFFFF',
-    shadowOpacity: 0.1,
   },
   spatialCardHeader: {
     flexDirection: 'row',
@@ -538,25 +494,25 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   markerPinCircle: {
-    minWidth: 58,
-    height: 30,
+    minWidth: 54,
+    height: 28,
     paddingHorizontal: 8,
     borderRadius: 8,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
   markerPinCode: {
-    fontSize: 10,
-    fontWeight: '900',
-    color: '#FFFFFF',
-    letterSpacing: 0.3,
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 0.2,
   },
   spatialTitleCol: {
     flex: 1,
   },
   spatialLabName: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   spatialGedung: {
@@ -585,7 +541,7 @@ const styles = StyleSheet.create({
   },
   ongoingBadgeText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#15803D',
   },
   idleBadge: {
@@ -614,31 +570,31 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   spatialSessionSnippet: {
-    backgroundColor: '#F0FDF4',
-    borderLeftWidth: 3,
-    borderLeftColor: '#16A34A',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#BBF7D0',
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
+    paddingVertical: 7,
+    borderRadius: 8,
   },
   snippetLabel: {
     fontSize: 10,
-    fontWeight: '700',
+    fontWeight: '600',
     color: '#15803D',
   },
   snippetValue: {
     fontSize: 11.5,
-    fontWeight: '700',
+    fontWeight: '600',
     color: '#0F172A',
     marginTop: 1,
   },
   spatialNextSnippet: {
     backgroundColor: '#F8FAFC',
-    borderLeftWidth: 3,
-    borderLeftColor: '#94A3B8',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
     paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
+    paddingVertical: 7,
+    borderRadius: 8,
   },
   snippetNextLabel: {
     fontSize: 10,

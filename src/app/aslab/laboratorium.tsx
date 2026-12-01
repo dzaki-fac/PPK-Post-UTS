@@ -1,5 +1,6 @@
 import { router, type Href } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
+import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   ActivityIndicator,
   FlatList,
@@ -369,6 +370,8 @@ export default function AslabLaboratoriumScreen() {
         keyExtractor={(item) => item.id}
         renderItem={renderLabCard}
         contentContainerStyle={styles.listContent}
+        onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
         ListHeaderComponent={
           <View style={styles.headerBlock}>
             <Text style={styles.screenTitle}>Manajemen Laboratorium</Text>
@@ -736,7 +739,7 @@ const styles = StyleSheet.create({
     paddingBottom: Platform.OS === 'web' ? 96 : 32,
   },
   headerBlock: { gap: 10, marginBottom: 12 },
-  screenTitle: { fontSize: 22, fontWeight: '800', color: '#0F172A', letterSpacing: -0.4 },
+  screenTitle: { fontSize: 22, fontWeight: '700', color: '#0F172A', letterSpacing: -0.3 },
   screenSubtitle: { fontSize: 13.5, color: '#64748B', lineHeight: 20 },
   topButtonRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   btnPrimary: {

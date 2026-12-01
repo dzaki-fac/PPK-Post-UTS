@@ -104,7 +104,6 @@ export function LocationStatusCard({
       {/* Header Row */}
       <View style={styles.headerRow}>
         <View style={styles.headerLeft}>
-          <Text style={styles.eyebrow}>VERIFIKASI LOKASI GEOFENCING</Text>
           <Text style={styles.labTitle} numberOfLines={2}>
             {lab ? `${lab.nama} (${lab.kode})` : 'Menentukan Laboratorium Acuan'}
           </Text>
@@ -131,10 +130,7 @@ export function LocationStatusCard({
         <View style={styles.loadingBox}>
           <ActivityIndicator size="small" color={accentColor} />
           <View style={styles.loadingTextWrap}>
-            <Text style={styles.loadingTitle}>Mengambil koordinat GPS perangkat...</Text>
-            <Text style={styles.loadingSub}>
-              Menghitung jarak aktual terhadap titik pusat laboratorium.
-            </Text>
+            <Text style={styles.loadingTitle}>Mengambil koordinat GPS...</Text>
           </View>
         </View>
       ) : hasDistance ? (
@@ -172,45 +168,21 @@ export function LocationStatusCard({
               ]}
             />
           </View>
-
-          <Text style={styles.distanceSummaryLine}>
-            {formatDistanceMeters(distanceMeters)} dari {lab?.nama ?? 'Laboratorium'} • Batas radius:{' '}
-            {allowedRadiusMeters} meter
-          </Text>
-
-          {result?.latitude !== undefined && result?.longitude !== undefined ? (
-            <Text style={styles.coordsMeta}>
-              Posisi Anda: {result.latitude.toFixed(5)}, {result.longitude.toFixed(5)}
-              {result.accuracy !== undefined ? ` • Akurasi +/- ${Math.round(result.accuracy)} m` : ''}
-            </Text>
-          ) : null}
         </View>
       ) : (
         <View style={styles.alertBox}>
           <Text style={styles.alertTitle}>
             {status === 'permission_denied'
-              ? 'Izin Lokasi Perangkat Diperlukan'
+              ? 'Izin Lokasi Diperlukan'
               : status === 'services_disabled'
-              ? 'Layanan Lokasi (GPS) Tidak Aktif'
-              : 'Koordinat Lokasi Belum Tersedia'}
+              ? 'GPS Tidak Aktif'
+              : 'Lokasi Belum Tersedia'}
           </Text>
           <Text style={styles.alertMessage}>
-            {result?.message ??
-              'Tekan tombol Periksa Ulang Lokasi untuk mendeteksi posisi Anda terhadap laboratorium.'}
+            {result?.message ?? 'Tekan Periksa Ulang Lokasi untuk mendeteksi posisi.'}
           </Text>
         </View>
       )}
-
-      {/* Detail explanation message when distance exists */}
-      {!checking && hasDistance && result?.message ? (
-        <Text
-          style={[
-            styles.explanationText,
-            { color: status === 'within_radius' ? '#166534' : '#991B1B' },
-          ]}>
-          {result.message}
-        </Text>
-      ) : null}
 
       {/* Actions */}
       <View style={styles.actionRow}>
@@ -270,13 +242,13 @@ const styles = StyleSheet.create({
   },
   eyebrow: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#64748B',
     letterSpacing: 0.6,
   },
   labTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     lineHeight: 20,
   },
@@ -294,7 +266,7 @@ const styles = StyleSheet.create({
   },
   statusBadgeText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.4,
   },
   loadingBox: {
@@ -356,12 +328,12 @@ const styles = StyleSheet.create({
   },
   distanceMetricValue: {
     fontSize: 20,
-    fontWeight: '900',
+    fontWeight: '700',
     lineHeight: 24,
   },
   distanceMetricRadius: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     lineHeight: 24,
   },
@@ -395,7 +367,7 @@ const styles = StyleSheet.create({
   },
   alertTitle: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#92400E',
   },
   alertMessage: {
@@ -426,7 +398,7 @@ const styles = StyleSheet.create({
   },
   refreshBtnText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   settingsBtn: {
     flex: 1,
@@ -440,7 +412,7 @@ const styles = StyleSheet.create({
   },
   settingsBtnText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   btnPressed: {

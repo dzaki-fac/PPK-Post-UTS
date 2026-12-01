@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
+import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -87,8 +88,9 @@ export default function PengajuanIzinScreen() {
   const [isAlreadyAttended, setIsAlreadyAttended] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  // State Modal Sukses
+  // State Modal Sukses & Dropdown Sesi
   const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false);
+  const [sessionDropdownOpen, setSessionDropdownOpen] = useState<boolean>(false);
 
   // Sesi yang relevan untuk lab dan kelas praktikan
   const studentLabId = userDoc?.labId;
@@ -221,24 +223,10 @@ export default function PengajuanIzinScreen() {
       <ScrollView
         style={styles.screen}
         contentContainerStyle={styles.scrollContent}
+        onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}>
         <View style={styles.container}>
-          {/* Breadcrumb Navigasi */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Kembali ke Jadwal Praktikum"
-            hitSlop={8}
-            onPress={() => {
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace('/praktikan/jadwal');
-              }
-            }}
-            style={({ pressed }) => [styles.breadcrumbPill, pressed && styles.pressed]}>
-            <Text style={styles.breadcrumbText}>← Kembali ke Jadwal Praktikum</Text>
-          </Pressable>
-
           {/* Header Layar */}
           <View style={styles.header}>
             <Text style={styles.title}>Pengajuan Izin Praktikum</Text>
@@ -305,57 +293,83 @@ export default function PengajuanIzinScreen() {
               <View style={styles.inputGroup}>
                 <View style={styles.labelRow}>
                   <Text style={styles.inputLabel}>
-                    Pilih Sesi Praktikum yang Berhalangan Hadir <Text style={styles.required}>*</Text>
+                    Pilih Sesi Praktikum <Text style={styles.required}>*</Text>
                   </Text>
-                  {availableSessions.length > 2 && (
-                    <Text style={styles.sessionCountTag}>
-                      {availableSessions.length} Sesi Tersedia
+                </View>
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Pilih sesi praktikum"
+                  onPress={() => setSessionDropdownOpen((prev) => !prev)}
+                  style={({ pressed }) => [
+                    styles.dropdownTrigger,
+                    sessionDropdownOpen && styles.dropdownTriggerActive,
+                    pressed && styles.pressed,
+                  ]}>
+                  <View style={styles.dropdownTriggerTextWrap}>
+                    <Text style={styles.dropdownTriggerTitle} numberOfLines={1}>
+                      {selectedSession
+                        ? `${selectedSession.praktikum} (${selectedSession.kelas})`
+                        : availableSessions.length === 0
+                        ? 'Belum ada sesi tersedia'
+                        : 'Pilih sesi praktikum'}
                     </Text>
-                  )}
-                </View>
-                <View style={styles.sessionScrollContainer}>
-                  <ScrollView
-                    nestedScrollEnabled={true}
-                    showsVerticalScrollIndicator={true}
-                    style={styles.sessionScrollView}
-                    contentContainerStyle={styles.sessionSelectWrap}>
-                    {availableSessions.map((sesi) => {
-                      const isSelected = sesi.id === activeSessionId;
-                      return (
-                        <Pressable
-                          key={sesi.id}
-                          accessibilityRole="button"
-                          onPress={() => setSelectedSessionId(sesi.id)}
-                          style={[
-                            styles.sessionOption,
-                            isSelected && styles.sessionOptionSelected,
-                          ]}>
-                          <View style={styles.sessionOptionHeader}>
-                            <Text
-                              style={[
-                                styles.sessionOptionTitle,
-                                isSelected && styles.sessionOptionTitleSelected,
-                              ]}>
-                              {sesi.praktikum} ({sesi.kelas})
-                            </Text>
-                            <View
-                              style={[
-                                styles.radioDot,
-                                isSelected && styles.radioDotSelected,
-                              ]}
-                            />
-                          </View>
-                          <Text style={styles.sessionOptionMateri} numberOfLines={2}>
-                            {sesi.materi}
-                          </Text>
-                          <Text style={styles.sessionOptionSchedule}>
-                            {sesi.tanggal} • {sesi.waktuMulai} - {sesi.waktuSelesai} WIB
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
+                    {selectedSession ? (
+                      <Text style={styles.dropdownTriggerSub} numberOfLines={1}>
+                        {selectedSession.tanggal} • {selectedSession.waktuMulai} -{' '}
+                        {selectedSession.waktuSelesai} WIB
+                      </Text>
+                    ) : null}
+                  </View>
+                  <Text style={styles.dropdownChevron}>
+                    {sessionDropdownOpen ? '▲' : '▼'}
+                  </Text>
+                </Pressable>
+
+                {sessionDropdownOpen && availableSessions.length > 0 ? (
+                  <View style={styles.dropdownMenu}>
+                    <ScrollView
+                      nestedScrollEnabled
+                      showsVerticalScrollIndicator
+                      style={styles.dropdownScroll}>
+                      {availableSessions.map((sesi, index) => {
+                        const isSelected = sesi.id === activeSessionId;
+                        return (
+                          <Pressable
+                            key={sesi.id}
+                            accessibilityRole="button"
+                            onPress={() => {
+                              setSelectedSessionId(sesi.id);
+                              setSessionDropdownOpen(false);
+                            }}
+                            style={({ pressed }) => [
+                              styles.dropdownItem,
+                              index > 0 && styles.dropdownItemBorder,
+                              isSelected && styles.dropdownItemSelected,
+                              pressed && styles.pressed,
+                            ]}>
+                            <View style={styles.dropdownItemTextWrap}>
+                              <Text
+                                style={[
+                                  styles.dropdownItemTitle,
+                                  isSelected && styles.dropdownItemTitleSelected,
+                                ]}
+                                numberOfLines={1}>
+                                {sesi.praktikum} ({sesi.kelas})
+                              </Text>
+                              <Text style={styles.dropdownItemSub} numberOfLines={1}>
+                                {sesi.tanggal} • {sesi.waktuMulai} - {sesi.waktuSelesai} WIB
+                              </Text>
+                            </View>
+                            {isSelected ? (
+                              <Text style={styles.dropdownCheck}>✓</Text>
+                            ) : null}
+                          </Pressable>
+                        );
+                      })}
+                    </ScrollView>
+                  </View>
+                ) : null}
               </View>
             )}
 
@@ -434,12 +448,7 @@ export default function PengajuanIzinScreen() {
                     </Text>
                   </View>
                 </View>
-              ) : (
-                <Text style={styles.aiPlaceholderText}>
-                  Tuliskan alasan minimal 10 karakter untuk melihat prediksi kategori (Sakit,
-                  Akademik, Keluarga, atau Lainnya) secara instan.
-                </Text>
-              )}
+              ) : null}
             </View>
 
             {/* Input Tautan Bukti / Lampiran (Opsional) */}
@@ -581,7 +590,7 @@ const styles = StyleSheet.create({
   },
   eyebrowText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#EA580C',
     letterSpacing: 0.5,
   },
@@ -602,10 +611,10 @@ const styles = StyleSheet.create({
     color: '#0F766E',
   },
   title: {
-    fontSize: Platform.OS === 'web' ? 28 : 24,
-    fontWeight: '900',
+    fontSize: 22,
+    fontWeight: '700',
     color: '#0F172A',
-    letterSpacing: -0.5,
+    letterSpacing: -0.3,
   },
   subtitle: {
     fontSize: 14,
@@ -632,7 +641,7 @@ const styles = StyleSheet.create({
   },
   avatarText: {
     fontSize: 18,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   identityMeta: {
@@ -646,7 +655,7 @@ const styles = StyleSheet.create({
   },
   identityName: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   classChip: {
@@ -659,7 +668,7 @@ const styles = StyleSheet.create({
   },
   classText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#EA580C',
   },
   identityNim: {
@@ -691,7 +700,7 @@ const styles = StyleSheet.create({
   inputLabel: {
     flex: 1,
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#1E293B',
   },
   required: {
@@ -710,31 +719,89 @@ const styles = StyleSheet.create({
   counterTextValid: {
     color: '#16A34A',
   },
-  sessionCountTag: {
-    flexShrink: 0,
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#EA580C',
-    backgroundColor: '#FFF7ED',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 6,
+  dropdownTrigger: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    minHeight: 50,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: '#FED7AA',
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
-  sessionScrollContainer: {
-    maxHeight: 230,
-    borderRadius: 12,
+  dropdownTriggerActive: {
+    borderColor: '#EA580C',
+    backgroundColor: '#FFFFFF',
+  },
+  dropdownTriggerTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  dropdownTriggerTitle: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  dropdownTriggerSub: {
+    fontSize: 11.5,
+    color: '#64748B',
+  },
+  dropdownChevron: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '700',
+  },
+  dropdownMenu: {
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    backgroundColor: '#F8FAFC',
-    padding: 8,
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
   },
-  sessionScrollView: {
-    maxHeight: 214,
+  dropdownScroll: {
+    maxHeight: 220,
   },
-  sessionSelectWrap: {
-    gap: 8,
+  dropdownItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: '#FFFFFF',
+  },
+  dropdownItemBorder: {
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  dropdownItemSelected: {
+    backgroundColor: '#FFF7ED',
+  },
+  dropdownItemTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  dropdownItemTitle: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: '#0F172A',
+  },
+  dropdownItemTitleSelected: {
+    color: '#EA580C',
+    fontWeight: '700',
+  },
+  dropdownItemSub: {
+    fontSize: 11.5,
+    color: '#64748B',
+  },
+  dropdownCheck: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#EA580C',
   },
   sessionOption: {
     backgroundColor: '#F8FAFC',
@@ -755,7 +822,7 @@ const styles = StyleSheet.create({
   },
   sessionOptionTitle: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   sessionOptionTitleSelected: {
@@ -796,7 +863,7 @@ const styles = StyleSheet.create({
   },
   directTargetBadgeText: {
     fontSize: 10.5,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: 0.5,
   },
@@ -841,7 +908,7 @@ const styles = StyleSheet.create({
   },
   aiPreviewTitle: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F766E',
   },
   aiPreviewHint: {
@@ -908,7 +975,7 @@ const styles = StyleSheet.create({
   },
   warningTitle: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#B91C1C',
   },
   warningText: {
@@ -943,7 +1010,7 @@ const styles = StyleSheet.create({
   submitButtonText: {
     color: '#FFFFFF',
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     letterSpacing: 0.3,
   },
   modalOverlay: {
@@ -972,12 +1039,12 @@ const styles = StyleSheet.create({
   },
   modalIconText: {
     fontSize: 22,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#15803D',
   },
   modalTitle: {
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     textAlign: 'center',
   },
@@ -1012,7 +1079,7 @@ const styles = StyleSheet.create({
   modalButtonText: {
     color: '#FFFFFF',
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   bold: {
     fontWeight: '700',

@@ -1,5 +1,6 @@
 import { router, type Href } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
+import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   ActivityIndicator,
   FlatList,
@@ -241,42 +242,6 @@ export default function PraktikanJadwalScreen() {
     <View style={styles.header}>
       <Text style={styles.headerTitle}>Jadwal Praktikum</Text>
 
-      {/* Banner Ajukan Izin */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Ajukan Izin Praktikum"
-        onPress={() => router.push('/praktikan/pengajuan-izin')}
-        style={({ pressed }) => [styles.izinBanner, pressed && styles.cardPressed]}>
-        <View style={styles.izinBannerLeft}>
-          <Text style={styles.izinBannerTitle}>Pengajuan Izin Praktikum</Text>
-          <Text style={styles.izinBannerSub}>
-            Berhalangan hadir? Ajukan permohonan izin untuk sesi praktikum Anda.
-          </Text>
-        </View>
-        <View style={styles.izinBannerBtn}>
-          <Text style={styles.izinBannerBtnText}>Ajukan Izin</Text>
-        </View>
-      </Pressable>
-
-      {/* Banner Peta Laboratorium */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Peta Laboratorium Interaktif"
-        onPress={() => router.push('/praktikan/peta-lab' as any)}
-        style={({ pressed }) => [styles.mapBanner, pressed && styles.cardPressed]}>
-        <View style={styles.mapBannerLeft}>
-          <View style={styles.mapBannerTagRow}>
-            <Text style={styles.mapBannerTitle}>Peta Laboratorium</Text>
-          </View>
-          <Text style={styles.mapBannerSub}>
-            Lihat ruang lab Informatika, posisi Anda, dan status sesi aktif.
-          </Text>
-        </View>
-        <View style={styles.mapBannerBtn}>
-          <Text style={styles.mapBannerBtnText}>Buka Peta</Text>
-        </View>
-      </Pressable>
-
       {/* Info bila ada sesi dibuka di lab lain di luar lab terdaftar praktikan */}
       {otherLabOpenSessions.length > 0 && labScope !== 'semua-lab' && (
         <Pressable
@@ -456,6 +421,8 @@ export default function PraktikanJadwalScreen() {
         renderItem={renderItem}
         ListHeaderComponent={renderHeader()}
         contentContainerStyle={styles.listContainer}
+        onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
           loadingSessions ? (
@@ -591,10 +558,10 @@ const styles = StyleSheet.create({
     color: '#065F46',
   },
   headerTitle: {
-    fontSize: Platform.OS === 'web' ? 28 : 24,
+    fontSize: 22,
     fontWeight: '700',
     color: '#0F172A',
-    letterSpacing: -0.4,
+    letterSpacing: -0.3,
   },
   headerSubtitle: {
     fontSize: 14,

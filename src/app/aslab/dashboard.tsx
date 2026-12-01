@@ -1,5 +1,6 @@
 import { router, type Href } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
+import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   Platform,
   Pressable,
@@ -64,6 +65,8 @@ export default function AslabDashboardScreen() {
     <ScrollView
       style={styles.root}
       contentContainerStyle={styles.scrollContent}
+      onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+      scrollEventThrottle={16}
       showsVerticalScrollIndicator={false}>
       <View style={styles.centerContainer}>
         {/* Header Judul */}

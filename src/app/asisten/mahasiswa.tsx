@@ -1,5 +1,6 @@
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import React, { useEffect, useMemo, useState } from 'react';
+import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   FlatList,
   Platform,
@@ -205,6 +206,8 @@ export default function AsprakKelasSayaScreen() {
         keyExtractor={(item) => item.id}
         ListHeaderComponent={renderHeader()}
         contentContainerStyle={styles.listContent}
+        onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
         ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
         renderItem={({ item }) => (
           <View style={styles.card}>
@@ -295,8 +298,9 @@ const styles = StyleSheet.create({
   },
   screenTitle: {
     fontSize: 22,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
+    letterSpacing: -0.3,
   },
   screenSubtitle: {
     fontSize: 13,

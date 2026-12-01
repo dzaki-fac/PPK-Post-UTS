@@ -1,9 +1,7 @@
-import { router } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -91,31 +89,9 @@ export default function PraktikanPetaLabScreen() {
       <View style={styles.centerContainer}>
         {/* Top Breadcrumb & Title */}
         <View style={styles.topHeader}>
-          <Pressable
-            style={({ pressed }) => [
-              styles.breadcrumbPill,
-              pressed && styles.breadcrumbPressed,
-            ]}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Kembali ke Jadwal"
-            onPress={() => {
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace('/praktikan/jadwal');
-              }
-            }}>
-            <Text style={styles.breadcrumbText}>← Kembali ke Jadwal</Text>
-          </Pressable>
-
           <View style={styles.headerTitleRow}>
             <View style={styles.headerTitleCol}>
               <Text style={styles.screenTitle}>Peta Laboratorium</Text>
-            </View>
-
-            <View style={styles.liveIndicatorBadge}>
-              <Text style={styles.liveText}>LIVE TRACKING</Text>
             </View>
           </View>
 
@@ -244,10 +220,10 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   screenTitle: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 22,
+    fontWeight: '700',
     color: '#0F172A',
-    letterSpacing: -0.4,
+    letterSpacing: -0.3,
   },
   screenSubtitle: {
     fontSize: 11.5,
@@ -295,7 +271,7 @@ const styles = StyleSheet.create({
   },
   metricValue: {
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
   },
   metricLabel: {
@@ -311,6 +287,7 @@ const styles = StyleSheet.create({
   },
   mapArea: {
     flex: 1,
+    minHeight: 0,
     position: 'relative',
     overflow: 'hidden',
   },

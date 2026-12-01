@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
+import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   FlatList,
   Linking,
@@ -445,6 +446,8 @@ export default function PraktikanRiwayatScreen() {
           renderItem={renderPresensiItem}
           ListHeaderComponent={renderHeader}
           contentContainerStyle={styles.listContainer}
+          onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <EmptyState
@@ -462,6 +465,8 @@ export default function PraktikanRiwayatScreen() {
           renderItem={renderLeaveItem}
           ListHeaderComponent={renderHeader}
           contentContainerStyle={styles.listContainer}
+          onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <EmptyState
@@ -741,7 +746,7 @@ const styles = StyleSheet.create({
   },
   eyebrowText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#EA580C',
     letterSpacing: 0.5,
   },
@@ -762,10 +767,10 @@ const styles = StyleSheet.create({
     color: '#065F46',
   },
   headerTitle: {
-    fontSize: Platform.OS === 'web' ? 32 : 26,
-    fontWeight: '900',
+    fontSize: 22,
+    fontWeight: '700',
     color: '#0F172A',
-    letterSpacing: -0.6,
+    letterSpacing: -0.3,
   },
   headerSubtitle: {
     fontSize: 14,
@@ -801,7 +806,7 @@ const styles = StyleSheet.create({
   },
   segmentTextActive: {
     color: '#EA580C',
-    fontWeight: '800',
+    fontWeight: '700',
   },
   leaveSectionWrap: {
     gap: 12,
@@ -817,7 +822,7 @@ const styles = StyleSheet.create({
   newLeaveButtonText: {
     color: '#FFFFFF',
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   metricsGrid: {
     flexDirection: 'row',
@@ -850,7 +855,7 @@ const styles = StyleSheet.create({
   },
   metricVal: {
     fontSize: 24,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.5,
   },
@@ -897,7 +902,7 @@ const styles = StyleSheet.create({
   },
   praktikumTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   kelasChip: {
@@ -984,7 +989,7 @@ const styles = StyleSheet.create({
   },
   leaveStatusText: {
     fontSize: 11,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   leaveReasonBox: {
     borderLeftWidth: 3,
@@ -1046,7 +1051,7 @@ const styles = StyleSheet.create({
   },
   decisionTitle: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   decisionMeta: {
     fontSize: 11,
@@ -1114,13 +1119,13 @@ const styles = StyleSheet.create({
   },
   modalBadgeText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#EA580C',
     letterSpacing: 0.5,
   },
   modalTitle: {
     fontSize: 16.5,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.2,
   },
@@ -1151,7 +1156,7 @@ const styles = StyleSheet.create({
   },
   modalSectionLabel: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#334155',
   },
   modalInfoBox: {

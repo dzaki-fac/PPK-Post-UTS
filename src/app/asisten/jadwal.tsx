@@ -1,5 +1,6 @@
 import { router, type Href } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
+import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   ActivityIndicator,
   FlatList,
@@ -361,6 +362,8 @@ export default function JadwalAsprakScreen() {
         renderItem={renderItem}
         ListHeaderComponent={renderHeader()}
         contentContainerStyle={styles.listContent}
+        onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         ListEmptyComponent={
           loadingSessions ? (

@@ -15,42 +15,72 @@ import { EmptyState } from '@/components/empty-state';
 import { MetricGridItem, MetricsGrid } from '@/components/metrics-grid';
 import { StatusBadge } from '@/components/status-badge';
 import { useAuth } from '@/context/auth-context';
-import { subscribeStudentFines } from '@/services/payment-service';
-import { FineDocument, FineStatus } from '@/types/praktikum';
+import {
+  subscribeStudentFines,
+  subscribeStudentPayments,
+} from '@/services/payment-service';
+import {
+  FineDocument,
+  FineStatus,
+  PaymentDocument,
+  PaymentStatus,
+} from '@/types/praktikum';
 import { formatRupiah } from '@/utils/format';
+import { notifyHeaderScroll } from '@/utils/header-scroll';
 import { formatWib } from '@/utils/wib';
 
+type ActiveSubTab = 'tagihan' | 'riwayat';
 type FineFilter = 'semua' | FineStatus;
+type PaymentFilter = 'semua' | PaymentStatus;
 
 export default function PraktikanTagihanScreen() {
   const { user, userDoc } = useAuth();
   const studentUid = userDoc?.uid || user?.uid || '';
 
+  const [activeTab, setActiveTab] = useState<ActiveSubTab>('tagihan');
   const [fines, setFines] = useState<FineDocument[]>([]);
-  const [loading, setLoading] = useState(Boolean(studentUid));
+  const [payments, setPayments] = useState<PaymentDocument[]>([]);
+  const [loadingFines, setLoadingFines] = useState(Boolean(studentUid));
+  const [loadingPayments, setLoadingPayments] = useState(Boolean(studentUid));
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [filter, setFilter] = useState<FineFilter>('semua');
+  const [fineFilter, setFineFilter] = useState<FineFilter>('semua');
+  const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('semua');
 
   useEffect(() => {
     if (!studentUid) return;
 
-    const unsub = subscribeStudentFines(
+    const unsubFines = subscribeStudentFines(
       studentUid,
       (items) => {
         setFines(items);
-        setLoading(false);
+        setLoadingFines(false);
         setErrorMessage(null);
       },
       (err) => {
-        setLoading(false);
+        setLoadingFines(false);
         setErrorMessage(err.message || 'Gagal memuat daftar tagihan denda.');
       }
     );
 
-    return () => unsub();
+    const unsubPayments = subscribeStudentPayments(
+      studentUid,
+      (items) => {
+        setPayments(items);
+        setLoadingPayments(false);
+      },
+      (err) => {
+        setLoadingPayments(false);
+        setErrorMessage((prev) => prev || err.message || 'Gagal memuat riwayat pembayaran.');
+      }
+    );
+
+    return () => {
+      unsubFines();
+      unsubPayments();
+    };
   }, [studentUid]);
 
-  const metrics = useMemo(() => {
+  const fineMetrics = useMemo(() => {
     const unpaid = fines.filter((f) => f.status === 'unpaid');
     const pending = fines.filter((f) => f.status === 'pending');
     const paid = fines.filter((f) => f.status === 'paid');
@@ -74,57 +104,137 @@ export default function PraktikanTagihanScreen() {
     };
   }, [fines]);
 
-  const metricItems = useMemo<MetricGridItem[]>(
+  const fineMetricItems = useMemo<MetricGridItem[]>(
     () => [
       {
         key: 'total',
         label: 'Total Tagihan',
-        value: metrics.total,
-        hint: `${metrics.paid} lunas (${formatRupiah(metrics.paidAmount)})`,
+        value: fineMetrics.total,
+        hint: `${fineMetrics.paid} lunas (${formatRupiah(fineMetrics.paidAmount)})`,
       },
       {
         key: 'unpaid',
         label: 'Belum Dibayar',
-        value: metrics.unpaid,
+        value: fineMetrics.unpaid,
         tone: 'danger',
-        hint: formatRupiah(metrics.unpaidAmount),
+        hint: formatRupiah(fineMetrics.unpaidAmount),
       },
       {
         key: 'pending',
         label: 'Menunggu',
-        value: metrics.pending,
+        value: fineMetrics.pending,
         tone: 'warning',
         hint: 'Proses pembayaran',
       },
       {
         key: 'outstanding',
         label: 'Total Tunggakan',
-        value: formatRupiah(metrics.outstandingAmount),
+        value: formatRupiah(fineMetrics.outstandingAmount),
         tone: 'primary',
         hint: 'Nominal belum lunas',
       },
     ],
-    [metrics]
+    [fineMetrics]
+  );
+
+  const paymentMetrics = useMemo(() => {
+    const successItems = payments.filter((p) => p.status === 'success');
+    const pendingItems = payments.filter((p) => p.status === 'pending');
+    const failedItems = payments.filter((p) => p.status === 'failed');
+    const totalPaid = successItems.reduce(
+      (sum, item) => sum + (Number(item.amount) || 0),
+      0
+    );
+
+    return {
+      total: payments.length,
+      success: successItems.length,
+      pending: pendingItems.length,
+      failed: failedItems.length,
+      totalPaid,
+    };
+  }, [payments]);
+
+  const paymentMetricItems = useMemo<MetricGridItem[]>(
+    () => [
+      {
+        key: 'total',
+        label: 'Total Transaksi',
+        value: paymentMetrics.total,
+        hint: `${paymentMetrics.failed} gagal / kedaluwarsa`,
+      },
+      {
+        key: 'success',
+        label: 'Berhasil',
+        value: paymentMetrics.success,
+        tone: 'success',
+        hint: 'Settlement terverifikasi',
+      },
+      {
+        key: 'pending',
+        label: 'Menunggu',
+        value: paymentMetrics.pending,
+        tone: 'warning',
+        hint: 'Belum final',
+      },
+      {
+        key: 'paidTotal',
+        label: 'Total Dibayarkan',
+        value: formatRupiah(paymentMetrics.totalPaid),
+        tone: 'primary',
+        hint: 'Akumulasi lunas',
+      },
+    ],
+    [paymentMetrics]
   );
 
   const filteredFines = useMemo(() => {
-    if (filter === 'semua') return fines;
-    return fines.filter((item) => item.status === filter);
-  }, [fines, filter]);
+    if (fineFilter === 'semua') return fines;
+    return fines.filter((item) => item.status === fineFilter);
+  }, [fines, fineFilter]);
+
+  const filteredPayments = useMemo(() => {
+    if (paymentFilter === 'semua') return payments;
+    return payments.filter((item) => item.status === paymentFilter);
+  }, [payments, paymentFilter]);
 
   const renderHeader = () => (
     <View style={styles.headerBlock}>
-      <View style={styles.bannerCard}>
-        <View style={styles.bannerLeft}>
-          <Text style={styles.bannerEyebrow}>TAGIHAN & PEMBAYARAN</Text>
-          <Text style={styles.bannerTitle}>Tagihan Denda Keterlambatan</Text>
-        </View>
+      <Text style={styles.headerTitle}>Tagihan & Pembayaran</Text>
+
+      <View style={styles.segmentedContainer}>
         <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Buka Riwayat Pembayaran"
-          onPress={() => router.push('/praktikan/riwayat-pembayaran' as Href)}
-          style={({ pressed }) => [styles.historyBtn, pressed && styles.pressed]}>
-          <Text style={styles.historyBtnText}>Riwayat Pembayaran</Text>
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activeTab === 'tagihan' }}
+          onPress={() => setActiveTab('tagihan')}
+          style={[
+            styles.segmentButton,
+            activeTab === 'tagihan' && styles.segmentButtonActive,
+          ]}>
+          <Text
+            style={[
+              styles.segmentText,
+              activeTab === 'tagihan' && styles.segmentTextActive,
+            ]}>
+            Tagihan Denda ({fines.length})
+          </Text>
+        </Pressable>
+
+        <Pressable
+          accessibilityRole="tab"
+          accessibilityState={{ selected: activeTab === 'riwayat' }}
+          onPress={() => setActiveTab('riwayat')}
+          style={[
+            styles.segmentButton,
+            activeTab === 'riwayat' && styles.segmentButtonActive,
+          ]}>
+          <Text
+            style={[
+              styles.segmentText,
+              activeTab === 'riwayat' && styles.segmentTextActive,
+            ]}>
+            Riwayat Pembayaran ({payments.length})
+          </Text>
         </Pressable>
       </View>
 
@@ -134,40 +244,75 @@ export default function PraktikanTagihanScreen() {
         </View>
       ) : null}
 
-      <MetricsGrid items={metricItems} accentColor="#EA580C" />
+      {activeTab === 'tagihan' ? (
+        <>
+          <MetricsGrid items={fineMetricItems} accentColor="#EA580C" />
 
-      <View style={styles.filterSection}>
-        <Text style={styles.filterTitle}>Filter Status Tagihan:</Text>
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.filterRow}>
-          <FilterChip
-            label="Semua"
-            count={metrics.total}
-            active={filter === 'semua'}
-            onPress={() => setFilter('semua')}
-          />
-          <FilterChip
-            label="Belum Dibayar"
-            count={metrics.unpaid}
-            active={filter === 'unpaid'}
-            onPress={() => setFilter('unpaid')}
-          />
-          <FilterChip
-            label="Menunggu"
-            count={metrics.pending}
-            active={filter === 'pending'}
-            onPress={() => setFilter('pending')}
-          />
-          <FilterChip
-            label="Lunas"
-            count={metrics.paid}
-            active={filter === 'paid'}
-            onPress={() => setFilter('paid')}
-          />
-        </ScrollView>
-      </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}>
+            <FilterChip
+              label="Semua"
+              count={fineMetrics.total}
+              active={fineFilter === 'semua'}
+              onPress={() => setFineFilter('semua')}
+            />
+            <FilterChip
+              label="Belum Dibayar"
+              count={fineMetrics.unpaid}
+              active={fineFilter === 'unpaid'}
+              onPress={() => setFineFilter('unpaid')}
+            />
+            <FilterChip
+              label="Menunggu"
+              count={fineMetrics.pending}
+              active={fineFilter === 'pending'}
+              onPress={() => setFineFilter('pending')}
+            />
+            <FilterChip
+              label="Lunas"
+              count={fineMetrics.paid}
+              active={fineFilter === 'paid'}
+              onPress={() => setFineFilter('paid')}
+            />
+          </ScrollView>
+        </>
+      ) : (
+        <>
+          <MetricsGrid items={paymentMetricItems} accentColor="#EA580C" />
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.filterRow}>
+            <FilterChip
+              label="Semua"
+              count={paymentMetrics.total}
+              active={paymentFilter === 'semua'}
+              onPress={() => setPaymentFilter('semua')}
+            />
+            <FilterChip
+              label="Berhasil"
+              count={paymentMetrics.success}
+              active={paymentFilter === 'success'}
+              onPress={() => setPaymentFilter('success')}
+            />
+            <FilterChip
+              label="Menunggu"
+              count={paymentMetrics.pending}
+              active={paymentFilter === 'pending'}
+              onPress={() => setPaymentFilter('pending')}
+            />
+            <FilterChip
+              label="Gagal"
+              count={paymentMetrics.failed}
+              active={paymentFilter === 'failed'}
+              onPress={() => setPaymentFilter('failed')}
+            />
+          </ScrollView>
+        </>
+      )}
     </View>
   );
 
@@ -235,21 +380,83 @@ export default function PraktikanTagihanScreen() {
     );
   };
 
+  const renderPaymentCard = ({ item }: { item: PaymentDocument }) => (
+    <Pressable
+      accessibilityRole="button"
+      onPress={() =>
+        router.push(
+          `/praktikan/pembayaran-hasil?fineId=${encodeURIComponent(
+            item.fineId
+          )}&paymentId=${encodeURIComponent(item.id)}` as Href
+        )
+      }
+      style={({ pressed }) => [styles.fineCard, pressed && styles.pressed]}>
+      <View style={styles.cardTopRow}>
+        <View style={styles.invoiceWrap}>
+          <Text style={styles.invoiceLabel}>
+            {item.invoiceNumber} • Percobaan #{item.attempt}
+          </Text>
+          <Text style={styles.praktikumTitle} numberOfLines={2}>
+            {item.praktikum}
+          </Text>
+        </View>
+        <StatusBadge status={item.status} />
+      </View>
+
+      <View style={styles.metaGrid}>
+        <View style={styles.metaItem}>
+          <Text style={styles.metaLabel}>Nominal</Text>
+          <Text style={styles.amountText}>{formatRupiah(item.amount)}</Text>
+        </View>
+        <View style={styles.metaItem}>
+          <Text style={styles.metaLabel}>Metode Pembayaran</Text>
+          <Text style={styles.metaValue}>
+            {item.paymentType ? item.paymentType.toUpperCase() : 'Menunggu pilihan'}
+          </Text>
+        </View>
+        <View style={styles.metaItem}>
+          <Text style={styles.metaLabel}>Waktu Dibuat</Text>
+          <Text style={styles.metaValue}>{formatWib(item.createdAt)}</Text>
+        </View>
+      </View>
+
+      <View style={styles.cardFooter}>
+        <Text style={styles.timestampText}>
+          {item.settledAt
+            ? `Selesai pada ${formatWib(item.settledAt)}`
+            : item.failureReason
+            ? item.failureReason
+            : `Order ID: ${item.id}`}
+        </Text>
+        <Text style={styles.footerAction}>Cek Status</Text>
+      </View>
+    </Pressable>
+  );
+
+  const isLoading = activeTab === 'tagihan' ? loadingFines : loadingPayments;
+
   return (
     <View style={styles.page}>
-      {loading ? (
+      {isLoading ? (
         <View style={styles.loadingWrap}>
           <ActivityIndicator size="large" color="#EA580C" />
-          <Text style={styles.loadingText}>Memuat tagihan denda...</Text>
+          <Text style={styles.loadingText}>
+            {activeTab === 'tagihan'
+              ? 'Memuat tagihan denda...'
+              : 'Memuat riwayat pembayaran...'}
+          </Text>
         </View>
-      ) : (
+      ) : activeTab === 'tagihan' ? (
         <FlatList
           data={filteredFines}
-          extraData={filter}
+          extraData={`${activeTab}:${fineFilter}`}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={renderHeader()}
           renderItem={renderFineCard}
           contentContainerStyle={styles.listContent}
+          onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <EmptyState
               title={
@@ -259,11 +466,35 @@ export default function PraktikanTagihanScreen() {
               }
               message={
                 fines.length === 0
-                  ? 'Anda belum memiliki tagihan denda keterlambatan. Seluruh presensi Anda tercatat tepat waktu.'
+                  ? 'Anda belum memiliki tagihan denda keterlambatan. Seluruh presensi tercatat tepat waktu.'
                   : 'Ubah pilihan filter di atas untuk melihat tagihan dengan status lainnya.'
               }
-              actionText={filter !== 'semua' ? 'Tampilkan Semua' : undefined}
-              onAction={filter !== 'semua' ? () => setFilter('semua') : undefined}
+              actionText={fineFilter !== 'semua' ? 'Tampilkan Semua' : undefined}
+              onAction={fineFilter !== 'semua' ? () => setFineFilter('semua') : undefined}
+            />
+          }
+        />
+      ) : (
+        <FlatList
+          data={filteredPayments}
+          extraData={`${activeTab}:${paymentFilter}`}
+          keyExtractor={(item) => item.id}
+          ListHeaderComponent={renderHeader()}
+          renderItem={renderPaymentCard}
+          contentContainerStyle={styles.listContent}
+          onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <EmptyState
+              title="Belum Ada Riwayat Pembayaran"
+              message="Transaksi pembayaran Midtrans Anda akan tampil di sini."
+              actionText={paymentFilter !== 'semua' ? 'Tampilkan Semua' : 'Lihat Tagihan'}
+              onAction={() =>
+                paymentFilter !== 'semua'
+                  ? setPaymentFilter('semua')
+                  : setActiveTab('tagihan')
+              }
             />
           }
         />
@@ -325,53 +556,41 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   headerBlock: {
-    gap: 16,
+    gap: 14,
     marginBottom: 4,
   },
-  bannerCard: {
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    padding: 18,
-    gap: 14,
-    flexDirection: Platform.OS === 'web' ? 'row' : 'column',
-    alignItems: Platform.OS === 'web' ? 'center' : 'flex-start',
-    justifyContent: 'space-between',
+  headerTitle: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: '#0F172A',
+    letterSpacing: -0.3,
   },
-  bannerLeft: {
-    flex: 1,
+  segmentedContainer: {
+    flexDirection: 'row',
+    backgroundColor: '#F1F5F9',
+    borderRadius: 12,
+    padding: 4,
     gap: 4,
   },
-  bannerEyebrow: {
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-    color: '#EA580C',
-  },
-  bannerTitle: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: '#0F172A',
-  },
-  bannerSubtitle: {
-    fontSize: 13,
-    color: '#475569',
-    lineHeight: 19,
-  },
-  historyBtn: {
-    minHeight: 44,
-    paddingHorizontal: 16,
+  segmentButton: {
+    flex: 1,
+    paddingVertical: 10,
     borderRadius: 10,
-    backgroundColor: '#FFF7ED',
-    borderWidth: 1,
-    borderColor: '#FDBA74',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  historyBtnText: {
-    color: '#C2410C',
+  segmentButtonActive: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  segmentText: {
     fontSize: 13,
+    fontWeight: '600',
+    color: '#64748B',
+  },
+  segmentTextActive: {
+    color: '#EA580C',
     fontWeight: '700',
   },
   errorBox: {
@@ -385,14 +604,6 @@ const styles = StyleSheet.create({
     color: '#B91C1C',
     fontSize: 13,
     fontWeight: '600',
-  },
-  filterSection: {
-    gap: 8,
-  },
-  filterTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#334155',
   },
   filterRow: {
     gap: 8,
@@ -415,11 +626,12 @@ const styles = StyleSheet.create({
   },
   chipText: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
     color: '#475569',
   },
   chipTextActive: {
     color: '#FFFFFF',
+    fontWeight: '700',
   },
   fineCard: {
     backgroundColor: '#FFFFFF',
@@ -441,13 +653,13 @@ const styles = StyleSheet.create({
   },
   invoiceLabel: {
     fontSize: 12,
-    fontWeight: '700',
+    fontWeight: '600',
     color: '#EA580C',
-    letterSpacing: 0.3,
+    letterSpacing: 0.2,
   },
   praktikumTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   metaGrid: {
@@ -470,12 +682,12 @@ const styles = StyleSheet.create({
   },
   metaValue: {
     fontSize: 13,
-    fontWeight: '700',
+    fontWeight: '600',
     color: '#1E293B',
   },
   amountText: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#EA580C',
   },
   cardFooter: {
@@ -491,6 +703,11 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 12,
     color: '#64748B',
+  },
+  footerAction: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#EA580C',
   },
   detailCta: {
     minHeight: 40,

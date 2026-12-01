@@ -1,6 +1,7 @@
 import { BarcodeScanningResult, CameraView, useCameraPermissions } from 'expo-camera';
 import { router, useLocalSearchParams, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -73,6 +74,7 @@ export default function PraktikanPresensiScreen() {
 
   const [selectedSessionId, setSelectedSessionId] = useState<string>(paramSessionId ?? '');
   const [prevParamSessionId, setPrevParamSessionId] = useState(paramSessionId);
+  const [sessionDropdownOpen, setSessionDropdownOpen] = useState(false);
 
   // Form & Geofencing State
   const [verificationMode, setVerificationMode] =
@@ -462,24 +464,10 @@ export default function PraktikanPresensiScreen() {
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
+        onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}>
         <View style={styles.contentWrap}>
-          {/* Breadcrumb Back Button */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Kembali ke Jadwal Praktikum"
-            hitSlop={8}
-            onPress={() => {
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace('/praktikan/jadwal');
-              }
-            }}
-            style={({ pressed }) => [styles.breadcrumbPill, pressed && styles.btnPressed]}>
-            <Text style={styles.breadcrumbText}>← Kembali ke Jadwal Praktikum</Text>
-          </Pressable>
-
           {/* Header */}
           <View style={styles.pageHeader}>
             <Text style={styles.pageTitle}>Halaman Presensi Praktikum</Text>
@@ -489,73 +477,102 @@ export default function PraktikanPresensiScreen() {
             <DeviceStatusBanner type="offline" onRetry={device.refresh} />
           ) : null}
 
-          {/* Session Picker (ketika tersedia lebih dari 1 sesi) */}
+          {/* Session Picker Dropdown (ketika tersedia lebih dari 1 sesi) */}
           {orderedSessions.length > 1 ? (
             <View style={styles.selectorCard}>
               <View style={styles.selectorHeaderRow}>
                 <Text style={styles.selectorTitle}>Pilih Sesi Praktikum</Text>
                 <Text style={styles.selectorCount}>{orderedSessions.length} Sesi</Text>
               </View>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.selectorList}>
-                {orderedSessions.map((item) => {
-                  const selected = item.id === activeSession.id;
-                  const itemAttended = myAttendances.some((a) => a.sessionId === item.id);
-                  return (
-                    <Pressable
-                      key={item.id}
-                      accessibilityRole="button"
-                      onPress={() => setSelectedSessionId(item.id)}
-                      style={[
-                        styles.sessionChip,
-                        selected && styles.sessionChipActive,
-                      ]}>
-                      <View style={styles.sessionChipTop}>
-                        <Text
-                          style={[
-                            styles.sessionChipTitle,
-                            selected && styles.sessionChipTitleActive,
-                          ]}
-                          numberOfLines={1}>
-                          {item.praktikum}
-                        </Text>
-                        <View
-                          style={[
-                            styles.sessionStatusPill,
-                            item.status === 'dibuka'
-                              ? styles.pillOpen
-                              : item.status === 'ditutup'
-                              ? styles.pillClosed
-                              : styles.pillWait,
+
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Pilih sesi praktikum"
+                onPress={() => setSessionDropdownOpen((prev) => !prev)}
+                style={({ pressed }) => [
+                  styles.dropdownTrigger,
+                  sessionDropdownOpen && styles.dropdownTriggerActive,
+                  pressed && styles.btnPressed,
+                ]}>
+                <View style={styles.dropdownTriggerTextWrap}>
+                  <Text style={styles.dropdownTriggerTitle} numberOfLines={1}>
+                    {activeSession.praktikum} ({activeSession.kelas})
+                  </Text>
+                </View>
+                <Text style={styles.dropdownChevron}>
+                  {sessionDropdownOpen ? '▲' : '▼'}
+                </Text>
+              </Pressable>
+
+              {sessionDropdownOpen ? (
+                <View style={styles.dropdownMenu}>
+                  <ScrollView
+                    nestedScrollEnabled
+                    showsVerticalScrollIndicator
+                    style={styles.dropdownScroll}>
+                    {orderedSessions.map((item, index) => {
+                      const selected = item.id === activeSession.id;
+                      const itemAttended = myAttendances.some((a) => a.sessionId === item.id);
+                      return (
+                        <Pressable
+                          key={item.id}
+                          accessibilityRole="button"
+                          onPress={() => {
+                            setSelectedSessionId(item.id);
+                            setSessionDropdownOpen(false);
+                          }}
+                          style={({ pressed }) => [
+                            styles.dropdownItem,
+                            index > 0 && styles.dropdownItemBorder,
+                            selected && styles.dropdownItemSelected,
+                            pressed && styles.btnPressed,
                           ]}>
-                          <Text
+                          <View style={styles.dropdownItemTextWrap}>
+                            <Text
+                              style={[
+                                styles.dropdownItemTitle,
+                                selected && styles.dropdownItemTitleSelected,
+                              ]}
+                              numberOfLines={1}>
+                              {item.praktikum} ({item.kelas})
+                            </Text>
+                            <Text style={styles.dropdownItemSub} numberOfLines={1}>
+                              {item.tanggal} • {item.ruang}
+                            </Text>
+                          </View>
+                          <View
                             style={[
-                              styles.sessionStatusPillText,
-                              item.status === 'dibuka'
-                                ? { color: '#15803D' }
+                              styles.sessionStatusPill,
+                              itemAttended || item.status === 'dibuka'
+                                ? styles.pillOpen
                                 : item.status === 'ditutup'
-                                ? { color: '#B91C1C' }
-                                : { color: '#B45309' },
+                                ? styles.pillClosed
+                                : styles.pillWait,
                             ]}>
-                            {itemAttended
-                              ? 'Hadir'
-                              : item.status === 'dibuka'
-                              ? 'Dibuka'
-                              : item.status === 'ditutup'
-                              ? 'Ditutup'
-                              : 'Menunggu'}
-                          </Text>
-                        </View>
-                      </View>
-                      <Text style={styles.sessionChipMeta} numberOfLines={1}>
-                        {item.kelas} • {item.ruang}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
+                            <Text
+                              style={[
+                                styles.sessionStatusPillText,
+                                itemAttended || item.status === 'dibuka'
+                                  ? { color: '#15803D' }
+                                  : item.status === 'ditutup'
+                                  ? { color: '#B91C1C' }
+                                  : { color: '#B45309' },
+                              ]}>
+                              {itemAttended
+                                ? 'Hadir'
+                                : item.status === 'dibuka'
+                                ? 'Dibuka'
+                                : item.status === 'ditutup'
+                                ? 'Ditutup'
+                                : 'Menunggu'}
+                            </Text>
+                          </View>
+                        </Pressable>
+                      );
+                    })}
+                  </ScrollView>
+                </View>
+              ) : null}
             </View>
           ) : null}
 
@@ -585,12 +602,14 @@ export default function PraktikanPresensiScreen() {
                   {activeSession.tanggal} • {activeSession.waktuMulai} - {activeSession.waktuSelesai} WIB
                 </Text>
               </View>
-              <View style={styles.metaCell}>
-                <Text style={styles.metaLabel}>Ruang Laboratorium</Text>
-                <Text style={styles.metaValue}>
-                  {resolvedLab ? `${resolvedLab.nama} (${resolvedLab.kode})` : activeSession.ruang}
-                </Text>
-              </View>
+              {alreadyPresensi || hasActiveLeave || activeSession.status !== 'dibuka' ? (
+                <View style={styles.metaCell}>
+                  <Text style={styles.metaLabel}>Ruang Laboratorium</Text>
+                  <Text style={styles.metaValue}>
+                    {resolvedLab ? `${resolvedLab.nama} (${resolvedLab.kode})` : activeSession.ruang}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           </View>
 
@@ -599,7 +618,7 @@ export default function PraktikanPresensiScreen() {
             <View style={styles.leaveBlockedCard}>
               <Text style={styles.leaveBlockedTitle}>Anda Tercatat Izin pada Sesi Ini</Text>
               <Text style={styles.leaveBlockedDesc}>
-                Pengajuan izin Anda telah disetujui Asprak sebagai tidak hadir dengan izin (excused absence) dan dibebaskan dari denda keterlambatan.
+                Izin Anda sudah disetujui Asprak.
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -623,7 +642,7 @@ export default function PraktikanPresensiScreen() {
                   : 'Anda Sudah Melakukan Presensi'}
               </Text>
               <Text style={styles.verifiedSub}>
-                Kehadiran tercatat pada {attendanceRecord?.waktuKehadiran ?? '-'} •{' '}
+                Kehadiran tercatat pada {attendanceRecord?.waktuKehadiran ?? '-'} â€¢{' '}
                 {attendanceRecord?.lateness?.evaluatedBy === 'server'
                   ? 'Terverifikasi Server'
                   : 'Memverifikasi status di server...'}
@@ -682,9 +701,8 @@ export default function PraktikanPresensiScreen() {
             <View style={styles.leaveBlockedCard}>
               <Text style={styles.leaveBlockedTitle}>Pengajuan Izin Aktif pada Sesi Ini</Text>
               <Text style={styles.leaveBlockedDesc}>
-                Status izin Anda saat ini:{' '}
+                Status izin:{' '}
                 {leaveRecord?.status === 'disetujui' ? 'Disetujui Asprak' : 'Menunggu Verifikasi'}.
-                Praktikan dengan izin aktif tidak dapat mencatat presensi kehadiran pada sesi yang sama.
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -695,9 +713,9 @@ export default function PraktikanPresensiScreen() {
             </View>
           ) : activeSession.status === 'belum-dibuka' ? (
             <View style={styles.warningCard}>
-              <Text style={styles.warningTitle}>Sesi Belum Dibuka oleh Asprak</Text>
+              <Text style={styles.warningTitle}>Sesi Belum Dibuka</Text>
               <Text style={styles.warningDesc}>
-                Formulir presensi berbasis lokasi akan otomatis aktif setelah Asprak membuka sesi praktikum ini.
+                Menunggu Asprak membuka sesi praktikum.
               </Text>
               <Pressable
                 accessibilityRole="button"
@@ -715,7 +733,7 @@ export default function PraktikanPresensiScreen() {
             <View style={styles.dangerCard}>
               <Text style={styles.dangerTitle}>Sesi Praktikum Telah Ditutup</Text>
               <Text style={styles.dangerDesc}>
-                Waktu presensi untuk sesi ini sudah berakhir dan ditutup oleh Asprak. Sistem menolak pencatatan kehadiran baru.
+                Waktu presensi untuk sesi ini sudah berakhir.
               </Text>
             </View>
           ) : (
@@ -794,8 +812,11 @@ export default function PraktikanPresensiScreen() {
                       </View>
                     </View>
                     <TextInput
-                      style={styles.codeInput}
-                      placeholder="Masukkan 4 digit kode (mis. 2401)"
+                      style={[
+                        styles.codeInput,
+                        kodeInput.length === 0 && styles.codeInputEmpty,
+                      ]}
+                      placeholder="Contoh: 2401"
                       placeholderTextColor="#94A3B8"
                       value={kodeInput}
                       onChangeText={(t) => setKodeInput(t.replace(/[^0-9]/g, '').slice(0, 4))}
@@ -803,9 +824,6 @@ export default function PraktikanPresensiScreen() {
                       maxLength={4}
                       editable={!isClassMismatch}
                     />
-                    <Text style={styles.helperText}>
-                      Dapatkan kode 4 digit dari layar Asprak di dalam ruang laboratorium.
-                    </Text>
                   </View>
                 ) : (
                   <View style={styles.qrSection}>
@@ -828,16 +846,9 @@ export default function PraktikanPresensiScreen() {
 
                     {qrVerifiedCode ? (
                       <View style={styles.qrVerifiedBox}>
-                        <Text style={styles.qrVerifiedTitle}>QR Code Sesi Terbaca</Text>
-                        <Text style={styles.qrVerifiedMeta}>
-                          Kode Sesi Terdeteksi: {qrVerifiedCode} • Tetap memerlukan validasi lokasi di dalam radius lab.
-                        </Text>
+                        <Text style={styles.qrVerifiedTitle}>QR Code Terbaca ({qrVerifiedCode})</Text>
                       </View>
-                    ) : (
-                      <Text style={styles.helperText}>
-                        Arahkan kamera ke QR Code sesi yang ditampilkan Asprak di laboratorium.
-                      </Text>
-                    )}
+                    ) : null}
 
                     {qrError ? (
                       <View style={styles.qrErrorBox}>
@@ -880,7 +891,7 @@ export default function PraktikanPresensiScreen() {
                     {agreementChecked ? <View style={styles.checkboxInner} /> : null}
                   </View>
                   <Text style={styles.checkboxText}>
-                    Saya menyatakan benar hadir secara fisik di ruang laboratorium dan mengisi presensi secara mandiri.
+                    Saya hadir di ruang laboratorium.
                   </Text>
                 </Pressable>
 
@@ -926,7 +937,7 @@ export default function PraktikanPresensiScreen() {
               <Pressable
                 onPress={() => setQrModalVisible(false)}
                 style={styles.qrModalCloseBtn}>
-                <Text style={styles.qrModalCloseText}>✕</Text>
+                <Text style={styles.qrModalCloseText}>âœ•</Text>
               </Pressable>
             </View>
 
@@ -952,8 +963,7 @@ export default function PraktikanPresensiScreen() {
       {/* Modal Konfirmasi Presensi */}
       <ConfirmationModal
         visible={confirmVisible}
-        title="Konfirmasi Presensi Berbasis Lokasi"
-        description="Sistem akan memverifikasi ulang status sesi, kode/QR, dan koordinat GPS Anda di Firestore."
+        title="Konfirmasi Presensi"
         confirmText="Ya, Catat Kehadiran"
         cancelText="Batal"
         confirmVariant="primary"
@@ -1086,7 +1096,7 @@ const styles = StyleSheet.create({
   },
   eyebrowText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#EA580C',
     letterSpacing: 0.7,
   },
@@ -1129,56 +1139,91 @@ const styles = StyleSheet.create({
   },
   selectorTitle: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   selectorCount: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#EA580C',
-    backgroundColor: '#FFF7ED',
-    borderWidth: 1,
-    borderColor: '#FED7AA',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 12,
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#64748B',
   },
-  selectorList: {
-    gap: 10,
-    paddingRight: 4,
-  },
-  sessionChip: {
-    width: 215,
-    backgroundColor: '#F8FAFC',
-    borderRadius: 12,
-    padding: 11,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    gap: 4,
-  },
-  sessionChipActive: {
-    backgroundColor: '#FFF7ED',
-    borderColor: '#EA580C',
-    borderWidth: 1.5,
-  },
-  sessionChipTop: {
+  dropdownTrigger: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 6,
+    gap: 10,
+    minHeight: 50,
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
   },
-  sessionChipTitle: {
+  dropdownTriggerActive: {
+    borderColor: '#EA580C',
+    backgroundColor: '#FFFFFF',
+  },
+  dropdownTriggerTextWrap: {
     flex: 1,
-    fontSize: 13,
-    fontWeight: '800',
+    gap: 2,
+  },
+  dropdownTriggerTitle: {
+    fontSize: 13.5,
+    fontWeight: '600',
     color: '#0F172A',
   },
-  sessionChipTitleActive: {
-    color: '#C2410C',
-  },
-  sessionChipMeta: {
+  dropdownTriggerSub: {
     fontSize: 11.5,
+    color: '#64748B',
+  },
+  dropdownChevron: {
+    fontSize: 11,
+    color: '#64748B',
+    fontWeight: '700',
+  },
+  dropdownMenu: {
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
+  },
+  dropdownScroll: {
+    maxHeight: 220,
+  },
+  dropdownItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    minHeight: 48,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    backgroundColor: '#FFFFFF',
+  },
+  dropdownItemBorder: {
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  dropdownItemSelected: {
+    backgroundColor: '#FFF7ED',
+  },
+  dropdownItemTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  dropdownItemTitle: {
+    fontSize: 13,
     fontWeight: '600',
+    color: '#0F172A',
+  },
+  dropdownItemTitleSelected: {
+    color: '#EA580C',
+    fontWeight: '700',
+  },
+  dropdownItemSub: {
+    fontSize: 11.5,
     color: '#64748B',
   },
   sessionStatusPill: {
@@ -1197,7 +1242,7 @@ const styles = StyleSheet.create({
   },
   sessionStatusPillText: {
     fontSize: 9.5,
-    fontWeight: '800',
+    fontWeight: '700',
   },
   card: {
     backgroundColor: '#FFFFFF',
@@ -1222,7 +1267,7 @@ const styles = StyleSheet.create({
   },
   praktikumName: {
     fontSize: 17,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   kelasChip: {
@@ -1299,13 +1344,13 @@ const styles = StyleSheet.create({
   },
   verifiedBadgeText: {
     fontSize: 10,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
     letterSpacing: 0.5,
   },
   verifiedTitle: {
     fontSize: 17,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#14532D',
   },
   verifiedSub: {
@@ -1323,7 +1368,7 @@ const styles = StyleSheet.create({
   },
   snapshotTitle: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#15803D',
     marginBottom: 2,
   },
@@ -1342,7 +1387,7 @@ const styles = StyleSheet.create({
   },
   leaveBlockedTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#92400E',
   },
   leaveBlockedDesc: {
@@ -1360,7 +1405,7 @@ const styles = StyleSheet.create({
   },
   warningTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#B45309',
   },
   warningDesc: {
@@ -1380,7 +1425,7 @@ const styles = StyleSheet.create({
   },
   leaveShortcutText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#EA580C',
   },
   dangerCard: {
@@ -1393,7 +1438,7 @@ const styles = StyleSheet.create({
   },
   dangerTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#B91C1C',
   },
   dangerDesc: {
@@ -1413,12 +1458,12 @@ const styles = StyleSheet.create({
   },
   secondaryActionBtnText: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   sectionTitle: {
     fontSize: 15,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   modeSwitchRow: {
@@ -1430,7 +1475,7 @@ const styles = StyleSheet.create({
   },
   modeBtn: {
     flex: 1,
-    minHeight: 40,
+    minHeight: 44,
     borderRadius: 8,
     alignItems: 'center',
     justifyContent: 'center',
@@ -1439,16 +1484,16 @@ const styles = StyleSheet.create({
   modeBtnActive: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#FED7AA',
+    borderColor: '#CBD5E1',
   },
   modeBtnText: {
     fontSize: 12.5,
-    fontWeight: '700',
+    fontWeight: '600',
     color: '#64748B',
   },
   modeBtnTextActive: {
     color: '#EA580C',
-    fontWeight: '800',
+    fontWeight: '700',
   },
   inputGroup: {
     gap: 6,
@@ -1466,30 +1511,35 @@ const styles = StyleSheet.create({
     color: '#1E293B',
   },
   requiredTag: {
-    backgroundColor: '#FFF7ED',
+    backgroundColor: '#F1F5F9',
     borderWidth: 1,
-    borderColor: '#FED7AA',
+    borderColor: '#E2E8F0',
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
   },
   requiredTagText: {
     fontSize: 10.5,
-    fontWeight: '800',
-    color: '#EA580C',
+    fontWeight: '700',
+    color: '#475569',
   },
   codeInput: {
     backgroundColor: '#F8FAFC',
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: '#CBD5E1',
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 18,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
     letterSpacing: 4,
     minHeight: 48,
+  },
+  codeInputEmpty: {
+    fontSize: 14,
+    fontWeight: '500',
+    letterSpacing: 0,
   },
   textInput: {
     backgroundColor: '#F8FAFC',
@@ -1520,7 +1570,7 @@ const styles = StyleSheet.create({
   },
   qrScanBtnText: {
     fontSize: 13.5,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   qrVerifiedBox: {
@@ -1533,7 +1583,7 @@ const styles = StyleSheet.create({
   },
   qrVerifiedTitle: {
     fontSize: 13,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#15803D',
   },
   qrVerifiedMeta: {
@@ -1557,7 +1607,7 @@ const styles = StyleSheet.create({
   },
   qrErrorLink: {
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#DC2626',
   },
   checkboxRow: {
@@ -1606,7 +1656,7 @@ const styles = StyleSheet.create({
   },
   submitBtnText: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#FFFFFF',
   },
   submitBtnTextDisabled: {
@@ -1645,7 +1695,7 @@ const styles = StyleSheet.create({
   },
   qrModalTitle: {
     fontSize: 16,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
   qrModalSub: {
@@ -1663,7 +1713,7 @@ const styles = StyleSheet.create({
   },
   qrModalCloseText: {
     fontSize: 14,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#475569',
   },
   cameraContainer: {
@@ -1699,7 +1749,7 @@ const styles = StyleSheet.create({
   },
   qrModalCancelText: {
     fontSize: 13.5,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#334155',
   },
   summaryBox: {
@@ -1724,7 +1774,7 @@ const styles = StyleSheet.create({
     flex: 1,
     textAlign: 'right',
     fontSize: 12,
-    fontWeight: '800',
+    fontWeight: '700',
     color: '#0F172A',
   },
 });

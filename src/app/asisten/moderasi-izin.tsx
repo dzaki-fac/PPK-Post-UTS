@@ -1,5 +1,5 @@
-import { router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
+import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   FlatList,
   Platform,
@@ -158,22 +158,6 @@ export default function ModerasiIzinScreen() {
 
   const renderHeader = () => (
     <View style={styles.header}>
-      {/* Breadcrumb Navigasi */}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="Kembali ke Kelola Sesi"
-        hitSlop={8}
-        onPress={() => {
-          if (router.canGoBack()) {
-            router.back();
-          } else {
-            router.replace('/asisten/jadwal');
-          }
-        }}
-        style={({ pressed }) => [styles.breadcrumbPill, pressed && styles.pressed]}>
-        <Text style={styles.breadcrumbText}>← Kembali ke Kelola Sesi</Text>
-      </Pressable>
-
       <Text style={styles.headerTitle}>Moderasi Izin Praktikum</Text>
 
       {actionError ? (
@@ -270,6 +254,8 @@ export default function ModerasiIzinScreen() {
         data={filteredRequests}
         extraData={activeFilter}
         keyExtractor={(item) => item.id}
+        onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+        scrollEventThrottle={16}
         renderItem={({ item }) => (
           <LeaveCard
             request={item}
@@ -416,11 +402,10 @@ const styles = StyleSheet.create({
     color: '#065F46',
   },
   headerTitle: {
-    fontSize: Platform.OS === 'web' ? 28 : 22,
-    lineHeight: Platform.OS === 'web' ? 34 : 28,
-    fontWeight: '800',
+    fontSize: 22,
+    fontWeight: '700',
     color: '#0F172A',
-    letterSpacing: -0.4,
+    letterSpacing: -0.3,
   },
   headerSubtitle: {
     fontSize: 13,

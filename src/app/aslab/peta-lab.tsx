@@ -3,7 +3,6 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   View,
@@ -84,31 +83,9 @@ export default function AslabPetaLabScreen() {
     <View style={styles.root}>
       <View style={styles.centerContainer}>
         <View style={styles.topHeader}>
-          <Pressable
-            style={({ pressed }) => [
-              styles.breadcrumbPill,
-              pressed && styles.breadcrumbPressed,
-            ]}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Kembali ke Dashboard Aslab"
-            onPress={() => {
-              if (router.canGoBack()) {
-                router.back();
-              } else {
-                router.replace('/aslab/dashboard' as Href);
-              }
-            }}>
-            <Text style={styles.breadcrumbText}>← Kembali ke Dashboard Aslab</Text>
-          </Pressable>
-
           <View style={styles.headerTitleRow}>
             <View style={styles.headerTitleCol}>
               <Text style={styles.screenTitle}>Peta Laboratorium Aslab</Text>
-            </View>
-
-            <View style={styles.liveIndicatorBadge}>
-              <Text style={styles.liveText}>PANEL ASLAB</Text>
             </View>
           </View>
 
@@ -230,10 +207,10 @@ const styles = StyleSheet.create({
     minWidth: 0,
   },
   screenTitle: {
-    fontSize: 20,
-    fontWeight: '800',
+    fontSize: 22,
+    fontWeight: '700',
     color: '#0F172A',
-    letterSpacing: -0.4,
+    letterSpacing: -0.3,
   },
   screenSubtitle: {
     fontSize: 11.5,
@@ -275,7 +252,7 @@ const styles = StyleSheet.create({
   },
   metricValue: {
     fontSize: 16,
-    fontWeight: '900',
+    fontWeight: '700',
     color: '#0F172A',
   },
   metricLabel: {

@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+// Mengimpor router, hook React, komponen UI React Native, dan safe area insets
 
 import { EmptyState } from '@/components/empty-state';
 import { StatusBadge } from '@/components/status-badge';
@@ -25,21 +26,33 @@ import {
 import { formatDistanceMeters } from '@/services/location-service';
 import { subscribeSessionById } from '@/services/session-service';
 import { AttendanceDocument, SessionDocument } from '@/types/praktikum';
+// Mengimpor komponen status/kosong, konteks autentikasi, layanan Firestore/lokasi, dan tipe data praktikum
 
 export default function PraktikanDetailSesiScreen() {
+  // Komponen layar detail sesi praktikum beserta status presensi dan izin praktikan
   const insets = useSafeAreaInsets();
+  // Mendapatkan ukuran area aman layar perangkat untuk penyesuaian padding atas
   const { id } = useLocalSearchParams<{ id: string }>();
+  // Mengambil parameter dinamis ID sesi dari URL rute
   const sessionId = Array.isArray(id) ? id[0] : id;
+  // Memastikan nilai sessionId bertipe string tunggal
   const { user, userDoc } = useAuth();
+  // Mengambil data akun autentikasi dan dokumen profil praktikan
 
   const studentUid = userDoc?.uid || user?.uid;
+  // Menentukan UID praktikan dari profil Firestore atau akun Firebase Auth
 
   const [sesi, setSesi] = useState<SessionDocument | null>(null);
+  // State data detail sesi praktikum yang sedang dilihat
   const [loadingSession, setLoadingSession] = useState(Boolean(sessionId));
+  // State indikator pemuatan detail sesi dari Firestore
   const [attendanceRecord, setAttendanceRecord] = useState<AttendanceDocument | null>(null);
+  // State catatan presensi praktikan pada sesi ini jika sudah hadir
   const [studentLeaves, setStudentLeaves] = useState<LeaveRequestDocument[]>([]);
+  // State daftar pengajuan izin milik praktikan untuk mengecek izin pada sesi ini
 
   useEffect(() => {
+    // Mendaftarkan listener real-time untuk detail sesi, presensi sesi, dan daftar izin praktikan
     if (!sessionId) {
       return;
     }
@@ -48,22 +61,29 @@ export default function PraktikanDetailSesiScreen() {
       sessionId,
       (item) => {
         setSesi(item);
+        // Memperbarui data detail sesi praktikum secara real-time
         setLoadingSession(false);
+        // Menghentikan indikator loading setelah data sesi diterima
       },
       () => {
         setLoadingSession(false);
+        // Menghentikan indikator loading jika listener mengalami kesalahan
       }
     );
 
     let unsubAttendance: (() => void) | null = null;
+    // Menyimpan fungsi berhenti berlangganan listener presensi sesi ini
     let unsubLeaves: (() => void) | null = null;
+    // Menyimpan fungsi berhenti berlangganan listener pengajuan izin praktikan
 
     if (studentUid) {
+      // Berlangganan data kehadiran dan izin hanya ketika UID praktikan tersedia
       unsubAttendance = subscribeStudentSessionAttendance(
         sessionId,
         studentUid,
         (record) => {
           setAttendanceRecord(record);
+          // Memperbarui catatan presensi praktikan pada sesi terkait
         }
       );
 
@@ -71,12 +91,14 @@ export default function PraktikanDetailSesiScreen() {
         studentUid,
         (leaves) => {
           setStudentLeaves(leaves);
+          // Memperbarui daftar pengajuan izin milik praktikan
         },
         userDoc?.nim
       );
     }
 
     return () => {
+      // Membersihkan semua subscription Firestore saat layar ditutup
       unsubSession();
       if (unsubAttendance) {
         unsubAttendance();
@@ -88,6 +110,7 @@ export default function PraktikanDetailSesiScreen() {
   }, [sessionId, studentUid, userDoc?.nim]);
 
   const handleBack = () => {
+    // Kembali ke layar sebelumnya atau mengganti rute ke halaman jadwal jika tidak ada riwayat navigasi
     if (router.canGoBack()) {
       router.back();
     } else {
@@ -96,8 +119,10 @@ export default function PraktikanDetailSesiScreen() {
   };
 
   if (loadingSession) {
+    // Menampilkan indikator pemuatan selama data sesi belum selesai dimuat
     return (
       <View style={styles.loadingScreen}>
+        {/* Wadah tampilan loading detail sesi */}
         <ActivityIndicator size="large" color="#EA580C" />
         <Text style={styles.loadingText}>Memuat detail sesi praktikum...</Text>
       </View>
@@ -105,8 +130,10 @@ export default function PraktikanDetailSesiScreen() {
   }
 
   if (!sesi) {
+    // Menampilkan status kosong apabila sesi tidak ditemukan di Firestore
     return (
       <View style={styles.container}>
+        {/* Wadah tampilan ketika sesi tidak ditemukan */}
         <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 12) }]}>
           <Pressable
             style={styles.backButton}
@@ -127,25 +154,42 @@ export default function PraktikanDetailSesiScreen() {
     );
   }
 
-  const alreadyPresensi = Boolean(attendanceRecord);
   const leaveRecord = studentLeaves.find((l) => l.sessionId === sessionId);
+  // Mencari data permohonan izin praktikan yang terkait dengan sesi ini
+  const isExcusedAbsence = Boolean(
+    attendanceRecord?.attendanceStatus === 'izin' || leaveRecord?.status === 'disetujui'
+  );
+  // Menandakan praktikan dicatat tidak hadir dengan izin yang disetujui (excused absence, bukan hadir)
+  const alreadyPresensi = Boolean(
+    attendanceRecord && attendanceRecord.attendanceStatus !== 'izin'
+  );
+  // Menandakan apakah praktikan sudah tercatat hadir/terlambat melalui presensi pada sesi ini
   const hasActiveLeave = Boolean(
     leaveRecord && (leaveRecord.status === 'disetujui' || leaveRecord.status === 'menunggu')
   );
+  // Menandakan apakah terdapat izin aktif (disetujui atau menunggu) yang memblokir presensi
   const studentClass = normalizeClassCode(userDoc?.kelas);
+  // Menormalisasi kode kelas praktikan untuk validasi kesesuaian kelas
   const sessionClass = normalizeClassCode(sesi.kelas);
+  // Menormalisasi kode kelas milik sesi praktikum
 
   const isClassMismatch = Boolean(
     studentClass && sessionClass && studentClass !== sessionClass
   );
+  // Mengecek apakah kelas praktikan berbeda dengan kelas sesi
   const studentLabId = userDoc?.labId?.trim();
+  // Mengambil ID laboratorium terdaftar milik praktikan
   const sessionLabId = sesi.labId?.trim();
+  // Mengambil ID laboratorium tempat sesi berlangsung
   const isLabMismatch = Boolean(
     studentLabId && sessionLabId && studentLabId !== sessionLabId
   );
+  // Mengecek apakah laboratorium praktikan berbeda dengan laboratorium sesi
   const isPresensiBlocked = isClassMismatch || isLabMismatch;
+  // Memblokir tombol presensi jika kelas atau laboratorium tidak sesuai
 
   const handleOpenPresensiPage = () => {
+    // Membuka halaman presensi berbasis geofencing dengan parameter ID sesi dan timestamp
     router.push({
       pathname: '/praktikan/presensi',
       params: { sessionId: sesi.id, ts: String(Date.now()) },
@@ -154,7 +198,9 @@ export default function PraktikanDetailSesiScreen() {
 
   return (
     <View style={styles.container}>
+      {/* Wadah utama halaman detail sesi praktikum */}
       <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Area gulir konten detail sesi */}
         <View style={styles.contentWrap}>
           {/* Breadcrumb Back Button */}
           <Pressable
@@ -163,11 +209,13 @@ export default function PraktikanDetailSesiScreen() {
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Kembali ke Jadwal Praktikum">
+            {/* Tombol navigasi kembali ke halaman jadwal praktikum */}
             <Text style={styles.backBreadcrumbText}>← Kembali ke Jadwal Praktikum</Text>
           </Pressable>
 
           {/* Page Heading */}
           <View style={styles.pageHeader}>
+            {/* Judul dan subjudul halaman detail sesi */}
             <Text style={styles.pageTitle}>Detail Sesi Praktikum</Text>
             <Text style={styles.pageSubtitle}>
               Informasi modul, jadwal laboratorium, dan status kehadiran praktikan
@@ -176,6 +224,7 @@ export default function PraktikanDetailSesiScreen() {
 
           {/* Main Session Card */}
           <View style={styles.card}>
+            {/* Kartu informasi utama sesi: nama praktikum, kelas, status, materi, dan jadwal */}
           <View style={styles.cardHeader}>
             <View style={styles.cardTitleWrap}>
               <Text style={styles.praktikumTitle}>{sesi.praktikum}</Text>
@@ -197,6 +246,7 @@ export default function PraktikanDetailSesiScreen() {
 
           {/* Schedule Info Grid */}
           <View style={styles.grid}>
+            {/* Grid informasi tanggal, waktu pelaksanaan, ruang lab, dan status sesi */}
             <View style={styles.gridItem}>
               <Text style={styles.gridLabel}>Tanggal</Text>
               <Text style={styles.gridValue}>{sesi.tanggal}</Text>
@@ -231,6 +281,7 @@ export default function PraktikanDetailSesiScreen() {
 
         {/* Current Student Profile Card */}
         <View style={styles.card}>
+          {/* Kartu identitas praktikan yang sedang masuk */}
           <Text style={styles.sectionHeader}>Identitas Praktikan</Text>
           <View style={styles.profileRow}>
             <View style={styles.avatarCircle}>
@@ -254,6 +305,7 @@ export default function PraktikanDetailSesiScreen() {
 
         {/* Attendance Action & Status Section */}
         <View style={styles.card}>
+          {/* Kartu status kehadiran, informasi izin, serta tombol aksi presensi/pengajuan izin */}
           <Text style={styles.sectionHeader}>Status & Formulir Presensi</Text>
 
           {/* Banner Permohonan Izin jika ada */}
@@ -265,11 +317,12 @@ export default function PraktikanDetailSesiScreen() {
                 leaveRecord.status === 'menunggu' && styles.leaveStatusBoxPending,
                 leaveRecord.status === 'ditolak' && styles.leaveStatusBoxRejected,
               ]}>
+              {/* Kotak status permohonan izin beserta klasifikasi AI dan catatan evaluasi Asprak */}
               <View style={styles.leaveStatusHeader}>
                 <Text
                   style={[
                     styles.leaveStatusBadgeText,
-                    leaveRecord.status === 'disetujui' && { color: '#16A34A' },
+                    leaveRecord.status === 'disetujui' && { color: '#1D4ED8' },
                     leaveRecord.status === 'menunggu' && { color: '#D97706' },
                     leaveRecord.status === 'ditolak' && { color: '#DC2626' },
                   ]}>
@@ -290,7 +343,7 @@ export default function PraktikanDetailSesiScreen() {
 
               <Text style={styles.leaveStatusTitle}>
                 {leaveRecord.status === 'disetujui'
-                  ? 'Anda Telah Memperoleh Izin pada Sesi Ini'
+                  ? 'Tidak Hadir dengan Izin (Disetujui)'
                   : leaveRecord.status === 'menunggu'
                   ? 'Pengajuan Izin Sedang Diperiksa'
                   : 'Pengajuan Izin Tidak Disetujui'}
@@ -317,6 +370,7 @@ export default function PraktikanDetailSesiScreen() {
           {/* Case 1: Sudah Presensi (FR-4.4) */}
           {alreadyPresensi ? (
             <View style={styles.alreadyBox}>
+              {/* Tampilan konfirmasi ketika praktikan sudah tercatat hadir pada sesi ini */}
               <View style={styles.successIconCircle}>
                 <Text style={styles.successIconText}>✓</Text>
               </View>
@@ -349,9 +403,39 @@ export default function PraktikanDetailSesiScreen() {
                 </Text>
               </Pressable>
             </View>
-          ) : hasActiveLeave ? (
-            /* Case 1B: Izin Aktif - Tidak Dapat Melakukan Presensi */
+          ) : isExcusedAbsence ? (
+            /* Case 1B: Tidak Hadir dengan Izin (Disetujui) — Excused Absence */
             <View style={styles.alreadyBox}>
+              {/* Tampilan status tidak hadir dengan izin disetujui berwarna biru */}
+              <View style={styles.excusedIconCircle}>
+                <Text style={styles.excusedIconText}>i</Text>
+              </View>
+              <Text style={styles.excusedTitle}>Tidak Hadir dengan Izin</Text>
+              <Text style={styles.alreadySubtitle}>
+                Persetujuan izin dari Asprak mencatat Anda sebagai tidak hadir dengan izin (excused absence) dan membebaskan dari denda keterlambatan.
+              </Text>
+              <View style={styles.excusedStatusBox}>
+                <Text style={styles.excusedStatusLabel}>Status Kehadiran:</Text>
+                <Text style={styles.excusedStatusValue}>
+                  Tidak Hadir dengan Izin (Disetujui)
+                </Text>
+              </View>
+              <Text style={styles.alreadyNotice}>
+                Keputusan izin tidak mengubah catatan kehadiran menjadi hadir. Praktikan tidak dapat melakukan presensi pada sesi ini.
+              </Text>
+
+              <Pressable
+                style={[styles.actionBtn, styles.actionBtnExcusedDisabled]}
+                disabled>
+                <Text style={styles.actionBtnTextExcused}>
+                  Tidak Hadir dengan Izin (Disetujui)
+                </Text>
+              </Pressable>
+            </View>
+          ) : hasActiveLeave ? (
+            /* Case 1C: Pengajuan Izin Menunggu Verifikasi - Tidak Dapat Melakukan Presensi */
+            <View style={styles.alreadyBox}>
+              {/* Tampilan status izin menunggu verifikasi yang menonaktifkan aksi presensi */}
               <View
                 style={[
                   styles.successIconCircle,
@@ -361,15 +445,15 @@ export default function PraktikanDetailSesiScreen() {
               </View>
               <Text style={styles.alreadyTitle}>Pengajuan Izin Aktif</Text>
               <Text style={styles.alreadySubtitle}>
-                {leaveRecord?.status === 'disetujui'
-                  ? 'Permohonan izin Anda telah disetujui oleh asisten laboratorium.'
-                  : 'Permohonan izin Anda telah terkirim dan sedang menunggu verifikasi asisten.'}
+                Permohonan izin Anda telah terkirim dan sedang menunggu verifikasi asisten.
               </Text>
-              <View style={styles.timestampBadge}>
+              <View
+                style={[
+                  styles.timestampBadge,
+                  { backgroundColor: '#FFFBEB', borderColor: '#FDE68A' },
+                ]}>
                 <Text style={[styles.timestampText, { color: '#92400E' }]}>
-                  {leaveRecord?.status === 'disetujui'
-                    ? 'Status: Disetujui'
-                    : 'Status: Menunggu Verifikasi'}
+                  Status: Menunggu Verifikasi
                 </Text>
               </View>
               <Text style={styles.alreadyNotice}>
@@ -380,15 +464,14 @@ export default function PraktikanDetailSesiScreen() {
                 style={[styles.actionBtn, styles.actionBtnDisabled]}
                 disabled>
                 <Text style={styles.actionBtnTextDisabled}>
-                  {leaveRecord?.status === 'disetujui'
-                    ? 'Izin Praktikum Disetujui'
-                    : 'Menunggu Keputusan Asprak'}
+                  Menunggu Keputusan Asprak
                 </Text>
               </Pressable>
             </View>
           ) : sesi.status === 'belum-dibuka' ? (
             /* Case 2: Sesi Belum Dibuka (FR-4.1) */
             <View style={styles.warningBox}>
+              {/* Tampilan informasi bahwa sesi belum dibuka beserta tautan pengajuan izin */}
               <Text style={styles.warningTitle}>Sesi Belum Dibuka</Text>
               <Text style={styles.warningMessage}>
                 Asprak belum membuka sesi ini. Tombol presensi akan
@@ -420,6 +503,7 @@ export default function PraktikanDetailSesiScreen() {
           ) : sesi.status === 'ditutup' ? (
             /* Case 3: Sesi Ditutup (FR-4.1, FR-3.4) */
             <View style={styles.dangerBox}>
+              {/* Tampilan peringatan bahwa sesi praktikum sudah ditutup */}
               <Text style={styles.dangerTitle}>Sesi Telah Ditutup</Text>
               <Text style={styles.dangerMessage}>
                 Waktu sesi praktikum ini telah berakhir dan ditutup oleh
@@ -437,6 +521,7 @@ export default function PraktikanDetailSesiScreen() {
           ) : (
             /* Case 4: Sesi Dibuka & Belum Presensi — Arahkan ke Halaman Presensi Khusus (FR-P1-03) */
             <View style={styles.formContainer}>
+              {/* Tampilan aksi ketika sesi dibuka: info geofencing, validasi kelas/lab, dan tombol presensi */}
               <View style={styles.openNoticeBox}>
                 <View style={{ flex: 1 }}>
                   <Text style={styles.openNoticeTitle}>Sesi Sedang Berlangsung</Text>
@@ -519,6 +604,7 @@ export default function PraktikanDetailSesiScreen() {
 }
 
 const styles = StyleSheet.create({
+  // Kumpulan gaya tata letak untuk layar detail sesi, kartu profil, status izin, dan tombol aksi presensi
   loadingScreen: {
     flex: 1,
     backgroundColor: '#F8FAFC',
@@ -1083,8 +1169,61 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   leaveStatusBoxApproved: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#BBF7D0',
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
+  },
+  excusedIconCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#DBEAFE',
+    borderWidth: 2,
+    borderColor: '#93C5FD',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  excusedIconText: {
+    fontSize: 24,
+    fontWeight: '800',
+    color: '#1D4ED8',
+  },
+  excusedTitle: {
+    fontSize: 18,
+    fontWeight: '800',
+    color: '#1E3A8A',
+    textAlign: 'center',
+  },
+  excusedStatusBox: {
+    width: '100%',
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    gap: 2,
+    marginVertical: 4,
+  },
+  excusedStatusLabel: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#1D4ED8',
+  },
+  excusedStatusValue: {
+    fontSize: 13.5,
+    fontWeight: '800',
+    color: '#1E3A8A',
+  },
+  actionBtnExcusedDisabled: {
+    backgroundColor: '#EFF6FF',
+    borderWidth: 1,
+    borderColor: '#BFDBFE',
+  },
+  actionBtnTextExcused: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#1D4ED8',
   },
   leaveStatusBoxPending: {
     backgroundColor: '#FFFBEB',

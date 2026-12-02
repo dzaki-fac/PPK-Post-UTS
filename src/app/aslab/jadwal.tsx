@@ -532,7 +532,7 @@ export default function AslabJadwalScreen() {
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
-              <View>
+              <View style={styles.modalHeaderText}>
                 <Text style={styles.modalTitle}>
                   {editingSession ? 'Edit Informasi Sesi' : 'Tambah Jadwal Sesi Baru'}
                 </Text>
@@ -540,7 +540,12 @@ export default function AslabJadwalScreen() {
                   Pilih laboratorium tujuan agar koordinat geofencing dan batas keterlambatan aktif.
                 </Text>
               </View>
-              <Pressable onPress={() => setModalVisible(false)} hitSlop={8}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Tutup modal"
+                onPress={() => setModalVisible(false)}
+                hitSlop={8}
+                style={({ pressed }) => [styles.closeXBtn, pressed && styles.pressed]}>
                 <Text style={styles.closeX}>✕</Text>
               </Pressable>
             </View>
@@ -910,6 +915,10 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 12,
   },
+  modalHeaderText: {
+    flex: 1,
+    minWidth: 0,
+  },
   modalTitle: {
     fontSize: 18,
     fontWeight: '800',
@@ -919,11 +928,22 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: '#64748B',
     marginTop: 2,
+    lineHeight: 17,
+  },
+  closeXBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
   },
   closeX: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: '700',
-    color: '#64748B',
+    color: '#475569',
+    lineHeight: 18,
   },
   modalBody: {
     maxHeight: 420,

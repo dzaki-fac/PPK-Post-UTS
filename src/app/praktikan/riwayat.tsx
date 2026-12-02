@@ -82,12 +82,21 @@ export default function PraktikanRiwayatScreen() {
     [firestoreSessions, dummySesi]
   );
 
+  const studentLabId = userDoc?.labId?.trim();
+  const studentClassUpper = (userDoc?.kelas ?? '')
+    .replace(/[^A-Za-z]/g, '')
+    .slice(-1)
+    .toUpperCase();
+
   const effectiveSessions = useMemo(() => {
-    const studentLabId = userDoc?.labId;
-    if (!studentLabId) return allSessions;
-    const scoped = allSessions.filter((s) => !('labId' in s && s.labId) || s.labId === studentLabId);
-    return scoped.length > 0 ? scoped : allSessions;
-  }, [allSessions, userDoc?.labId]);
+    return allSessions.filter((s) => {
+      const sLabId = 'labId' in s && s.labId ? String(s.labId).trim() : undefined;
+      if (studentLabId && sLabId && sLabId !== studentLabId) return false;
+      const sClass = s.kelas.replace(/[^A-Za-z]/g, '').slice(-1).toUpperCase();
+      if (studentClassUpper && sClass && sClass !== studentClassUpper) return false;
+      return true;
+    });
+  }, [allSessions, studentLabId, studentClassUpper]);
 
   const riwayatList: RiwayatItem[] = useMemo(() => {
     if (firestoreAttendances.length > 0) {
@@ -113,16 +122,7 @@ export default function PraktikanRiwayatScreen() {
     return [];
   }, [firestoreAttendances, allSessions, dummySesi, currentPraktikan, getRiwayatPraktikan]);
 
-  const studentLabId = userDoc?.labId;
-  const studentClassUpper = (userDoc?.kelas ?? '').toUpperCase();
-  const scopedSessions = useMemo(() => {
-    if (!studentLabId) return effectiveSessions;
-    return effectiveSessions.filter((s) => {
-      const sLabId = 'labId' in s ? s.labId : undefined;
-      if (sLabId) return sLabId === studentLabId;
-      return !studentClassUpper || s.kelas.toUpperCase().includes(studentClassUpper);
-    });
-  }, [effectiveSessions, studentLabId, studentClassUpper]);
+  const scopedSessions = effectiveSessions;
 
   const totalHadir = riwayatList.filter((r) => r.attendanceStatus !== 'izin').length;
   const totalSesiTersedia = Math.max(scopedSessions.length, totalHadir);

@@ -15,6 +15,7 @@ interface LabActivitySheetProps {
   activity: LabWithActivity;
   role: RawUserRole;
   userClass?: 'A' | 'B';
+  userLabId?: string;
   onClose: () => void;
   onNavigateToSession?: (sessionId: string) => void;
 }
@@ -23,6 +24,7 @@ export function LabActivitySheet({
   activity,
   role,
   userClass,
+  userLabId,
   onClose,
   onNavigateToSession,
 }: LabActivitySheetProps) {
@@ -50,6 +52,8 @@ export function LabActivitySheet({
   const isClassMatch = !userClass || !ongoingSession
     ? true
     : ongoingSession.kelas.includes(userClass);
+  const isLabMatch = !userLabId || !lab.id ? true : lab.id === userLabId;
+  const isSessionEligible = isClassMatch && isLabMatch;
 
   return (
     <View style={styles.sheetContainer}>
@@ -164,14 +168,19 @@ export function LabActivitySheet({
               <View style={styles.actionRow}>
                 {isPraktikan ? (
                   <TouchableOpacity
+                    disabled={!isSessionEligible}
                     style={[
                       styles.primaryButton,
                       { backgroundColor: accentColor },
-                      !isClassMatch && styles.disabledButton,
+                      !isSessionEligible && styles.disabledButton,
                     ]}
                     onPress={() => handleOpenSession(ongoingSession.id)}>
                     <Text style={styles.primaryButtonText}>
-                      {ongoingSession.status === 'dibuka'
+                      {!isLabMatch
+                        ? 'Terdaftar di Lab Lain'
+                        : !isClassMatch
+                        ? 'Beda Kelas'
+                        : ongoingSession.status === 'dibuka'
                         ? 'Buka Form Presensi'
                         : 'Lihat Detail Sesi'}
                     </Text>

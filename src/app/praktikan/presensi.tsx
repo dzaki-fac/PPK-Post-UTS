@@ -167,15 +167,18 @@ export default function PraktikanPresensiScreen() {
     return labs.find((l) => l.id === studentLabId)?.nama ?? studentLabId;
   }, [labs, studentLabId]);
 
-  // Filter sesi sesuai laboratorium terdaftar praktikan (jangan izinkan sesi lab lain kecuali param eksplisit)
+  // Filter sesi sesuai laboratorium dan kelas terdaftar praktikan (jangan izinkan sesi lab/kelas lain kecuali param eksplisit)
   const orderedSessions = useMemo(() => {
     const relevant = sessions.filter((s) => {
       if (paramSessionId && s.id === paramSessionId) return true;
-      if (!studentLabId) return true;
-      if (s.labId) return s.labId === studentLabId;
-      return !studentClass || normalizeClassCode(s.kelas) === studentClass;
+      if (studentLabId && s.labId && s.labId !== studentLabId) return false;
+      if (studentClass) {
+        const sClass = normalizeClassCode(s.kelas);
+        if (sClass && sClass !== studentClass) return false;
+      }
+      return true;
     });
-    const baseList = studentLabId ? relevant : relevant.length > 0 ? relevant : sessions;
+    const baseList = studentLabId || studentClass ? relevant : sessions;
 
     const statusRank = (status: SessionDocument['status']) =>
       status === 'dibuka' ? 0 : status === 'belum-dibuka' ? 1 : 2;

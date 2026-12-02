@@ -575,13 +575,12 @@ export async function syncSessionStartRemindersAsync(
 
     const upcomingSessions = sessions.filter((session) => {
       if (session.status === 'ditutup') return false;
-      if (cleanStudentLabId && session.labId) {
-        if (session.labId !== cleanStudentLabId) return false;
-      } else {
-        const sessionClass = session.kelas.replace(/[^A-Za-z]/g, '').slice(-1).toUpperCase();
-        if (normalizedStudentClass && sessionClass && sessionClass !== normalizedStudentClass) {
-          return false;
-        }
+      if (cleanStudentLabId && session.labId && session.labId !== cleanStudentLabId) {
+        return false;
+      }
+      const sessionClass = session.kelas.replace(/[^A-Za-z]/g, '').slice(-1).toUpperCase();
+      if (normalizedStudentClass && sessionClass && sessionClass !== normalizedStudentClass) {
+        return false;
       }
       const startDate = parseSessionStartDate(session.tanggal, session.waktuMulai);
       return startDate !== null && startDate.getTime() > nowMs;

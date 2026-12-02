@@ -65,6 +65,7 @@ export interface CreateLeaveRequestInput {
   studentName: string;
   studentNim: string;
   studentClass: string;
+  studentLabId?: string;
   alasan: string;
   lampiranUrl?: string;
 }
@@ -193,6 +194,30 @@ export async function createLeaveRequest(
   const cleanAlasan = (input.alasan || '').trim();
   if (cleanAlasan.length < 10) {
     throw new Error('Alasan izin minimal harus 10 karakter.');
+  }
+
+  // Validasi kesesuaian lab dan kelas sesi di Firestore
+  try {
+    const sessSnap = await getDoc(doc(db, 'sessions', input.sessionId));
+    if (sessSnap.exists()) {
+      const sData = sessSnap.data() as Record<string, unknown>;
+      const sessLabId = typeof sData.labId === 'string' ? sData.labId.trim() : '';
+      const studLabId = input.studentLabId?.trim() || '';
+      if (studLabId && sessLabId && studLabId !== sessLabId) {
+        throw new Error('Pengajuan izin ditolak. Sesi ini berada di luar laboratorium terdaftar Anda.');
+      }
+      const sessClass = typeof sData.kelas === 'string'
+        ? sData.kelas.replace(/[^A-Za-z]/g, '').slice(-1).toUpperCase()
+        : '';
+      const studClass = input.studentClass.replace(/[^A-Za-z]/g, '').slice(-1).toUpperCase();
+      if (studClass && sessClass && studClass !== sessClass) {
+        throw new Error(`Pengajuan izin ditolak. Sesi ini khusus untuk Kelas ${sessClass}.`);
+      }
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith('Pengajuan izin ditolak')) {
+      throw err;
+    }
   }
 
   // Jalankan inferensi AI lokal on-device

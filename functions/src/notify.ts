@@ -1,4 +1,4 @@
-import { EXPO_PUSH_ENDPOINT, adminDb } from './config.js';
+import { EXPO_PUSH_ENDPOINT, adminDb, adminMessaging } from './config.js';
 
 export type PaymentNotificationEventType =
   | 'fine_created'
@@ -16,8 +16,8 @@ export interface UserNotificationPayload {
 }
 
 /**
- * Mengirim push notification ke Expo Push API (jika token tersedia) dan mencatat
- * log notifikasi ke koleksi Firestore /notifications. Bersifat non-blocking.
+ * Mengirim push notification melalui FCM (fcmToken) atau fallback ke Expo Push API
+ * (expoPushToken), lalu mencatat log notifikasi ke Firestore /notifications. Non-blocking.
  */
 export async function sendToUser(
   uid: string,
@@ -32,50 +32,93 @@ export async function sendToUser(
     const userData = userSnap.data() as Record<string, unknown> | undefined;
     const expoPushToken =
       typeof userData?.expoPushToken === 'string' ? userData.expoPushToken.trim() : '';
+    const fcmToken =
+      typeof userData?.fcmToken === 'string' ? userData.fcmToken.trim() : '';
 
-    if (expoPushToken && userData?.notificationsEnabled !== false) {
-      try {
-        const res = await fetch(EXPO_PUSH_ENDPOINT, {
-          method: 'POST',
-          headers: {
-            Accept: 'application/json',
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({
-            to: expoPushToken,
-            sound: 'default',
-            title: payload.title,
-            body: payload.body,
-            channelId: 'praktikum-updates',
-            data: {
-              eventType: payload.eventType,
-              url: payload.relatedFineId
-                ? `/praktikan/tagihan/${payload.relatedFineId}`
-                : '/praktikan/tagihan',
-              ...(payload.relatedSessionId
-                ? { relatedSessionId: payload.relatedSessionId }
-                : {}),
-              ...(payload.relatedFineId ? { relatedFineId: payload.relatedFineId } : {}),
-              ...(payload.relatedPaymentId
-                ? { relatedPaymentId: payload.relatedPaymentId }
-                : {}),
+    const pushData: Record<string, string> = {
+      eventType: payload.eventType,
+      url: payload.relatedFineId
+        ? `/praktikan/tagihan/${payload.relatedFineId}`
+        : '/praktikan/tagihan',
+      ...(payload.relatedSessionId
+        ? { relatedSessionId: payload.relatedSessionId }
+        : {}),
+      ...(payload.relatedFineId ? { relatedFineId: payload.relatedFineId } : {}),
+      ...(payload.relatedPaymentId
+        ? { relatedPaymentId: payload.relatedPaymentId }
+        : {}),
+    };
+
+    if (userData?.notificationsEnabled !== false && (fcmToken || expoPushToken)) {
+      let sentViaFcm = false;
+
+      if (fcmToken) {
+        try {
+          await adminMessaging.send({
+            token: fcmToken,
+            notification: {
+              title: payload.title,
+              body: payload.body,
             },
-          }),
-        });
-
-        if (!res.ok) {
+            android: {
+              priority: 'high',
+              notification: {
+                channelId: 'praktikum-updates',
+                sound: 'default',
+              },
+            },
+            apns: {
+              payload: {
+                aps: {
+                  sound: 'default',
+                },
+              },
+            },
+            data: pushData,
+          });
+          deliveryStatus = 'sent';
+          sentViaFcm = true;
+        } catch (fcmErr) {
+          console.warn(
+            '[notify] FCM send failed, checking Expo Push fallback:',
+            fcmErr instanceof Error ? fcmErr.message : fcmErr
+          );
           deliveryStatus = 'failed';
-        } else {
-          const ticketPayload = (await res.json()) as {
-            data?: { status?: string } | { status?: string }[];
-          };
-          const ticket = Array.isArray(ticketPayload.data)
-            ? ticketPayload.data[0]
-            : ticketPayload.data;
-          deliveryStatus = ticket?.status === 'ok' ? 'sent' : 'failed';
         }
-      } catch {
-        deliveryStatus = 'failed';
+      }
+
+      if (!sentViaFcm && expoPushToken) {
+        try {
+          const res = await fetch(EXPO_PUSH_ENDPOINT, {
+            method: 'POST',
+            headers: {
+              Accept: 'application/json',
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              to: expoPushToken,
+              sound: 'default',
+              title: payload.title,
+              body: payload.body,
+              channelId: 'praktikum-updates',
+              data: pushData,
+            }),
+          });
+
+          if (!res.ok) {
+            deliveryStatus = 'failed';
+          } else {
+            const ticketPayload = (await res.json()) as {
+              data?: { status?: string } | { status?: string }[];
+            };
+            const ticket = Array.isArray(ticketPayload.data)
+              ? ticketPayload.data[0]
+              : ticketPayload.data;
+            deliveryStatus = ticket?.status === 'ok' ? 'sent' : 'failed';
+          }
+        } catch {
+          deliveryStatus = 'failed';
+        }
       }
     }
 

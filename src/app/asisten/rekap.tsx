@@ -117,18 +117,10 @@ export default function RekapAsistenScreen() {
         const labAndClassMahasiswa = daftarMahasiswaMaster.filter((p) => {
           const matchClass = normalizeClassCode(p.kelas) === kodeKelas;
           if (!matchClass) return false;
-          if (sessionLabId && p.labId) return p.labId === sessionLabId;
+          if (sessionLabId) return p.labId === sessionLabId;
           return true;
         });
-        const classOnlyMahasiswa = daftarMahasiswaMaster.filter(
-          (p) => normalizeClassCode(p.kelas) === kodeKelas
-        );
-        const mahasiswaFinal =
-          labAndClassMahasiswa.length > 0
-            ? labAndClassMahasiswa
-            : classOnlyMahasiswa.length > 0
-            ? classOnlyMahasiswa
-            : daftarMahasiswaMaster;
+        const mahasiswaFinal = labAndClassMahasiswa;
 
         const attendancesForSession =
           firestoreAttendances.length > 0

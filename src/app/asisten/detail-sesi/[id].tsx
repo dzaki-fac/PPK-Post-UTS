@@ -105,12 +105,11 @@ export default function DetailSesiAsprakScreen() {
 
   const mahasiswaKelas = useMemo(() => {
     if (!sesi) return [];
-    if (sesi.labId) {
-      const byLab = praktikanUsers.filter((p) => p.labId === sesi.labId);
-      if (byLab.length > 0) return byLab;
-    }
     const kodeKelas = normalizeClassCode(sesi.kelas);
-    return praktikanUsers.filter((p) => normalizeClassCode(p.kelas) === kodeKelas);
+    return praktikanUsers.filter((p) => {
+      if (sesi.labId && p.labId !== sesi.labId) return false;
+      return normalizeClassCode(p.kelas) === kodeKelas;
+    });
   }, [sesi, praktikanUsers]);
 
   const rosterRows = useMemo<AttendanceRosterRow[]>(() => {

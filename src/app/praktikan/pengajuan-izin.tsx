@@ -92,24 +92,23 @@ export default function PengajuanIzinScreen() {
   const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false);
   const [sessionDropdownOpen, setSessionDropdownOpen] = useState<boolean>(false);
 
-  // Sesi yang relevan untuk lab dan kelas praktikan
-  const studentLabId = userDoc?.labId;
+  // Sesi yang relevan untuk lab dan kelas praktikan (ketat: jika kosong, jangan tampilkan sesi lab/kelas lain)
+  const studentLabId = userDoc?.labId?.trim();
   const availableSessions = useMemo(() => {
-    if (!currentStudent) return sesiList;
-    const kodeKelas = currentStudent.kelas.toUpperCase();
-    const scoped = sesiList.filter((s) => {
-      if (params.sessionId && s.id === params.sessionId) return true;
-      const sessionLabId = 'labId' in s ? s.labId : undefined;
-      if (studentLabId && sessionLabId) {
-        return sessionLabId === studentLabId;
+    if (!currentStudent) return [];
+    const kodeKelas = currentStudent.kelas.replace(/[^A-Za-z]/g, '').slice(-1).toUpperCase();
+    return sesiList.filter((s) => {
+      const sessionLabId = 'labId' in s && s.labId ? String(s.labId).trim() : undefined;
+      if (studentLabId && sessionLabId && sessionLabId !== studentLabId) {
+        return false;
       }
-      return (
-        s.kelas.toUpperCase().includes(kodeKelas) ||
-        s.kelas.includes(currentStudent.kelas)
-      );
+      const sessionClass = s.kelas.replace(/[^A-Za-z]/g, '').slice(-1).toUpperCase();
+      if (kodeKelas && sessionClass && sessionClass !== kodeKelas) {
+        return false;
+      }
+      return true;
     });
-    return scoped.length > 0 ? scoped : sesiList;
-  }, [sesiList, currentStudent, studentLabId, params.sessionId]);
+  }, [sesiList, currentStudent, studentLabId]);
 
   // ID sesi aktif (pilihan pengguna atau opsi pertama yang tersedia)
   const activeSessionId =
@@ -178,13 +177,13 @@ export default function PengajuanIzinScreen() {
   }, [alasan]);
 
   const selectedSession = useMemo(
-    () => sesiList.find((s) => s.id === activeSessionId),
-    [sesiList, activeSessionId]
+    () => availableSessions.find((s) => s.id === activeSessionId),
+    [availableSessions, activeSessionId]
   );
 
   const isFormValid =
     alasan.trim().length >= 10 &&
-    Boolean(activeSessionId) &&
+    Boolean(selectedSession) &&
     !isDuplicate &&
     !isAlreadyAttended &&
     !isSubmitting;
@@ -203,6 +202,7 @@ export default function PengajuanIzinScreen() {
         studentName: currentStudent.nama,
         studentNim: currentStudent.nim,
         studentClass: currentStudent.kelas,
+        studentLabId: studentLabId || undefined,
         alasan: alasan.trim(),
         lampiranUrl: lampiranUrl.trim() || undefined,
       });

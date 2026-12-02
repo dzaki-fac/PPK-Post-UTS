@@ -39,6 +39,7 @@ export default function AslabLaboratoriumScreen() {
   const { userDoc } = useAuth();
   const [courses, setCourses] = useState<CourseDocument[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<string>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [labs, setLabs] = useState<LabLocationDocument[]>([]);
   const [members, setMembers] = useState<LabMemberDocument[]>([]);
   const [loading, setLoading] = useState(true);
@@ -101,12 +102,24 @@ export default function AslabLaboratoriumScreen() {
     };
   }, [userDoc?.uid, userDoc?.managedCourseIds]);
 
+  const managedCourseIds = useMemo(
+    () => userDoc?.managedCourseIds ?? [],
+    [userDoc?.managedCourseIds]
+  );
+
   const filteredLabs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const managedSet = new Set(managedCourseIds);
     return labs.filter((lab) => {
-      if (selectedCourseId !== 'ALL' && lab.courseId !== selectedCourseId) {
+      if (selectedCourseId === 'ALL') {
+        if (managedSet.size > 0 && lab.courseId && !managedSet.has(lab.courseId)) {
+          return false;
+        }
+      } else if (lab.courseId !== selectedCourseId) {
         return false;
       }
+      if (statusFilter === 'active' && !lab.isActive) return false;
+      if (statusFilter === 'inactive' && lab.isActive) return false;
       if (!q) return true;
       return (
         lab.nama.toLowerCase().includes(q) ||
@@ -115,7 +128,7 @@ export default function AslabLaboratoriumScreen() {
         (lab.courseNama ?? '').toLowerCase().includes(q)
       );
     });
-  }, [labs, selectedCourseId, searchQuery]);
+  }, [labs, selectedCourseId, statusFilter, searchQuery, managedCourseIds]);
 
   const metrics: MetricGridItem[] = useMemo(() => {
     const labIdSet = new Set(filteredLabs.map((l) => l.id));
@@ -437,6 +450,35 @@ export default function AslabLaboratoriumScreen() {
                         active && styles.filterChipTextActive,
                       ]}>
                       {c.kode} - {c.nama}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filterChipRow}>
+              {(
+                [
+                  { key: 'all', label: 'Semua Status' },
+                  { key: 'active', label: 'Lab Aktif' },
+                  { key: 'inactive', label: 'Nonaktif' },
+                ] as const
+              ).map((st) => {
+                const active = statusFilter === st.key;
+                return (
+                  <Pressable
+                    key={st.key}
+                    style={[styles.filterChip, active && styles.filterChipActive]}
+                    onPress={() => setStatusFilter(st.key)}>
+                    <Text
+                      style={[
+                        styles.filterChipText,
+                        active && styles.filterChipTextActive,
+                      ]}>
+                      {st.label}
                     </Text>
                   </Pressable>
                 );

@@ -221,6 +221,8 @@ export async function checkStudentSessionAttendanceExists(
   return docSnap.exists();
 }
 
+const syncedServerLatenessIds = new Set<string>();
+
 /**
  * Listener real-time seluruh presensi milik satu mahasiswa.
  */
@@ -241,6 +243,18 @@ export function subscribeStudentAttendances(
         mapAttendanceSnapshot(d.id, d.data() as Record<string, unknown>)
       );
       items.sort((a, b) => b.timestamp - a.timestamp);
+      items.forEach((item) => {
+        if (
+          item.attendanceStatus !== 'izin' &&
+          item.verificationMethod !== 'manual-asprak' &&
+          item.verificationMethod !== 'leave-approved' &&
+          item.lateness?.evaluatedBy === 'client' &&
+          !syncedServerLatenessIds.has(item.id)
+        ) {
+          syncedServerLatenessIds.add(item.id);
+          void requestServerLatenessEvaluation(item.id);
+        }
+      });
       onData(items);
     },
     (err) => {

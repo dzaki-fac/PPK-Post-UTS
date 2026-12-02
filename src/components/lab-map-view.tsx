@@ -560,9 +560,9 @@ export function LabMapView({
         </TouchableOpacity>
       </View>
 
-      {/* Strip Lab Cepat untuk membuka Detail Praktikum pada Mobile */}
+      {/* Strip Lab Cepat di bawah area peta agar tidak bertumpuk dengan badge peta */}
       {!selectedActivity && activities.length > 0 && (
-        <View style={styles.labStripWrap}>
+        <View style={styles.labStripBar}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -671,7 +671,7 @@ const styles = StyleSheet.create({
   floatingControls: {
     position: 'absolute',
     right: 12,
-    bottom: 34,
+    bottom: 72,
     zIndex: 15,
     gap: 8,
   },
@@ -728,16 +728,14 @@ const styles = StyleSheet.create({
     width: 8,
     height: 2,
   },
-  labStripWrap: {
-    position: 'absolute',
-    left: 0,
-    right: 68,
-    bottom: 14,
-    zIndex: 15,
+  labStripBar: {
+    backgroundColor: '#F8FAFC',
+    borderTopWidth: 1,
+    borderTopColor: '#E2E8F0',
+    paddingVertical: 10,
   },
   labStripContent: {
-    paddingLeft: 12,
-    paddingRight: 8,
+    paddingHorizontal: 12,
     gap: 8,
   },
   labChip: {

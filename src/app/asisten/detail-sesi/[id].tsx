@@ -1,3 +1,4 @@
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -20,6 +21,7 @@ import { EmptyState } from '@/components/empty-state';
 import { SessionQRCode } from '@/components/session-qr-code';
 import { StatusBadge } from '@/components/status-badge';
 import { useAuth } from '@/context/auth-context';
+import { db } from '@/lib/firebase';
 import { recordManualAttendance } from '@/services/attendance-admin-service';
 import {
   normalizeClassCode,
@@ -32,6 +34,7 @@ import { subscribeSessionById, updateSessionStatus } from '@/services/session-se
 import {
   AttendanceDocument,
   LabLocationDocument,
+  LabMemberDocument,
   SessionDocument,
   UserDocument,
 } from '@/types/praktikum';
@@ -51,6 +54,7 @@ export default function DetailSesiAsprakScreen() {
   const [loadingSession, setLoadingSession] = useState(Boolean(sessionId));
   const [presensiSesi, setPresensiSesi] = useState<AttendanceDocument[]>([]);
   const [praktikanUsers, setPraktikanUsers] = useState<UserDocument[]>([]);
+  const [labMembers, setLabMembers] = useState<LabMemberDocument[]>([]);
   const [sessionLeaves, setSessionLeaves] = useState<LeaveRequestDocument[]>([]);
   const [showQrCode, setShowQrCode] = useState(false);
 
@@ -83,6 +87,18 @@ export default function DetailSesiAsprakScreen() {
       setPraktikanUsers(students);
     });
 
+    const unsubMembers = onSnapshot(
+      query(collection(db, 'lab_members'), where('role', '==', 'praktikan')),
+      (snap) => {
+        setLabMembers(
+          snap.docs
+            .map((d) => ({ ...(d.data() as LabMemberDocument), id: d.id }))
+            .filter((m) => m.status !== 'removed')
+        );
+      },
+      () => setLabMembers([])
+    );
+
     const unsubLeaves = subscribeLeaveRequests((leaves) => {
       setSessionLeaves(leaves.filter((l) => l.sessionId === sessionId));
     });
@@ -92,25 +108,80 @@ export default function DetailSesiAsprakScreen() {
       unsubLabs();
       unsubAttendances();
       unsubStudents();
+      unsubMembers();
       unsubLeaves();
     };
   }, [sessionId]);
 
-  const assignedLabIds = useMemo(() => userDoc?.labIds ?? [], [userDoc?.labIds]);
+  const rawLabIds = userDoc?.labIds;
+  const rawLabId = userDoc?.labId;
+  const assignedLabIds = useMemo(() => {
+    if (rawLabIds && rawLabIds.length > 0) return rawLabIds;
+    if (rawLabId) return [rawLabId];
+    return [];
+  }, [rawLabIds, rawLabId]);
 
   const isOutOfScope = useMemo(() => {
-    if (!sesi || assignedLabIds.length === 0 || !sesi.labId) return false;
-    return !assignedLabIds.includes(sesi.labId);
+    if (!sesi) return false;
+    if (assignedLabIds.length === 0) return true;
+    if (sesi.labId && !assignedLabIds.includes(sesi.labId)) return true;
+    return false;
   }, [sesi, assignedLabIds]);
 
   const mahasiswaKelas = useMemo(() => {
     if (!sesi) return [];
     const kodeKelas = normalizeClassCode(sesi.kelas);
-    return praktikanUsers.filter((p) => {
-      if (sesi.labId && p.labId !== sesi.labId) return false;
-      return normalizeClassCode(p.kelas) === kodeKelas;
+
+    // Gabungkan /users dan /lab_members agar praktikan hasil impor yang belum login tetap masuk roster
+    const mergedByKey = new Map<
+      string,
+      { uid: string; nama: string; nim: string; kelas: string; labId?: string; emailLower: string }
+    >();
+
+    praktikanUsers.forEach((p) => {
+      if (sesi.labId && p.labId !== sesi.labId) return;
+      if (normalizeClassCode(p.kelas) !== kodeKelas) return;
+      const emailLower = (p.emailLower ?? p.email ?? '').trim().toLowerCase();
+      mergedByKey.set(p.uid, {
+        uid: p.uid,
+        nama: p.nama,
+        nim: p.nim || '-',
+        kelas: p.kelas || kodeKelas,
+        labId: p.labId,
+        emailLower,
+      });
     });
-  }, [sesi, praktikanUsers]);
+
+    const linkedEmails = new Set<string>();
+    const linkedNims = new Set<string>();
+    mergedByKey.forEach((entry) => {
+      if (entry.emailLower) linkedEmails.add(entry.emailLower);
+      if (entry.nim && entry.nim !== '-') linkedNims.add(entry.nim);
+    });
+
+    labMembers.forEach((m) => {
+      if (sesi.labId && m.labId !== sesi.labId) return;
+      const memberClass = normalizeClassCode(m.kelas);
+      if (memberClass !== kodeKelas) return;
+      const emailLower = (m.emailLower ?? m.email ?? '').trim().toLowerCase();
+      const memberNim = (m.nim ?? '').trim();
+      if (m.uid && mergedByKey.has(m.uid)) return;
+      if (emailLower && linkedEmails.has(emailLower)) return;
+      if (memberNim && linkedNims.has(memberNim)) return;
+
+      const rosterId = m.uid || m.id;
+      mergedByKey.set(rosterId, {
+        uid: rosterId,
+        nama: m.nama,
+        nim: memberNim || '-',
+        kelas: m.kelas || kodeKelas,
+        labId: m.labId,
+        emailLower,
+      });
+    });
+
+    return Array.from(mergedByKey.values()).sort((a, b) => a.nama.localeCompare(b.nama));
+  }, [sesi, praktikanUsers, labMembers]);
 
   const rosterRows = useMemo<AttendanceRosterRow[]>(() => {
     const attendanceMap = new Map<string, AttendanceDocument>();

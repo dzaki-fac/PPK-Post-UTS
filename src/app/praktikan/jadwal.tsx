@@ -84,11 +84,12 @@ export default function PraktikanJadwalScreen() {
   }, [studentUid, userDoc?.nim]);
 
   const studentClass = normalizeClassCode(userDoc?.kelas);
-  const studentLabId = userDoc?.labId?.trim();
+  const studentLabId = userDoc?.labId?.trim() || '';
 
   const scopedSesiList = useMemo(() => {
+    if (userDoc && !studentLabId) return [];
     return sesiList.filter((s) => {
-      if (studentLabId && s.labId && s.labId !== studentLabId) {
+      if (studentLabId && s.labId?.trim() !== studentLabId) {
         return false;
       }
       if (studentClass) {
@@ -99,7 +100,7 @@ export default function PraktikanJadwalScreen() {
       }
       return true;
     });
-  }, [sesiList, studentLabId, studentClass]);
+  }, [sesiList, studentLabId, studentClass, userDoc]);
 
   const filteredSesiList = useMemo(() => {
     const byStatus =
@@ -155,7 +156,7 @@ export default function PraktikanJadwalScreen() {
           !isHadir &&
           effectiveLeaveStatus !== 'disetujui' &&
           effectiveLeaveStatus !== 'menunggu' &&
-          (!studentLabId || !item.labId || item.labId === studentLabId) &&
+          (!studentLabId || item.labId === studentLabId) &&
           (!studentClass || normalizeClassCode(item.kelas) === studentClass)
             ? () =>
                 router.push({

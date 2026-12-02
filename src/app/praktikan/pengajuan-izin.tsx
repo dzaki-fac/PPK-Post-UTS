@@ -31,17 +31,22 @@ export default function PengajuanIzinScreen() {
   const { user, userDoc } = useAuth();
   const { currentPraktikan, sesiList: dummySesiList } = usePraktikum();
   const [firestoreSessions, setFirestoreSessions] = useState<SessionDocument[]>([]);
+  const [sessionsLoaded, setSessionsLoaded] = useState(false);
 
   useEffect(() => {
-    const unsub = subscribeSessions((items) => {
-      if (items && items.length > 0) {
+    const unsub = subscribeSessions(
+      (items) => {
         setFirestoreSessions(items);
+        setSessionsLoaded(true);
+      },
+      () => {
+        setSessionsLoaded(true);
       }
-    });
+    );
     return () => unsub();
   }, []);
 
-  const sesiList = firestoreSessions.length > 0 ? firestoreSessions : dummySesiList;
+  const sesiList = user || sessionsLoaded ? firestoreSessions : dummySesiList;
   const currentStudent = useMemo(() => {
     if (userDoc) {
       return {
@@ -92,14 +97,15 @@ export default function PengajuanIzinScreen() {
   const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false);
   const [sessionDropdownOpen, setSessionDropdownOpen] = useState<boolean>(false);
 
-  // Sesi yang relevan untuk lab dan kelas praktikan (ketat: jika kosong, jangan tampilkan sesi lab/kelas lain)
-  const studentLabId = userDoc?.labId?.trim();
+  // Sesi yang relevan hanya untuk lab terdaftar dan kelas praktikan (tanpa fallback lintas lab)
+  const studentLabId = userDoc?.labId?.trim() || '';
   const availableSessions = useMemo(() => {
     if (!currentStudent) return [];
+    if (user && !studentLabId) return [];
     const kodeKelas = currentStudent.kelas.replace(/[^A-Za-z]/g, '').slice(-1).toUpperCase();
     return sesiList.filter((s) => {
-      const sessionLabId = 'labId' in s && s.labId ? String(s.labId).trim() : undefined;
-      if (studentLabId && sessionLabId && sessionLabId !== studentLabId) {
+      const sessionLabId = 'labId' in s && s.labId ? String(s.labId).trim() : '';
+      if (studentLabId && sessionLabId !== studentLabId) {
         return false;
       }
       const sessionClass = s.kelas.replace(/[^A-Za-z]/g, '').slice(-1).toUpperCase();
@@ -108,7 +114,7 @@ export default function PengajuanIzinScreen() {
       }
       return true;
     });
-  }, [sesiList, currentStudent, studentLabId]);
+  }, [sesiList, currentStudent, studentLabId, user]);
 
   // ID sesi aktif (pilihan pengguna atau opsi pertama yang tersedia)
   const activeSessionId =

@@ -55,9 +55,7 @@ service cloud.firestore {
 
     function teachesLab(labId) {
       return isAsprak() && (
-        !(getUserData().keys().hasAny(['labIds'])) ||
-        getUserData().labIds.size() == 0 ||
-        labId in getUserData().labIds ||
+        (getUserData().keys().hasAny(['labIds']) && labId in getUserData().labIds) ||
         (getUserData().keys().hasAny(['labId']) && getUserData().labId == labId)
       );
     }

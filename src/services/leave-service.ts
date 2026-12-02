@@ -203,7 +203,7 @@ export async function createLeaveRequest(
       const sData = sessSnap.data() as Record<string, unknown>;
       const sessLabId = typeof sData.labId === 'string' ? sData.labId.trim() : '';
       const studLabId = input.studentLabId?.trim() || '';
-      if (studLabId && sessLabId && studLabId !== sessLabId) {
+      if (studLabId && sessLabId !== studLabId) {
         throw new Error('Pengajuan izin ditolak. Sesi ini berada di luar laboratorium terdaftar Anda.');
       }
       const sessClass = typeof sData.kelas === 'string'
@@ -421,10 +421,11 @@ export function subscribeStudentLeaveRequests(
           }
         });
 
-        // Sertakan pengajuan lokal atau demo yang cocok dengan studentId atau studentNim
+        // Sertakan hanya pengajuan lokal milik pengguna non-dummy saat fallback
         inMemoryStore
           .filter(
             (r) =>
+              !r.id.startsWith('leave-demo-') &&
               (r.studentId === studentId || (studentNim && r.studentNim === studentNim)) &&
               !docs.some((d) => d.id === r.id)
           )
@@ -559,11 +560,7 @@ export async function reviewLeaveRequest(
       });
     });
   } else {
-    try {
-      await setDoc(docRef, firestorePayload, { merge: true });
-    } catch (error) {
-      console.warn('Peringatan: Gagal memperbarui penolakan izin di Firestore:', error);
-    }
+    await setDoc(docRef, firestorePayload, { merge: true });
   }
 
   if (targetIndex >= 0 && targetDoc) {

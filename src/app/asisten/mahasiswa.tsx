@@ -15,7 +15,7 @@ import {
 import { EmptyState } from '@/components/empty-state';
 import { useAuth } from '@/context/auth-context';
 import { db } from '@/lib/firebase';
-import { subscribePraktikanUsers } from '@/services/attendance-service';
+import { normalizeClassCode, subscribePraktikanUsers } from '@/services/attendance-service';
 import { buildFallbackDefaultLabs, subscribeLabs } from '@/services/lab-service';
 import { LabLocationDocument, LabMemberDocument, UserDocument } from '@/types/praktikum';
 
@@ -36,8 +36,15 @@ export default function AsprakKelasSayaScreen() {
   const [labs, setLabs] = useState<LabLocationDocument[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedLabId, setSelectedLabId] = useState<string>('semua');
+  const [selectedClass, setSelectedClass] = useState<'semua' | 'A' | 'B'>('semua');
 
-  const assignedLabIds = useMemo(() => userDoc?.labIds ?? [], [userDoc?.labIds]);
+  const rawLabIds = userDoc?.labIds;
+  const rawLabId = userDoc?.labId;
+  const assignedLabIds = useMemo(() => {
+    if (rawLabIds && rawLabIds.length > 0) return rawLabIds;
+    if (rawLabId) return [rawLabId];
+    return [];
+  }, [rawLabIds, rawLabId]);
 
   useEffect(() => {
     const unsubUsers = subscribePraktikanUsers((items) => setUsers(items));
@@ -79,16 +86,14 @@ export default function AsprakKelasSayaScreen() {
   }, [labs]);
 
   const scopedLabs = useMemo(() => {
-    if (assignedLabIds.length === 0) return labs.filter((l) => l.isActive);
+    if (assignedLabIds.length === 0) return [];
     return labs.filter((l) => assignedLabIds.includes(l.id));
   }, [labs, assignedLabIds]);
 
   const students = useMemo<StudentRow[]>(() => {
+    if (assignedLabIds.length === 0) return [];
     if (members.length > 0) {
-      const filteredMembers =
-        assignedLabIds.length > 0
-          ? members.filter((m) => assignedLabIds.includes(m.labId))
-          : members;
+      const filteredMembers = members.filter((m) => assignedLabIds.includes(m.labId));
       return filteredMembers
         .map((m) => ({
           id: m.id,
@@ -97,15 +102,13 @@ export default function AsprakKelasSayaScreen() {
           email: m.email,
           labId: m.labId,
           labName: labMap.get(m.labId)?.nama || m.labId,
+          kelas: m.kelas,
         }))
         .sort((a, b) => a.nama.localeCompare(b.nama));
     }
 
     // Fallback ke /users bila /lab_members belum diimpor oleh Aslab
-    const filteredUsers =
-      assignedLabIds.length > 0
-        ? users.filter((u) => u.labId && assignedLabIds.includes(u.labId))
-        : users;
+    const filteredUsers = users.filter((u) => u.labId && assignedLabIds.includes(u.labId));
 
     return filteredUsers
       .map((u) => ({
@@ -124,14 +127,16 @@ export default function AsprakKelasSayaScreen() {
     const q = searchQuery.trim().toLowerCase();
     return students.filter((s) => {
       const matchLab = selectedLabId === 'semua' || s.labId === selectedLabId;
+      const matchClass =
+        selectedClass === 'semua' || normalizeClassCode(s.kelas) === selectedClass;
       const matchQuery =
         !q ||
         s.nama.toLowerCase().includes(q) ||
         s.nim.toLowerCase().includes(q) ||
         s.email.toLowerCase().includes(q);
-      return matchLab && matchQuery;
+      return matchLab && matchClass && matchQuery;
     });
-  }, [students, selectedLabId, searchQuery]);
+  }, [students, selectedLabId, selectedClass, searchQuery]);
 
   const renderHeader = () => (
     <View style={styles.header}>
@@ -184,6 +189,31 @@ export default function AsprakKelasSayaScreen() {
           })}
         </ScrollView>
       ) : null}
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterRow}>
+        {(
+          [
+            { key: 'semua', label: 'Semua Kelas' },
+            { key: 'A', label: 'Kelas A' },
+            { key: 'B', label: 'Kelas B' },
+          ] as const
+        ).map((c) => {
+          const active = selectedClass === c.key;
+          return (
+            <Pressable
+              key={c.key}
+              onPress={() => setSelectedClass(c.key)}
+              style={[styles.chip, active && styles.chipActive]}>
+              <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                {c.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
     </View>
   );
 
@@ -200,7 +230,7 @@ export default function AsprakKelasSayaScreen() {
       </View>
       <FlatList
         data={filteredStudents}
-        extraData={`${selectedLabId}:${searchQuery}`}
+        extraData={`${selectedLabId}:${selectedClass}:${searchQuery}`}
         keyboardShouldPersistTaps="handled"
         removeClippedSubviews={false}
         keyExtractor={(item) => item.id}
@@ -223,6 +253,7 @@ export default function AsprakKelasSayaScreen() {
               <View style={styles.labBadge}>
                 <Text style={styles.labBadgeText} numberOfLines={1}>
                   {item.labName}
+                  {item.kelas ? ` • Kelas ${normalizeClassCode(item.kelas)}` : ''}
                 </Text>
               </View>
             </View>

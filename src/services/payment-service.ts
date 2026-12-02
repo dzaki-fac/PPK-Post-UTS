@@ -107,10 +107,11 @@ export function subscribeStudentFines(
   }
 
   let active = true;
+  let snapshotEmitted = false;
 
   AsyncStorage.getItem(getFinesCacheKey(studentId))
     .then((raw) => {
-      if (raw && active) {
+      if (raw && active && !snapshotEmitted) {
         try {
           const parsed = JSON.parse(raw) as FineDocument[];
           if (Array.isArray(parsed)) {
@@ -129,6 +130,7 @@ export function subscribeStudentFines(
   const unsub = onSnapshot(
     q,
     (snap) => {
+      snapshotEmitted = true;
       const items = snap.docs
         .map((d) => mapFineSnapshot(d.id, d.data() as Record<string, unknown>))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -188,10 +190,11 @@ export function subscribeStudentPayments(
   }
 
   let active = true;
+  let snapshotEmitted = false;
 
   AsyncStorage.getItem(getPaymentsCacheKey(studentId))
     .then((raw) => {
-      if (raw && active) {
+      if (raw && active && !snapshotEmitted) {
         try {
           const parsed = JSON.parse(raw) as PaymentDocument[];
           if (Array.isArray(parsed)) {
@@ -210,6 +213,7 @@ export function subscribeStudentPayments(
   const unsub = onSnapshot(
     q,
     (snap) => {
+      snapshotEmitted = true;
       const items = snap.docs
         .map((d) => mapPaymentSnapshot(d.id, d.data() as Record<string, unknown>))
         .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -377,6 +381,27 @@ export async function requestServerLatenessEvaluation(
       body: JSON.stringify({ attendanceId }),
     });
   } catch {
-    // Non-blocking: watcher backend tetap dapat mengevaluasi dokumen secara otomatis
+    // Non-blocking: auto-retry saat sinkronisasi berikutnya
+  }
+}
+
+/**
+ * Menyinkronkan seluruh presensi praktikan yang masih berstatus evaluatedBy === 'client'.
+ */
+export async function syncPendingStudentLateness(): Promise<void> {
+  const baseUrl = getPaymentApiBaseUrl();
+  if (!baseUrl) return;
+
+  try {
+    const token = await getFirebaseIdToken();
+    await fetch(`${baseUrl}/api/attendances/evaluate-pending`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+  } catch {
+    // Non-blocking
   }
 }

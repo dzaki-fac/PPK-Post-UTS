@@ -70,12 +70,28 @@ app.post(
   requireFirebaseAuth,
   async (req: AuthenticatedRequest, res: Response) => {
     const attendanceId = String(req.body?.attendanceId ?? '').trim();
-    if (!attendanceId) {
+    if (!attendanceId || !req.uid) {
       res.status(400).json({ error: 'attendanceId wajib diisi.' });
       return;
     }
 
     try {
+      const attSnap = await adminDb.collection('attendances').doc(attendanceId).get();
+      if (!attSnap.exists) {
+        res.status(404).json({ error: 'Dokumen presensi tidak ditemukan.' });
+        return;
+      }
+
+      const attStudentId = String(attSnap.data()?.studentId ?? '');
+      if (attStudentId !== req.uid) {
+        const callerSnap = await adminDb.collection('users').doc(req.uid).get();
+        const callerRole = String(callerSnap.data()?.peran ?? '').toLowerCase();
+        if (!['asprak', 'asisten', 'aslab'].includes(callerRole)) {
+          res.status(403).json({ error: 'Anda tidak berwenang mengevaluasi dokumen presensi ini.' });
+          return;
+        }
+      }
+
       const result = await evaluateAttendanceLateness(attendanceId);
       if (!result) {
         res.status(404).json({ error: 'Dokumen presensi tidak ditemukan.' });
@@ -88,6 +104,42 @@ app.post(
           err instanceof Error
             ? err.message
             : 'Gagal mengevaluasi keterlambatan di server.',
+      });
+    }
+  }
+);
+
+app.post(
+  '/api/attendances/evaluate-pending',
+  requireFirebaseAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    if (!req.uid) {
+      res.status(401).json({ error: 'Autentikasi diperlukan.' });
+      return;
+    }
+
+    try {
+      const pendingSnap = await adminDb
+        .collection('attendances')
+        .where('studentId', '==', req.uid)
+        .where('lateness.evaluatedBy', '==', 'client')
+        .limit(20)
+        .get();
+
+      const outcomes = await Promise.all(
+        pendingSnap.docs.map((d) => evaluateAttendanceLateness(d.id))
+      );
+      res.status(200).json({
+        ok: true,
+        processed: pendingSnap.size,
+        results: outcomes.filter(Boolean),
+      });
+    } catch (err) {
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Gagal menyinkronkan evaluasi keterlambatan tertunda.',
       });
     }
   }
@@ -281,6 +333,29 @@ app.post(
 );
 
 app.all('/api/payments/webhook', handleMidtransWebhook);
+
+app.get('/api/cron/reconcile', async (req: Request, res: Response) => {
+  const cronSecret = process.env.CRON_SECRET?.trim();
+  if (cronSecret && req.headers.authorization !== `Bearer ${cronSecret}`) {
+    res.status(401).json({ error: 'Unauthorized' });
+    return;
+  }
+
+  try {
+    await reconcileExpiredPendingPayments();
+    const pendingSnap = await adminDb
+      .collection('attendances')
+      .where('lateness.evaluatedBy', '==', 'client')
+      .limit(50)
+      .get();
+    await Promise.all(pendingSnap.docs.map((d) => evaluateAttendanceLateness(d.id)));
+    res.status(200).json({ ok: true, evaluatedAttendances: pendingSnap.size });
+  } catch (err) {
+    res.status(500).json({
+      error: err instanceof Error ? err.message : 'Cron reconcile failed.',
+    });
+  }
+});
 
 if (!process.env.VERCEL) {
   app.listen(PORT, () => {

@@ -161,7 +161,7 @@ export default function PraktikanPresensiScreen() {
     };
   }, [studentUid, userDoc?.nim]);
 
-  const studentLabId = userDoc?.labId?.trim();
+  const studentLabId = userDoc?.labId?.trim() || '';
   const studentLabName = useMemo(() => {
     if (!studentLabId) return '';
     return labs.find((l) => l.id === studentLabId)?.nama ?? studentLabId;
@@ -171,14 +171,15 @@ export default function PraktikanPresensiScreen() {
   const orderedSessions = useMemo(() => {
     const relevant = sessions.filter((s) => {
       if (paramSessionId && s.id === paramSessionId) return true;
-      if (studentLabId && s.labId && s.labId !== studentLabId) return false;
+      if (userDoc && !studentLabId) return false;
+      if (studentLabId && s.labId?.trim() !== studentLabId) return false;
       if (studentClass) {
         const sClass = normalizeClassCode(s.kelas);
         if (sClass && sClass !== studentClass) return false;
       }
       return true;
     });
-    const baseList = studentLabId || studentClass ? relevant : sessions;
+    const baseList = userDoc || studentLabId || studentClass ? relevant : sessions;
 
     const statusRank = (status: SessionDocument['status']) =>
       status === 'dibuka' ? 0 : status === 'belum-dibuka' ? 1 : 2;
@@ -201,7 +202,7 @@ export default function PraktikanPresensiScreen() {
       const bTime = b.openedAt || b.updatedAt || b.createdAt;
       return bTime.localeCompare(aTime);
     });
-  }, [sessions, studentClass, studentLabId, paramSessionId]);
+  }, [sessions, studentClass, studentLabId, paramSessionId, userDoc]);
 
   const activeSession = useMemo(() => {
     if (selectedSessionId) {
@@ -393,10 +394,11 @@ export default function PraktikanPresensiScreen() {
   const isClassMismatch = Boolean(
     studentClass && sessionClass && studentClass !== sessionClass
   );
-  const sessionLabId = activeSession.labId?.trim();
+  const sessionLabId = activeSession.labId?.trim() || '';
   const isLabMismatch = Boolean(
-    studentLabId && sessionLabId && studentLabId !== sessionLabId
+    studentLabId && sessionLabId !== studentLabId
   );
+  const isFormLocked = isClassMismatch || isLabMismatch;
 
   const isLocationValid = Boolean(
     locationResult?.isWithinRadius && locationResult.status === 'within_radius'
@@ -858,7 +860,7 @@ export default function PraktikanPresensiScreen() {
                       onChangeText={(t) => setKodeInput(t.replace(/[^0-9]/g, '').slice(0, 4))}
                       keyboardType="number-pad"
                       maxLength={4}
-                      editable={!isClassMismatch}
+                      editable={!isFormLocked}
                     />
                   </View>
                 ) : (
@@ -867,11 +869,11 @@ export default function PraktikanPresensiScreen() {
                       accessibilityRole="button"
                       accessibilityLabel="Buka Pemindai QR Code"
                       onPress={handleOpenQrScanner}
-                      disabled={isClassMismatch}
+                      disabled={isFormLocked}
                       style={({ pressed }) => [
                         styles.qrScanBtn,
-                        pressed && !isClassMismatch && styles.btnPressed,
-                        isClassMismatch && styles.btnDisabled,
+                        pressed && !isFormLocked && styles.btnPressed,
+                        isFormLocked && styles.btnDisabled,
                       ]}>
                       <Text style={styles.qrScanBtnText}>
                         {qrVerifiedCode
@@ -910,14 +912,14 @@ export default function PraktikanPresensiScreen() {
                     placeholderTextColor="#94A3B8"
                     value={catatan}
                     onChangeText={setCatatan}
-                    editable={!isClassMismatch}
+                    editable={!isFormLocked}
                   />
                 </View>
 
                 <Pressable
                   accessibilityRole="checkbox"
                   accessibilityState={{ checked: agreementChecked }}
-                  onPress={() => !isClassMismatch && setAgreementChecked((v) => !v)}
+                  onPress={() => !isFormLocked && setAgreementChecked((v) => !v)}
                   style={styles.checkboxRow}>
                   <View
                     style={[
@@ -973,7 +975,7 @@ export default function PraktikanPresensiScreen() {
               <Pressable
                 onPress={() => setQrModalVisible(false)}
                 style={styles.qrModalCloseBtn}>
-                <Text style={styles.qrModalCloseText}>âœ•</Text>
+                <Text style={styles.qrModalCloseText}>✕</Text>
               </Pressable>
             </View>
 

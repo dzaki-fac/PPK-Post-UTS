@@ -17,6 +17,7 @@ import { StatusBadge } from '@/components/status-badge';
 import { subscribeLabs } from '@/services/lab-service';
 import {
   createPaymentTransaction,
+  requestServerLatenessEvaluation,
   subscribeFineById,
   subscribePaymentsByFineId,
 } from '@/services/payment-service';
@@ -42,37 +43,67 @@ export default function PraktikanTagihanDetailScreen() {
   const [labs, setLabs] = useState<LabLocationDocument[]>([]);
   const [checkedInWaktu, setCheckedInWaktu] = useState<string>('');
   const [loading, setLoading] = useState(Boolean(fineId));
+  const [syncingFine, setSyncingFine] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (!fineId) return;
 
+    let isMounted = true;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let triggeredSync = false;
+
+    const triggerLatenessSyncIfMissing = () => {
+      if (triggeredSync || !isMounted) return;
+      triggeredSync = true;
+      setSyncingFine(true);
+      void requestServerLatenessEvaluation(fineId).finally(() => {
+        retryTimer = setTimeout(() => {
+          if (isMounted) setSyncingFine(false);
+        }, 1800);
+      });
+    };
+
     const unsubFine = subscribeFineById(
       fineId,
       (item) => {
+        if (!isMounted) return;
         setFine(item);
         setLoading(false);
+        if (item) {
+          setSyncingFine(false);
+          setErrorMessage(null);
+        } else {
+          triggerLatenessSyncIfMissing();
+        }
       },
       (err) => {
+        if (!isMounted) return;
         setLoading(false);
+        if (err.message?.includes('permission-denied')) {
+          triggerLatenessSyncIfMissing();
+          return;
+        }
         setErrorMessage(err.message || 'Gagal memuat detail tagihan.');
       }
     );
 
     const unsubPayments = subscribePaymentsByFineId(fineId, (items) => {
-      setPayments(items);
+      if (isMounted) setPayments(items);
     });
 
     const unsubSessions = subscribeSessions((items) => {
-      setSessions(items);
+      if (isMounted) setSessions(items);
     });
 
     const unsubLabs = subscribeLabs((items) => {
-      setLabs(items);
+      if (isMounted) setLabs(items);
     });
 
     return () => {
+      isMounted = false;
+      if (retryTimer) clearTimeout(retryTimer);
       unsubFine();
       unsubPayments();
       unsubSessions();
@@ -144,11 +175,15 @@ export default function PraktikanTagihanDetailScreen() {
     }
   };
 
-  if (loading) {
+  if (loading || (syncingFine && !fine)) {
     return (
       <View style={styles.loadingWrap}>
         <ActivityIndicator size="large" color="#EA580C" />
-        <Text style={styles.loadingText}>Memuat rincian tagihan...</Text>
+        <Text style={styles.loadingText}>
+          {syncingFine
+            ? 'Menyinkronkan tagihan denda dari server...'
+            : 'Memuat rincian tagihan...'}
+        </Text>
       </View>
     );
   }

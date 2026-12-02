@@ -1,3 +1,4 @@
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
@@ -5,6 +6,7 @@ import {
   FlatList,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -14,18 +16,22 @@ import { EmptyState } from '@/components/empty-state';
 import { StatusBadge } from '@/components/status-badge';
 import { useAuth } from '@/context/auth-context';
 import { usePraktikum } from '@/context/praktikum-context';
+import { db } from '@/lib/firebase';
 import {
   normalizeClassCode,
   subscribeAllAttendances,
   subscribePraktikanUsers,
 } from '@/services/attendance-service';
+import { buildFallbackDefaultLabs, subscribeLabs } from '@/services/lab-service';
 import {
   LeaveRequestDocument,
   subscribeLeaveRequests,
 } from '@/services/leave-service';
-import { subscribeSessions, subscribeSessionsByLabIds } from '@/services/session-service';
+import { subscribeSessionsByLabIds } from '@/services/session-service';
 import {
   AttendanceDocument,
+  LabLocationDocument,
+  LabMemberDocument,
   Sesi,
   SessionDocument,
   UserDocument,
@@ -35,11 +41,14 @@ type RekapSesiItem = {
   sesi: Sesi | SessionDocument;
   totalKelas: number;
   totalHadir: number;
+  totalTerlambat: number;
   totalIzin: number;
   persentase: number;
   daftarMahasiswa: {
     praktikan: { id: string; nama: string; nim: string; kelas: string };
     hadir: boolean;
+    terlambat: boolean;
+    lateMinutes?: number;
     izin: boolean;
     waktuHadir?: string;
     alasanIzin?: string;
@@ -50,22 +59,39 @@ export default function RekapAsistenScreen() {
   const { userDoc } = useAuth();
   const { sesiList: dummySesi, presensiList: dummyPresensi, daftarPraktikan: dummyStudents } = usePraktikum();
   const [expandedSesiId, setExpandedSesiId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<'semua' | 'dibuka' | 'ditutup'>('semua');
+  const [classFilter, setClassFilter] = useState<'semua' | 'A' | 'B'>('semua');
+  const [labFilter, setLabFilter] = useState<string>('semua');
   const [approvedLeaves, setApprovedLeaves] = useState<LeaveRequestDocument[]>([]);
   const [firestoreSessions, setFirestoreSessions] = useState<SessionDocument[]>([]);
+  const [sessionsLoaded, setSessionsLoaded] = useState(false);
+  const [labs, setLabs] = useState<LabLocationDocument[]>([]);
   const [firestoreAttendances, setFirestoreAttendances] = useState<AttendanceDocument[]>([]);
   const [firestoreStudents, setFirestoreStudents] = useState<UserDocument[]>([]);
+  const [labMembers, setLabMembers] = useState<LabMemberDocument[]>([]);
 
-  const assignedLabIds = useMemo(() => userDoc?.labIds ?? [], [userDoc?.labIds]);
+  const rawLabIds = userDoc?.labIds;
+  const rawLabId = userDoc?.labId;
+  const assignedLabIds = useMemo(() => {
+    if (rawLabIds && rawLabIds.length > 0) return rawLabIds;
+    if (rawLabId) return [rawLabId];
+    return [];
+  }, [rawLabIds, rawLabId]);
 
   useEffect(() => {
-    const unsubSessions =
-      assignedLabIds.length > 0
-        ? subscribeSessionsByLabIds(assignedLabIds, (items) => {
-            setFirestoreSessions(items);
-          })
-        : subscribeSessions((items) => {
-            setFirestoreSessions(items);
-          });
+    const unsubSessions = subscribeSessionsByLabIds(
+      assignedLabIds,
+      (items) => {
+        setFirestoreSessions(items);
+        setSessionsLoaded(true);
+      },
+      () => setSessionsLoaded(true)
+    );
+
+    const unsubLabs = subscribeLabs(
+      (items) => setLabs(items.length > 0 ? items : buildFallbackDefaultLabs()),
+      () => setLabs(buildFallbackDefaultLabs())
+    );
 
     const unsubAttendances = subscribeAllAttendances((items) => {
       setFirestoreAttendances(items);
@@ -75,28 +101,81 @@ export default function RekapAsistenScreen() {
       setFirestoreStudents(items);
     });
 
+    const unsubMembers = onSnapshot(
+      query(collection(db, 'lab_members'), where('role', '==', 'praktikan')),
+      (snap) => {
+        setLabMembers(
+          snap.docs
+            .map((d) => ({ ...(d.data() as LabMemberDocument), id: d.id }))
+            .filter((m) => m.status !== 'removed')
+        );
+      },
+      () => setLabMembers([])
+    );
+
     const unsubLeaves = subscribeLeaveRequests((data) => {
       setApprovedLeaves(data.filter((r) => r.status === 'disetujui'));
     }, 'disetujui');
 
     return () => {
       unsubSessions();
+      unsubLabs();
       unsubAttendances();
       unsubStudents();
+      unsubMembers();
       unsubLeaves();
     };
   }, [assignedLabIds]);
 
-  const sesiList = firestoreSessions.length > 0 ? firestoreSessions : dummySesi;
+  const scopedLabs = useMemo(
+    () => labs.filter((l) => assignedLabIds.includes(l.id)),
+    [labs, assignedLabIds]
+  );
+
+  const sesiList = userDoc || sessionsLoaded ? firestoreSessions : dummySesi;
   const daftarMahasiswaMaster = useMemo(() => {
-    if (firestoreStudents.length > 0) {
-      return firestoreStudents.map((s) => ({
-        id: s.uid,
-        nama: s.nama,
-        nim: s.nim || '-',
-        kelas: s.kelas || 'A',
-        labId: s.labId,
-      }));
+    if (userDoc || firestoreStudents.length > 0 || labMembers.length > 0) {
+      const merged = new Map<
+        string,
+        { id: string; nama: string; nim: string; kelas: string; labId?: string; emailLower: string }
+      >();
+
+      firestoreStudents.forEach((s) => {
+        merged.set(s.uid, {
+          id: s.uid,
+          nama: s.nama,
+          nim: s.nim || '-',
+          kelas: s.kelas || 'A',
+          labId: s.labId,
+          emailLower: (s.emailLower ?? s.email ?? '').trim().toLowerCase(),
+        });
+      });
+
+      const linkedEmails = new Set<string>();
+      const linkedNims = new Set<string>();
+      merged.forEach((entry) => {
+        if (entry.emailLower) linkedEmails.add(entry.emailLower);
+        if (entry.nim && entry.nim !== '-') linkedNims.add(entry.nim);
+      });
+
+      labMembers.forEach((m) => {
+        const emailLower = (m.emailLower ?? m.email ?? '').trim().toLowerCase();
+        const nim = (m.nim ?? '').trim();
+        if (m.uid && merged.has(m.uid)) return;
+        if (emailLower && linkedEmails.has(emailLower)) return;
+        if (nim && linkedNims.has(nim)) return;
+        const id = m.uid || m.id;
+        merged.set(id, {
+          id,
+          nama: m.nama,
+          nim: nim || '-',
+          kelas: m.kelas || 'A',
+          labId: m.labId,
+          emailLower,
+        });
+      });
+
+      return Array.from(merged.values());
     }
     return dummyStudents.map((s) => ({
       id: s.id,
@@ -104,13 +183,21 @@ export default function RekapAsistenScreen() {
       nim: s.nim,
       kelas: s.kelas,
       labId: undefined as string | undefined,
+      emailLower: '',
     }));
-  }, [firestoreStudents, dummyStudents]);
+  }, [userDoc, firestoreStudents, labMembers, dummyStudents]);
 
-  // Bangun rekap data untuk setiap sesi (dibuka dan ditutup diutamakan)
+  // Bangun rekap data untuk setiap sesi (dibuka dan ditutup diutamakan) sesuai filter aktif
   const rekapData: RekapSesiItem[] = useMemo(() => {
     return sesiList
-      .filter((s) => s.status === 'dibuka' || s.status === 'ditutup')
+      .filter((s) => {
+        if (s.status !== 'dibuka' && s.status !== 'ditutup') return false;
+        if (statusFilter !== 'semua' && s.status !== statusFilter) return false;
+        if (classFilter !== 'semua' && normalizeClassCode(s.kelas) !== classFilter) return false;
+        const sLabId = 'labId' in s ? s.labId : undefined;
+        if (labFilter !== 'semua' && sLabId !== labFilter) return false;
+        return true;
+      })
       .map((sesi) => {
         const kodeKelas = normalizeClassCode(sesi.kelas);
         const sessionLabId = 'labId' in sesi ? sesi.labId : undefined;
@@ -123,7 +210,7 @@ export default function RekapAsistenScreen() {
         const mahasiswaFinal = labAndClassMahasiswa;
 
         const attendancesForSession =
-          firestoreAttendances.length > 0
+          userDoc || firestoreAttendances.length > 0
             ? firestoreAttendances.filter((a) => a.sessionId === sesi.id)
             : dummyPresensi.filter((p) => p.sesiId === sesi.id);
 
@@ -140,9 +227,15 @@ export default function RekapAsistenScreen() {
           );
           const isExcusedDoc =
             record && 'attendanceStatus' in record && record.attendanceStatus === 'izin';
+          const isLateDoc =
+            record && 'attendanceStatus' in record && record.attendanceStatus === 'terlambat';
+          const lateMinutes =
+            record && 'lateness' in record ? record.lateness?.minutesAfterStart : undefined;
           return {
             praktikan: m,
             hadir: Boolean(record) && !isExcusedDoc,
+            terlambat: Boolean(isLateDoc),
+            lateMinutes,
             izin: Boolean(isExcusedDoc) || (!record && Boolean(leave)),
             waktuHadir: record?.waktuKehadiran,
             alasanIzin: leave?.alasan,
@@ -150,6 +243,7 @@ export default function RekapAsistenScreen() {
         });
 
         const totalHadir = daftar.filter((d) => d.hadir).length;
+        const totalTerlambat = daftar.filter((d) => d.terlambat).length;
         const totalIzin = daftar.filter((d) => d.izin).length;
         const totalKelas = mahasiswaFinal.length;
         const persentase =
@@ -159,20 +253,34 @@ export default function RekapAsistenScreen() {
           sesi,
           totalKelas,
           totalHadir,
+          totalTerlambat,
           totalIzin,
           persentase,
           daftarMahasiswa: daftar,
         };
       });
-  }, [sesiList, firestoreAttendances, dummyPresensi, daftarMahasiswaMaster, approvedLeaves]);
+  }, [
+    sesiList,
+    statusFilter,
+    classFilter,
+    labFilter,
+    firestoreAttendances,
+    dummyPresensi,
+    daftarMahasiswaMaster,
+    approvedLeaves,
+    userDoc,
+  ]);
 
+  const scopedSessionIds = useMemo(() => new Set(sesiList.map((s) => s.id)), [sesiList]);
   const totalSesiDiproses = rekapData.length;
   const totalPresensiMasuk = useMemo(
     () =>
-      firestoreAttendances.length > 0
-        ? firestoreAttendances.length
+      userDoc || firestoreAttendances.length > 0
+        ? firestoreAttendances.filter(
+            (a) => scopedSessionIds.has(a.sessionId) && a.attendanceStatus !== 'izin'
+          ).length
         : dummyPresensi.length,
-    [firestoreAttendances, dummyPresensi]
+    [userDoc, firestoreAttendances, scopedSessionIds, dummyPresensi]
   );
   const rataRataKehadiran = useMemo(() => {
     if (rekapData.length === 0) return 0;
@@ -256,7 +364,7 @@ export default function RekapAsistenScreen() {
             </Text>
 
             <View style={styles.studentList}>
-              {item.daftarMahasiswa.map(({ praktikan, hadir, izin, waktuHadir }) => (
+              {item.daftarMahasiswa.map(({ praktikan, hadir, terlambat, lateMinutes, izin, waktuHadir }) => (
                 <View key={praktikan.id} style={styles.studentRow}>
                   <View style={styles.studentAvatar}>
                     <Text style={styles.studentAvatarText}>
@@ -269,7 +377,20 @@ export default function RekapAsistenScreen() {
                   </View>
 
                   <View style={styles.statusCol}>
-                    {hadir ? (
+                    {terlambat ? (
+                      <View style={styles.lateBadge}>
+                        <Text style={styles.lateBadgeText}>
+                          Terlambat{lateMinutes !== undefined ? ` (${lateMinutes}m)` : ''}
+                        </Text>
+                        {waktuHadir ? (
+                          <Text style={styles.lateTimeText}>
+                            {waktuHadir.includes(',')
+                              ? waktuHadir.split(',')[1]?.trim()
+                              : waktuHadir}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : hadir ? (
                       <View style={styles.hadirBadge}>
                         <Text style={styles.hadirBadgeText}>Hadir</Text>
                         {waktuHadir ? (
@@ -341,6 +462,84 @@ export default function RekapAsistenScreen() {
           <Text style={styles.metricDesc}>Persentase Kehadiran</Text>
         </View>
       </View>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterRow}>
+        {(
+          [
+            { key: 'semua', label: 'Semua Status' },
+            { key: 'dibuka', label: 'Sesi Dibuka' },
+            { key: 'ditutup', label: 'Sesi Ditutup' },
+          ] as const
+        ).map((st) => {
+          const active = statusFilter === st.key;
+          return (
+            <Pressable
+              key={st.key}
+              onPress={() => setStatusFilter(st.key)}
+              style={[styles.filterChip, active && styles.filterChipActive]}>
+              <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                {st.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterRow}>
+        {(
+          [
+            { key: 'semua', label: 'Semua Kelas' },
+            { key: 'A', label: 'Kelas A' },
+            { key: 'B', label: 'Kelas B' },
+          ] as const
+        ).map((c) => {
+          const active = classFilter === c.key;
+          return (
+            <Pressable
+              key={c.key}
+              onPress={() => setClassFilter(c.key)}
+              style={[styles.filterChip, active && styles.filterChipActive]}>
+              <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                {c.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      {scopedLabs.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}>
+          <Pressable
+            onPress={() => setLabFilter('semua')}
+            style={[styles.filterChip, labFilter === 'semua' && styles.filterChipActive]}>
+            <Text style={[styles.filterChipText, labFilter === 'semua' && styles.filterChipTextActive]}>
+              Semua Lab
+            </Text>
+          </Pressable>
+          {scopedLabs.map((l) => {
+            const active = labFilter === l.id;
+            return (
+              <Pressable
+                key={l.id}
+                onPress={() => setLabFilter(l.id)}
+                style={[styles.filterChip, active && styles.filterChipActive]}>
+                <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                  {l.kode} • {l.nama}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
     </View>
   );
 
@@ -348,6 +547,7 @@ export default function RekapAsistenScreen() {
     <View style={styles.container}>
       <FlatList
         data={rekapData}
+        extraData={`${statusFilter}:${classFilter}:${labFilter}`}
         keyExtractor={(item) => item.sesi.id}
         renderItem={renderRekapCard}
         ListHeaderComponent={renderHeader}
@@ -637,6 +837,42 @@ const styles = StyleSheet.create({
   hadirTimeText: {
     fontSize: 10,
     color: '#16A34A',
+  },
+  lateBadge: {
+    alignItems: 'flex-end',
+  },
+  lateBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#D97706',
+  },
+  lateTimeText: {
+    fontSize: 10,
+    color: '#B45309',
+  },
+  filterRow: {
+    gap: 8,
+    paddingVertical: 2,
+  },
+  filterChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 18,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+  },
+  filterChipActive: {
+    backgroundColor: '#0D9488',
+    borderColor: '#0D9488',
+  },
+  filterChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  filterChipTextActive: {
+    color: '#FFFFFF',
   },
   belumHadirBadge: {
     backgroundColor: '#FEE2E2',

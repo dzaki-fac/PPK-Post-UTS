@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -10,17 +11,28 @@ import {
 import { DeviceStatusBanner } from '@/components/device-status-banner';
 import { LabActivitySheet } from '@/components/lab-activity-sheet';
 import { LabMapView, UserLocationState } from '@/components/lab-map-view';
+import { useAuth } from '@/context/auth-context';
 import { useDeviceResilience } from '@/hooks/use-device-resilience';
 import { subscribeLabActivities } from '@/services/lab-activity-service';
 import { calculateDistanceMeters } from '@/services/location-service';
 import { LabWithActivity } from '@/types/praktikum';
 
 export default function AsistenPetaLabScreen() {
+  const { userDoc } = useAuth();
   const device = useDeviceResilience({ checkLocation: false });
   const [activities, setActivities] = useState<LabWithActivity[]>([]);
   const [selectedLabId, setSelectedLabId] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [userLocation, setUserLocation] = useState<UserLocationState | null>(null);
+  const [scopeFilter, setScopeFilter] = useState<'diampu' | 'semua'>('diampu');
+
+  const rawLabIds = userDoc?.labIds;
+  const rawLabId = userDoc?.labId;
+  const assignedLabIds = useMemo(() => {
+    if (rawLabIds && rawLabIds.length > 0) return rawLabIds;
+    if (rawLabId) return [rawLabId];
+    return [];
+  }, [rawLabIds, rawLabId]);
 
   const userCoordsRef = useRef<UserLocationState | null>(null);
 
@@ -70,13 +82,18 @@ export default function AsistenPetaLabScreen() {
     });
   }, [activities, userLocation]);
 
+  const scopedActivities = useMemo(() => {
+    if (scopeFilter === 'semua') return activitiesWithDistance;
+    return activitiesWithDistance.filter((a) => assignedLabIds.includes(a.lab.id));
+  }, [activitiesWithDistance, scopeFilter, assignedLabIds]);
+
   const selectedActivity = useMemo(() => {
-    return activitiesWithDistance.find((a) => a.lab.id === selectedLabId) || null;
-  }, [activitiesWithDistance, selectedLabId]);
+    return scopedActivities.find((a) => a.lab.id === selectedLabId) || null;
+  }, [scopedActivities, selectedLabId]);
 
   // Metrik ringkasan untuk asisten
-  const totalLabs = activitiesWithDistance.length;
-  const activeSessionsCount = activitiesWithDistance.filter((a) => Boolean(a.ongoingSession)).length;
+  const totalLabs = scopedActivities.length;
+  const activeSessionsCount = scopedActivities.filter((a) => Boolean(a.ongoingSession)).length;
   const idleLabsCount = totalLabs - activeSessionsCount;
 
   return (
@@ -87,6 +104,30 @@ export default function AsistenPetaLabScreen() {
           <View style={styles.headerTitleRow}>
             <View style={styles.headerTitleCol}>
               <Text style={styles.screenTitle}>Monitoring Peta Laboratorium</Text>
+            </View>
+            <View style={styles.scopeChipGroup}>
+              <Pressable
+                onPress={() => setScopeFilter('diampu')}
+                style={[styles.scopeChip, scopeFilter === 'diampu' && styles.scopeChipActive]}>
+                <Text
+                  style={[
+                    styles.scopeChipText,
+                    scopeFilter === 'diampu' && styles.scopeChipTextActive,
+                  ]}>
+                  Lab Saya ({assignedLabIds.length})
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setScopeFilter('semua')}
+                style={[styles.scopeChip, scopeFilter === 'semua' && styles.scopeChipActive]}>
+                <Text
+                  style={[
+                    styles.scopeChipText,
+                    scopeFilter === 'semua' && styles.scopeChipTextActive,
+                  ]}>
+                  Semua ({activitiesWithDistance.length})
+                </Text>
+              </Pressable>
             </View>
           </View>
 
@@ -138,7 +179,7 @@ export default function AsistenPetaLabScreen() {
             </View>
           ) : (
             <LabMapView
-              activities={activitiesWithDistance}
+              activities={scopedActivities}
               selectedLabId={selectedLabId}
               onSelectLab={handleSelectLab}
               accentColor="#0D9488"
@@ -152,6 +193,7 @@ export default function AsistenPetaLabScreen() {
               <LabActivitySheet
                 activity={selectedActivity}
                 role="asprak"
+                userLabIds={assignedLabIds}
                 onClose={handleCloseSheet}
               />
             </View>
@@ -208,6 +250,30 @@ const styles = StyleSheet.create({
   headerTitleCol: {
     flex: 1,
     minWidth: 0,
+  },
+  scopeChipGroup: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  scopeChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#F8FAFC',
+  },
+  scopeChipActive: {
+    backgroundColor: '#0D9488',
+    borderColor: '#0D9488',
+  },
+  scopeChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  scopeChipTextActive: {
+    color: '#FFFFFF',
   },
   screenTitle: {
     fontSize: 22,

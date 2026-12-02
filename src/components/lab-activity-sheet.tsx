@@ -16,6 +16,7 @@ interface LabActivitySheetProps {
   role: RawUserRole;
   userClass?: 'A' | 'B';
   userLabId?: string;
+  userLabIds?: string[];
   onClose: () => void;
   onNavigateToSession?: (sessionId: string) => void;
 }
@@ -25,6 +26,7 @@ export function LabActivitySheet({
   role,
   userClass,
   userLabId,
+  userLabIds,
   onClose,
   onNavigateToSession,
 }: LabActivitySheetProps) {
@@ -54,6 +56,9 @@ export function LabActivitySheet({
     : ongoingSession.kelas.includes(userClass);
   const isLabMatch = !userLabId || !lab.id ? true : lab.id === userLabId;
   const isSessionEligible = isClassMatch && isLabMatch;
+  const isAsprakLabMatch = !isPraktikan && !isAslab && userLabIds !== undefined
+    ? userLabIds.includes(lab.id)
+    : true;
 
   return (
     <View style={styles.sheetContainer}>
@@ -187,9 +192,16 @@ export function LabActivitySheet({
                   </TouchableOpacity>
                 ) : (
                   <TouchableOpacity
-                    style={[styles.primaryButton, { backgroundColor: accentColor }]}
+                    disabled={!isAsprakLabMatch}
+                    style={[
+                      styles.primaryButton,
+                      { backgroundColor: accentColor },
+                      !isAsprakLabMatch && styles.disabledButton,
+                    ]}
                     onPress={() => handleOpenSession(ongoingSession.id)}>
-                    <Text style={styles.primaryButtonText}>Kelola Sesi Ini</Text>
+                    <Text style={styles.primaryButtonText}>
+                      {isAsprakLabMatch ? 'Kelola Sesi Ini' : 'Bukan Lab Diampu'}
+                    </Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -240,10 +252,19 @@ export function LabActivitySheet({
               </View>
 
               <TouchableOpacity
-                style={[styles.secondaryButton, { borderColor: accentColor }]}
+                disabled={!isAsprakLabMatch || (isPraktikan && !isLabMatch)}
+                style={[
+                  styles.secondaryButton,
+                  { borderColor: accentColor },
+                  (!isAsprakLabMatch || (isPraktikan && !isLabMatch)) && styles.disabledButton,
+                ]}
                 onPress={() => handleOpenSession(nextSession.id)}>
                 <Text style={[styles.secondaryButtonText, { color: accentColor }]}>
-                  Lihat Jadwal Lengkap
+                  {!isAsprakLabMatch
+                    ? 'Bukan Lab Diampu'
+                    : isPraktikan && !isLabMatch
+                    ? 'Terdaftar di Lab Lain'
+                    : 'Lihat Jadwal Lengkap'}
                 </Text>
               </TouchableOpacity>
             </View>

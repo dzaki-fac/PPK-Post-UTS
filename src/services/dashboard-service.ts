@@ -462,13 +462,22 @@ export function buildDashboardSnapshot(
     activeLabIds.size > 0
       ? raw.sessions.filter((s) => !s.labId || activeLabIds.has(s.labId) || activeLabs.some((l) => matchSessionToLab(s, l)))
       : raw.sessions;
+  const scopedSessionIds = new Set(scopedSessions.map((s) => s.id));
 
   // Hitung jumlah praktikan & asprak (prioritas /lab_members, fallback /users bila /lab_members belum diimpor)
-  const memberPraktikan = raw.members.filter((m) => m.role === 'praktikan');
-  const memberAsprak = raw.members.filter((m) => m.role === 'asprak');
+  const scopedMembers =
+    activeLabIds.size > 0
+      ? raw.members.filter((m) => activeLabIds.has(m.labId))
+      : raw.members;
+  const memberPraktikan = scopedMembers.filter((m) => m.role === 'praktikan');
+  const memberAsprak = scopedMembers.filter((m) => m.role === 'asprak');
 
-  const userPraktikan = raw.users.filter((u) => normalizeRole(u.peran) === 'praktikan');
-  const userAsprak = raw.users.filter((u) => normalizeRole(u.peran) === 'asprak');
+  const userPraktikan = raw.users.filter(
+    (u) => normalizeRole(u.peran) === 'praktikan' && (activeLabIds.size === 0 || (u.labId && activeLabIds.has(u.labId)))
+  );
+  const userAsprak = raw.users.filter(
+    (u) => normalizeRole(u.peran) === 'asprak' && (activeLabIds.size === 0 || Boolean(u.labIds?.some((id) => activeLabIds.has(id))))
+  );
 
   const uniquePraktikanKeys = new Set<string>(
     memberPraktikan.length > 0
@@ -482,9 +491,10 @@ export function buildDashboardSnapshot(
       : userAsprak.map((u) => u.uid)
   );
 
-  // Indeks presensi per sessionId
+  // Indeks presensi per sessionId (hanya untuk sesi terkelola)
   const attBySession = new Map<string, AttendanceDocument[]>();
   raw.attendances.forEach((a) => {
+    if (!scopedSessionIds.has(a.sessionId)) return;
     const list = attBySession.get(a.sessionId) ?? [];
     list.push(a);
     attBySession.set(a.sessionId, list);
@@ -608,21 +618,20 @@ export function buildDashboardSnapshot(
     return refMs >= range.startMs && refMs <= range.endMs;
   });
 
+  const settledPaymentsInPeriod = raw.payments.filter((p) => {
+    if (p.status !== 'success') return false;
+    const refMs = getIsoMs(p.settledAt) ?? getIsoMs(p.updatedAt) ?? getIsoMs(p.createdAt);
+    if (refMs === null) return false;
+    return refMs >= range.startMs && refMs <= range.endMs;
+  });
+
   const issuedAmount = finesInPeriod.reduce((sum, f) => sum + f.amount, 0);
-  const paidAmount = finesInPeriod
-    .filter((f) => f.status === 'paid')
-    .reduce((sum, f) => sum + f.amount, 0);
+  const paidAmount = settledPaymentsInPeriod.reduce((sum, p) => sum + p.amount, 0);
   const pendingAmount = finesInPeriod
     .filter((f) => f.status !== 'paid')
     .reduce((sum, f) => sum + f.amount, 0);
 
-  const transactions: FinanceTransactionItem[] = raw.payments
-    .filter((p) => {
-      if (p.status !== 'success') return false;
-      const refMs = getIsoMs(p.settledAt) ?? getIsoMs(p.updatedAt) ?? getIsoMs(p.createdAt);
-      if (refMs === null) return false;
-      return refMs >= range.startMs && refMs <= range.endMs;
-    })
+  const transactions: FinanceTransactionItem[] = settledPaymentsInPeriod
     .sort((a, b) => (getIsoMs(b.settledAt) ?? 0) - (getIsoMs(a.settledAt) ?? 0))
     .map((p) => {
       const fine = fineMap.get(p.fineId);

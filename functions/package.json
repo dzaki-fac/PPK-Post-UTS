@@ -10,7 +10,8 @@
   "scripts": {
     "build": "tsc",
     "start": "node lib/index.js",
-    "dev": "tsx watch src/index.ts"
+    "dev": "tsx watch src/index.ts",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "cors": "^2.8.5",

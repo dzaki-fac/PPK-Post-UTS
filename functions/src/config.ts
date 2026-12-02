@@ -42,6 +42,12 @@ export const MIDTRANS_BASE_URL_API = (
 export const MIDTRANS_FINISH_REDIRECT_URL =
   process.env.MIDTRANS_FINISH_REDIRECT_URL?.trim() || undefined;
 
+export const MIDTRANS_WEBHOOK_URL =
+  process.env.MIDTRANS_WEBHOOK_URL?.trim() ||
+  (process.env.VERCEL
+    ? 'https://ppk-labportal-backend.vercel.app/api/payments/webhook'
+    : undefined);
+
 export function getMidtransServerKey(): string {
   const key = process.env.MIDTRANS_SERVER_KEY?.trim() || '';
   if (!key || key.includes('REPLACE_WITH_YOUR')) {

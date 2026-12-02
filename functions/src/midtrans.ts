@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import {
   MIDTRANS_BASE_URL_API,
   MIDTRANS_BASE_URL_SNAP,
+  MIDTRANS_WEBHOOK_URL,
   getMidtransServerKey,
 } from './config.js';
 
@@ -76,13 +77,18 @@ export async function createSnapTransaction(
     };
   }
 
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    'Content-Type': 'application/json',
+    Authorization: buildBasicAuthHeader(),
+  };
+  if (MIDTRANS_WEBHOOK_URL) {
+    headers['X-Append-Notification'] = MIDTRANS_WEBHOOK_URL;
+  }
+
   const response = await fetch(`${MIDTRANS_BASE_URL_SNAP}/snap/v1/transactions`, {
     method: 'POST',
-    headers: {
-      Accept: 'application/json',
-      'Content-Type': 'application/json',
-      Authorization: buildBasicAuthHeader(),
-    },
+    headers,
     body: JSON.stringify(body),
   });
 

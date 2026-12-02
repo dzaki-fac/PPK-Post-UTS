@@ -43,6 +43,7 @@ google-services.json
 
 # typescript
 *.tsbuildinfo
+.tmp-test/
 
 example
 

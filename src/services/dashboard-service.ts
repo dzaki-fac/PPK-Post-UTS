@@ -502,12 +502,20 @@ export function buildDashboardSnapshot(
 
     const labPraktikanCount =
       memberPraktikan.length > 0
-        ? memberPraktikan.filter((m) => m.labId === lab.id).length
+        ? new Set(
+            memberPraktikan
+              .filter((m) => m.labId === lab.id)
+              .map((m) => m.uid || m.emailLower || m.nim || m.id)
+          ).size
         : userPraktikan.filter((u) => !u.labId || u.labId === lab.id).length;
 
     const labAsprakCount =
       memberAsprak.length > 0
-        ? memberAsprak.filter((m) => m.labId === lab.id).length
+        ? new Set(
+            memberAsprak
+              .filter((m) => m.labId === lab.id)
+              .map((m) => m.uid || m.emailLower || m.id)
+          ).size
         : userAsprak.filter((u) => u.labIds?.includes(lab.id)).length;
 
     let attendanceProgress: LabStatusCardItem['attendanceProgress'];

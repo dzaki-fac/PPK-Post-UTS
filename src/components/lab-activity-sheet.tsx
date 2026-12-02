@@ -66,7 +66,7 @@ export function LabActivitySheet({
       <View style={styles.sheetHeader}>
         <View style={styles.headerTitleWrap}>
           <View style={styles.titleRow}>
-            <Text style={styles.labName} numberOfLines={1}>
+            <Text style={styles.labName}>
               {lab.nama}
             </Text>
             <View style={[styles.codeBadge, { backgroundColor: accentTint, borderColor: accentBorder }]}>
@@ -322,6 +322,7 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 8,
   },
   labName: {
@@ -329,6 +330,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#0F172A',
     letterSpacing: -0.3,
+    flexShrink: 1,
   },
   codeBadge: {
     paddingHorizontal: 6,

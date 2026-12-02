@@ -40,7 +40,7 @@ export function SesiCard({
         accessibilityLabel={`Sesi ${sesi.praktikum}, status ${sesi.status}`}>
         <View style={styles.headerRow}>
           <View style={styles.titleContainer}>
-            <Text style={styles.praktikumTitle} numberOfLines={1}>
+            <Text style={styles.praktikumTitle}>
               {sesi.praktikum}
             </Text>
             <View style={styles.kelasChip}>

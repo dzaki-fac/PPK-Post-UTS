@@ -361,10 +361,42 @@ export async function updateLabMemberProfile(
     updatedAt: now,
   });
 
-  if (updates.uid && updates.kelas !== undefined) {
+  if (updates.uid) {
+    try {
+      const siblingSnap = await getDocs(
+        query(
+          collection(db, LAB_MEMBERS_COLLECTION),
+          where('uid', '==', updates.uid),
+          where('status', '==', 'active')
+        )
+      );
+      if (!siblingSnap.empty) {
+        const batch = writeBatch(db);
+        siblingSnap.docs.forEach((d) => {
+          if (d.id === memberId) return;
+          batch.update(d.ref, {
+            nama: cleanNama,
+            email: cleanEmail,
+            emailLower: cleanEmail,
+            ...(updates.kelas !== undefined
+              ? { kelas: updates.kelas ? updates.kelas : deleteField() }
+              : {}),
+            updatedAt: now,
+          });
+        });
+        await batch.commit();
+      }
+    } catch {
+      // non-fatal
+    }
+
     try {
       await updateDoc(doc(db, USERS_COLLECTION, updates.uid), {
-        kelas: updates.kelas ? updates.kelas : deleteField(),
+        nama: cleanNama,
+        emailLower: cleanEmail,
+        ...(updates.kelas !== undefined
+          ? { kelas: updates.kelas ? updates.kelas : deleteField() }
+          : {}),
         updatedAt: now,
       });
     } catch {
@@ -661,6 +693,7 @@ export async function upsertSingleLabMember(params: {
   nim?: string;
   kelas?: 'A' | 'B' | null;
   createdBy: string;
+  knownUid?: string | null;
 }): Promise<LabMemberDocument> {
   const cleanNama = params.nama.trim();
   const emailLower = normalizeEmailLower(params.email);
@@ -676,16 +709,18 @@ export async function upsertSingleLabMember(params: {
     throw new Error('NIM praktikan wajib berupa 14 digit angka.');
   }
 
-  let matchedUid: string | null = null;
-  try {
-    const userSnap = await getDocs(
-      query(collection(db, USERS_COLLECTION), where('email', '==', emailLower))
-    );
-    if (!userSnap.empty) {
-      matchedUid = userSnap.docs[0].id;
+  let matchedUid: string | null = params.knownUid ?? null;
+  if (!matchedUid) {
+    try {
+      const userSnap = await getDocs(
+        query(collection(db, USERS_COLLECTION), where('email', '==', emailLower))
+      );
+      if (!userSnap.empty) {
+        matchedUid = userSnap.docs[0].id;
+      }
+    } catch {
+      matchedUid = null;
     }
-  } catch {
-    matchedUid = null;
   }
 
   const now = new Date().toISOString();
@@ -827,8 +862,29 @@ export async function syncAsprakLabAssignments(params: {
 
   if (matchedUid) {
     try {
+      // Gabungkan seluruh labIds aktif asprak ini di semua mata kuliah
+      let mergedLabIds = targetLabIds;
+      try {
+        const allAsprakSnap = await getDocs(
+          query(
+            collection(db, LAB_MEMBERS_COLLECTION),
+            where('emailLower', '==', emailLower),
+            where('status', '==', 'active')
+          )
+        );
+        const acrossCourses = allAsprakSnap.docs
+          .map((d) => d.data() as LabMemberDocument)
+          .filter((m) => m.role === 'asprak' && m.labId)
+          .map((m) => m.labId);
+        if (acrossCourses.length > 0) {
+          mergedLabIds = Array.from(new Set([...acrossCourses, ...targetLabIds]));
+        }
+      } catch {
+        // Fallback ke targetLabIds mata kuliah ini bila query lintas mata kuliah gagal
+      }
+
       await updateDoc(doc(db, USERS_COLLECTION, matchedUid), {
-        labIds: targetLabIds,
+        labIds: mergedLabIds,
         kelas: params.kelas ? params.kelas : deleteField(),
         emailLower,
         updatedAt: now,

@@ -174,6 +174,25 @@ export function formatWib(iso?: string): string {
 }
 
 /**
+ * Memformat Date atau ISO string menjadi tampilan WIB lengkap dengan detik ("19 Nov 2026, 07:30:15 WIB").
+ */
+export function formatWibWithSeconds(dateInput: Date | string = new Date()): string {
+  const date = typeof dateInput === 'string' ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(date.getTime())) {
+    return typeof dateInput === 'string' ? dateInput : '-';
+  }
+
+  const wib = new Date(date.getTime() + WIB_OFFSET_MS);
+  const day = String(wib.getUTCDate()).padStart(2, '0');
+  const month = SHORT_MONTHS_ID[wib.getUTCMonth()] ?? 'Jan';
+  const year = wib.getUTCFullYear();
+  const hour = String(wib.getUTCHours()).padStart(2, '0');
+  const minute = String(wib.getUTCMinutes()).padStart(2, '0');
+  const second = String(wib.getUTCSeconds()).padStart(2, '0');
+  return `${day} ${month} ${year}, ${hour}:${minute}:${second} WIB`;
+}
+
+/**
  * Memformat "YYYY-MM-DD" atau tanggal Sprint 2-3 menjadi "19 Nov 2026".
  */
 export function formatWibDateLabel(dateInput: Date | string): string {

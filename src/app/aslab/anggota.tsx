@@ -325,6 +325,7 @@ export default function AslabAnggotaScreen() {
           nim: formNim,
           kelas: kelasValue,
           createdBy: userDoc.uid,
+          knownUid: provisionedUid,
         });
         setBanner({
           type: 'success',

@@ -37,6 +37,7 @@ import {
 import { formatRupiah } from '@/utils/format';
 import { evaluateLateness } from '@/utils/lateness';
 import { parseSessionQrPayload } from '@/utils/qr-payload';
+import { formatWibWithSeconds } from '@/utils/wib';
 
 const ATTENDANCES_COLLECTION = 'attendances';
 const SESSIONS_COLLECTION = 'sessions';
@@ -53,27 +54,7 @@ export function buildAttendanceId(sessionId: string, studentId: string): string 
 }
 
 function formatWibTimestamp(date: Date): string {
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'Mei',
-    'Jun',
-    'Jul',
-    'Agu',
-    'Sep',
-    'Okt',
-    'Nov',
-    'Des',
-  ];
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = months[date.getMonth()] ?? 'Jan';
-  const year = date.getFullYear();
-  const jam = String(date.getHours()).padStart(2, '0');
-  const menit = String(date.getMinutes()).padStart(2, '0');
-  const detik = String(date.getSeconds()).padStart(2, '0');
-  return `${day} ${month} ${year}, ${jam}:${menit}:${detik} WIB`;
+  return formatWibWithSeconds(date);
 }
 
 function mapLocationSnapshot(raw: unknown): AttendanceLocationSnapshot | undefined {

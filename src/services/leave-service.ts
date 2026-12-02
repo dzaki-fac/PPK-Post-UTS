@@ -407,10 +407,13 @@ export function subscribeStudentLeaveRequests(
   let unsubscribeFirestore: Unsubscribe = () => {};
 
   try {
-    const colRef = collection(db, 'leave_requests');
+    const q = query(
+      collection(db, 'leave_requests'),
+      where('studentId', '==', studentId)
+    );
 
     unsubscribeFirestore = onSnapshot(
-      colRef,
+      q,
       (snapshot) => {
         isFirestoreActive = true;
         const docs: LeaveRequestDocument[] = [];

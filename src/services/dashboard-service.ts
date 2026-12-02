@@ -344,19 +344,15 @@ export function subscribeAslabDashboardData(
     onData({ ...state });
   };
 
-  const unsubLabs = onSnapshot(
-    query(collection(db, 'labs'), limit(500)),
-    (snap) => {
-      const allLabs = snap.docs.map((d) => mapLabDoc(d.id, d.data() as Record<string, unknown>));
-      if (managedCourseIds.length > 0) {
-        const courseSet = new Set(managedCourseIds);
-        state.labs = allLabs.filter((l) => !l.courseId || courseSet.has(l.courseId));
-      } else {
-        state.labs = allLabs;
-      }
+  const unsubLabs = subscribeChunkedCollection(
+    'labs',
+    managedCourseIds,
+    mapLabDoc,
+    (items) => {
+      state.labs = items;
       emit();
     },
-    () => emit()
+    500
   );
 
   const unsubMembers = subscribeChunkedCollection(
@@ -382,32 +378,26 @@ export function subscribeAslabDashboardData(
     () => emit()
   );
 
-  const unsubSessions = onSnapshot(
-    query(collection(db, 'sessions'), limit(500)),
-    (snap) => {
-      const allSessions = snap.docs.map((d) =>
-        mapSessionSnapshot(d.id, d.data() as Record<string, unknown>)
-      );
-      if (managedCourseIds.length > 0) {
-        const courseSet = new Set(managedCourseIds);
-        state.sessions = allSessions.filter((s) => !s.courseId || courseSet.has(s.courseId));
-      } else {
-        state.sessions = allSessions;
-      }
+  const unsubSessions = subscribeChunkedCollection(
+    'sessions',
+    managedCourseIds,
+    mapSessionSnapshot,
+    (items) => {
+      state.sessions = items;
       emit();
     },
-    () => emit()
+    500
   );
 
-  const unsubAttendances = onSnapshot(
-    query(collection(db, 'attendances'), limit(500)),
-    (snap) => {
-      state.attendances = snap.docs.map((d) =>
-        mapAttendanceDoc(d.id, d.data() as Record<string, unknown>)
-      );
+  const unsubAttendances = subscribeChunkedCollection(
+    'attendances',
+    managedCourseIds,
+    mapAttendanceDoc,
+    (items) => {
+      state.attendances = items;
       emit();
     },
-    () => emit()
+    500
   );
 
   const unsubFines = subscribeChunkedCollection(

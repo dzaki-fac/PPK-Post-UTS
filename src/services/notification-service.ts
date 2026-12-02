@@ -32,6 +32,7 @@ import {
 } from '@/types/praktikum';
 import type { LeaveRequestDocument, LeaveStatus } from './leave-service';
 import { displayLocalRichNotification } from './rich-notification-service';
+import { parseWibDateTime } from '@/utils/wib';
 
 const USERS_COLLECTION = 'users';
 const NOTIFICATIONS_COLLECTION = 'notifications';
@@ -443,91 +444,13 @@ export async function markNotificationAsRead(notificationId: string): Promise<vo
   await updateDoc(doc(db, NOTIFICATIONS_COLLECTION, notificationId), { isRead: true });
 }
 
-const MONTH_INDEX_MAP: Record<string, number> = {
-  jan: 0,
-  januari: 0,
-  january: 0,
-  feb: 1,
-  februari: 1,
-  february: 1,
-  mar: 2,
-  maret: 2,
-  march: 2,
-  apr: 3,
-  april: 3,
-  mei: 4,
-  may: 4,
-  jun: 5,
-  juni: 5,
-  june: 5,
-  jul: 6,
-  juli: 6,
-  july: 6,
-  agu: 7,
-  agt: 7,
-  agustus: 7,
-  aug: 7,
-  august: 7,
-  sep: 8,
-  sept: 8,
-  september: 8,
-  okt: 9,
-  oktober: 9,
-  oct: 9,
-  october: 9,
-  nov: 10,
-  november: 10,
-  des: 11,
-  desember: 11,
-  dec: 11,
-  december: 11,
-};
-
 /**
  * Mengurai kombinasi tanggal ('22 Nov 2026' atau '2026-11-22') dan waktuMulai ('07.30' / '07:30')
- * menjadi objek Date lokal perangkat untuk penjadwalan notifikasi otomatis.
+ * sebagai waktu WIB (UTC+7) untuk penjadwalan notifikasi otomatis lintas zona waktu perangkat.
  */
 export function parseSessionStartDate(tanggal?: string, waktuMulai?: string): Date | null {
   if (!tanggal || !waktuMulai) return null;
-
-  const cleanTime = waktuMulai.replace('.', ':').trim();
-  const timeMatch = cleanTime.match(/^(\d{1,2}):(\d{2})/);
-  if (!timeMatch) return null;
-
-  const hour = Number(timeMatch[1]);
-  const minute = Number(timeMatch[2]);
-  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
-
-  const cleanDate = tanggal.trim();
-
-  // Format ISO: YYYY-MM-DD
-  const isoMatch = cleanDate.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
-  if (isoMatch) {
-    const year = Number(isoMatch[1]);
-    const month = Number(isoMatch[2]) - 1;
-    const day = Number(isoMatch[3]);
-    const d = new Date(year, month, day, hour, minute, 0, 0);
-    return Number.isNaN(d.getTime()) ? null : d;
-  }
-
-  // Format lokal: "22 Nov 2026" atau "22 November 2026"
-  const humanMatch = cleanDate.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})/);
-  if (humanMatch) {
-    const day = Number(humanMatch[1]);
-    const monthKey = humanMatch[2].toLowerCase();
-    const year = Number(humanMatch[3]);
-    const month = MONTH_INDEX_MAP[monthKey];
-    if (month !== undefined) {
-      const d = new Date(year, month, day, hour, minute, 0, 0);
-      return Number.isNaN(d.getTime()) ? null : d;
-    }
-  }
-
-  // Fallback parser standar JS
-  const parsed = new Date(cleanDate);
-  if (Number.isNaN(parsed.getTime())) return null;
-  parsed.setHours(hour, minute, 0, 0);
-  return parsed;
+  return parseWibDateTime(tanggal, waktuMulai);
 }
 
 /**

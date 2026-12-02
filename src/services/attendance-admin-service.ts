@@ -2,6 +2,7 @@ import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 
 import { db } from '@/lib/firebase';
 import { AttendanceDocument, SessionDocument } from '@/types/praktikum';
+import { formatWibWithSeconds } from '@/utils/wib';
 
 export interface ManualAttendanceInput {
   session: SessionDocument;
@@ -14,28 +15,7 @@ export interface ManualAttendanceInput {
 }
 
 function formatWibNow(): string {
-  const now = new Date();
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'Mei',
-    'Jun',
-    'Jul',
-    'Agu',
-    'Sep',
-    'Okt',
-    'Nov',
-    'Des',
-  ];
-  const day = String(now.getDate()).padStart(2, '0');
-  const month = months[now.getMonth()] ?? 'Jan';
-  const year = now.getFullYear();
-  const jam = String(now.getHours()).padStart(2, '0');
-  const menit = String(now.getMinutes()).padStart(2, '0');
-  const detik = String(now.getSeconds()).padStart(2, '0');
-  return `${day} ${month} ${year}, ${jam}:${menit}:${detik} WIB`;
+  return formatWibWithSeconds(new Date());
 }
 
 /**

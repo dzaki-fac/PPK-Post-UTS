@@ -26,6 +26,7 @@ const ALLOWED_ROUTES = [
   '/praktikan/presensi',
   '/praktikan/peta-lab',
   '/praktikan/pengajuan-izin',
+  '/praktikan/riwayat',
   '/praktikan/tagihan',
   '/praktikan/riwayat-pembayaran',
   '/notifikasi',
@@ -36,6 +37,7 @@ function resolveRoute(data: Record<string, unknown> | undefined): Href | null {
   if (typeof candidate !== 'string') return null;
   if (
     ALLOWED_ROUTES.includes(candidate) ||
+    candidate.startsWith('/praktikan/detail-sesi/') ||
     candidate.startsWith('/praktikan/tagihan/') ||
     candidate.startsWith('/praktikan/pembayaran-hasil')
   ) {

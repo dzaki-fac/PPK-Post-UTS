@@ -9,7 +9,7 @@
     "userInterfaceStyle": "light",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "Y",
+      "bundleIdentifier": "id.ac.undip.fsm.labportal",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }

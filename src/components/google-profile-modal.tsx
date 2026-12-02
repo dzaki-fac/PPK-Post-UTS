@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Modal,
@@ -11,6 +11,8 @@ import {
 } from 'react-native';
 
 import { UserDocument, UserRole, useAuth } from '@/context/auth-context';
+import { buildFallbackDefaultLabs, subscribeLabs } from '@/services/lab-service';
+import type { LabLocationDocument } from '@/types/praktikum';
 import { normalizeRole } from '@/utils/role';
 
 interface GoogleProfileModalProps {
@@ -37,6 +39,14 @@ function GoogleProfileModalContent({
 }: Omit<GoogleProfileModalProps, 'visible'>) {
   const { user, userDoc, completeGoogleProfile } = useAuth();
 
+  const fallbackLabs: LabLocationDocument[] = buildFallbackDefaultLabs().map((item) => ({
+    ...item,
+    updatedBy: 'system',
+    createdAt: '',
+    updatedAt: '',
+  }));
+
+  const [labs, setLabs] = useState<LabLocationDocument[]>(fallbackLabs);
   const [nama, setNama] = useState(userDoc?.nama || user?.displayName || '');
   const [peran, setPeran] = useState<UserRole>(
     userDoc?.peran ? normalizeRole(userDoc.peran) : 'praktikan'
@@ -46,10 +56,45 @@ function GoogleProfileModalContent({
   const [kelasAsprak, setKelasAsprak] = useState<'all' | 'A' | 'B'>(
     userDoc?.kelas === 'A' || userDoc?.kelas === 'B' ? userDoc.kelas : 'all'
   );
+  const [selectedLabId, setSelectedLabId] = useState(
+    userDoc?.labId || fallbackLabs[0]?.id || 'lab-komputasi-1'
+  );
+  const [selectedLabIds, setSelectedLabIds] = useState<string[]>(
+    userDoc?.labIds && userDoc.labIds.length > 0
+      ? userDoc.labIds
+      : fallbackLabs[0]?.id
+      ? [fallbackLabs[0].id]
+      : ['lab-komputasi-1']
+  );
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    const unsub = subscribeLabs(
+      (list) => {
+        if (list.length > 0) {
+          setLabs(list);
+          setSelectedLabId((prev) =>
+            list.some((l) => l.id === prev) ? prev : list[0].id
+          );
+          setSelectedLabIds((prev) => {
+            const valid = prev.filter((id) => list.some((l) => l.id === id));
+            return valid.length > 0 ? valid : [list[0].id];
+          });
+        }
+      },
+      () => {}
+    );
+    return () => unsub();
+  }, []);
+
   const isPraktikan = peran === 'praktikan';
+
+  const toggleAsprakLab = (labId: string) => {
+    setSelectedLabIds((prev) =>
+      prev.includes(labId) ? prev.filter((id) => id !== labId) : [...prev, labId]
+    );
+  };
 
   const handleSkipOrCancel = () => {
     if (userDoc) {
@@ -61,13 +106,24 @@ function GoogleProfileModalContent({
 
   const handleSubmit = async () => {
     setErrorMsg(null);
+    if (isPraktikan && !selectedLabId) {
+      setErrorMsg('Pilih laboratorium praktikum terlebih dahulu.');
+      return;
+    }
+    if (!isPraktikan && selectedLabIds.length === 0) {
+      setErrorMsg('Pilih minimal satu laboratorium yang diampu.');
+      return;
+    }
     setSubmitting(true);
     try {
       const profile = await completeGoogleProfile(
         nama,
         peran,
         nim,
-        isPraktikan ? kelas : kelasAsprak === 'all' ? undefined : kelasAsprak
+        isPraktikan ? kelas : kelasAsprak === 'all' ? undefined : kelasAsprak,
+        undefined,
+        isPraktikan ? selectedLabId : undefined,
+        !isPraktikan ? selectedLabIds : undefined
       );
       onSuccess(profile);
     } catch (err) {
@@ -223,6 +279,43 @@ function GoogleProfileModalContent({
                 </View>
               </View>
             )}
+
+            <View style={styles.fieldGroup}>
+              <Text style={styles.label}>
+                {isPraktikan ? 'Laboratorium Terdaftar' : 'Laboratorium yang Diampu'}
+              </Text>
+              <View style={styles.labChipsWrap}>
+                {labs.map((lab) => {
+                  const active = isPraktikan
+                    ? selectedLabId === lab.id
+                    : selectedLabIds.includes(lab.id);
+                  return (
+                    <Pressable
+                      key={lab.id}
+                      style={({ pressed }) => [
+                        styles.labChip,
+                        active &&
+                          (isPraktikan ? styles.labChipActive : styles.labChipActiveAsisten),
+                        pressed && styles.pressed,
+                      ]}
+                      onPress={() =>
+                        isPraktikan ? setSelectedLabId(lab.id) : toggleAsprakLab(lab.id)
+                      }>
+                      <Text
+                        style={[
+                          styles.labChipText,
+                          active &&
+                            (isPraktikan
+                              ? styles.labChipTextActive
+                              : styles.labChipTextAsisten),
+                        ]}>
+                        {lab.kode} • {lab.nama}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
           </ScrollView>
 
           <View style={styles.footer}>
@@ -410,6 +503,38 @@ const styles = StyleSheet.create({
     color: '#EA580C',
   },
   kelasBtnTextAsisten: {
+    color: '#0D9488',
+  },
+  labChipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  labChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
+  },
+  labChipActive: {
+    borderColor: '#EA580C',
+    backgroundColor: '#FFF7ED',
+  },
+  labChipActiveAsisten: {
+    borderColor: '#0D9488',
+    backgroundColor: '#F0FDFA',
+  },
+  labChipText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  labChipTextActive: {
+    color: '#EA580C',
+  },
+  labChipTextAsisten: {
     color: '#0D9488',
   },
   footer: {

@@ -20,6 +20,7 @@ import { MetricsGrid, type MetricGridItem } from '@/components/metrics-grid';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { ensureDefaultCourse, subscribeManagedCourses } from '@/services/course-service';
+import { normalizeClassCode } from '@/services/attendance-service';
 import {
   changeLabMemberRole,
   provisionMemberAuthAccount,
@@ -44,6 +45,7 @@ export default function AslabAnggotaScreen() {
   const [labs, setLabs] = useState<LabLocationDocument[]>([]);
   const [selectedLabId, setSelectedLabId] = useState('ALL');
   const [roleFilter, setRoleFilter] = useState<'all' | LabMemberRole>('all');
+  const [classFilter, setClassFilter] = useState<'all' | 'A' | 'B'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [members, setMembers] = useState<LabMemberDocument[]>([]);
   const [loadedCourseId, setLoadedCourseId] = useState<string | null>(null);
@@ -123,6 +125,7 @@ export default function AslabAnggotaScreen() {
     return members.filter((m) => {
       if (roleFilter !== 'all' && m.role !== roleFilter) return false;
       if (selectedLabId !== 'ALL' && m.labId !== selectedLabId) return false;
+      if (classFilter !== 'all' && normalizeClassCode(m.kelas) !== classFilter) return false;
       if (!q) return true;
       const labNama = (labNameById.get(m.labId) ?? m.labId).toLowerCase();
       return (
@@ -132,7 +135,7 @@ export default function AslabAnggotaScreen() {
         labNama.includes(q)
       );
     });
-  }, [members, roleFilter, selectedLabId, searchQuery, labNameById]);
+  }, [members, roleFilter, selectedLabId, classFilter, searchQuery, labNameById]);
 
   const metrics: MetricGridItem[] = useMemo(() => {
     const totalPraktikan = members.filter((m) => m.role === 'praktikan').length;
@@ -322,6 +325,7 @@ export default function AslabAnggotaScreen() {
           nim: formNim,
           kelas: kelasValue,
           createdBy: userDoc.uid,
+          knownUid: provisionedUid,
         });
         setBanner({
           type: 'success',
@@ -482,7 +486,7 @@ export default function AslabAnggotaScreen() {
       </View>
       <FlatList
         data={filteredMembers}
-        extraData={`${selectedCourseId}:${roleFilter}:${selectedLabId}:${searchQuery}`}
+        extraData={`${selectedCourseId}:${roleFilter}:${selectedLabId}:${classFilter}:${searchQuery}`}
         keyboardShouldPersistTaps="handled"
         removeClippedSubviews={false}
         keyExtractor={(item) => item.id}
@@ -600,6 +604,28 @@ export default function AslabAnggotaScreen() {
                     onPress={() => setSelectedLabId(lab.id)}>
                     <Text style={[styles.chipText, active && styles.chipTextActive]}>
                       {lab.kode} • {lab.nama} ({count})
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
+              {(
+                [
+                  { key: 'all', label: 'Semua Kelas' },
+                  { key: 'A', label: 'Kelas A' },
+                  { key: 'B', label: 'Kelas B' },
+                ] as const
+              ).map((c) => {
+                const active = classFilter === c.key;
+                return (
+                  <Pressable
+                    key={c.key}
+                    style={[styles.chip, active && styles.chipActive]}
+                    onPress={() => setClassFilter(c.key)}>
+                    <Text style={[styles.chipText, active && styles.chipTextActive]}>
+                      {c.label}
                     </Text>
                   </Pressable>
                 );

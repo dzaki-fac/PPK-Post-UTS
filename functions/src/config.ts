@@ -2,6 +2,7 @@ import 'dotenv/config';
 import { cert, getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { getFirestore } from 'firebase-admin/firestore';
+import { getMessaging } from 'firebase-admin/messaging';
 
 function initFirebaseAdmin() {
   if (getApps().length > 0) {
@@ -26,6 +27,7 @@ const adminApp = initFirebaseAdmin();
 
 export const adminDb = getFirestore(adminApp);
 export const adminAuth = getAuth(adminApp);
+export const adminMessaging = getMessaging(adminApp);
 
 export const PORT = Number(process.env.PORT || 8080);
 
@@ -39,6 +41,12 @@ export const MIDTRANS_BASE_URL_API = (
 
 export const MIDTRANS_FINISH_REDIRECT_URL =
   process.env.MIDTRANS_FINISH_REDIRECT_URL?.trim() || undefined;
+
+export const MIDTRANS_WEBHOOK_URL =
+  process.env.MIDTRANS_WEBHOOK_URL?.trim() ||
+  (process.env.VERCEL
+    ? 'https://ppk-labportal-backend.vercel.app/api/payments/webhook'
+    : undefined);
 
 export function getMidtransServerKey(): string {
   const key = process.env.MIDTRANS_SERVER_KEY?.trim() || '';

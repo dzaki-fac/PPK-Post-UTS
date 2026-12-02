@@ -344,19 +344,15 @@ export function subscribeAslabDashboardData(
     onData({ ...state });
   };
 
-  const unsubLabs = onSnapshot(
-    query(collection(db, 'labs'), limit(500)),
-    (snap) => {
-      const allLabs = snap.docs.map((d) => mapLabDoc(d.id, d.data() as Record<string, unknown>));
-      if (managedCourseIds.length > 0) {
-        const courseSet = new Set(managedCourseIds);
-        state.labs = allLabs.filter((l) => !l.courseId || courseSet.has(l.courseId));
-      } else {
-        state.labs = allLabs;
-      }
+  const unsubLabs = subscribeChunkedCollection(
+    'labs',
+    managedCourseIds,
+    mapLabDoc,
+    (items) => {
+      state.labs = items;
       emit();
     },
-    () => emit()
+    500
   );
 
   const unsubMembers = subscribeChunkedCollection(
@@ -382,32 +378,26 @@ export function subscribeAslabDashboardData(
     () => emit()
   );
 
-  const unsubSessions = onSnapshot(
-    query(collection(db, 'sessions'), limit(500)),
-    (snap) => {
-      const allSessions = snap.docs.map((d) =>
-        mapSessionSnapshot(d.id, d.data() as Record<string, unknown>)
-      );
-      if (managedCourseIds.length > 0) {
-        const courseSet = new Set(managedCourseIds);
-        state.sessions = allSessions.filter((s) => !s.courseId || courseSet.has(s.courseId));
-      } else {
-        state.sessions = allSessions;
-      }
+  const unsubSessions = subscribeChunkedCollection(
+    'sessions',
+    managedCourseIds,
+    mapSessionSnapshot,
+    (items) => {
+      state.sessions = items;
       emit();
     },
-    () => emit()
+    500
   );
 
-  const unsubAttendances = onSnapshot(
-    query(collection(db, 'attendances'), limit(500)),
-    (snap) => {
-      state.attendances = snap.docs.map((d) =>
-        mapAttendanceDoc(d.id, d.data() as Record<string, unknown>)
-      );
+  const unsubAttendances = subscribeChunkedCollection(
+    'attendances',
+    managedCourseIds,
+    mapAttendanceDoc,
+    (items) => {
+      state.attendances = items;
       emit();
     },
-    () => emit()
+    500
   );
 
   const unsubFines = subscribeChunkedCollection(
@@ -462,13 +452,22 @@ export function buildDashboardSnapshot(
     activeLabIds.size > 0
       ? raw.sessions.filter((s) => !s.labId || activeLabIds.has(s.labId) || activeLabs.some((l) => matchSessionToLab(s, l)))
       : raw.sessions;
+  const scopedSessionIds = new Set(scopedSessions.map((s) => s.id));
 
   // Hitung jumlah praktikan & asprak (prioritas /lab_members, fallback /users bila /lab_members belum diimpor)
-  const memberPraktikan = raw.members.filter((m) => m.role === 'praktikan');
-  const memberAsprak = raw.members.filter((m) => m.role === 'asprak');
+  const scopedMembers =
+    activeLabIds.size > 0
+      ? raw.members.filter((m) => activeLabIds.has(m.labId))
+      : raw.members;
+  const memberPraktikan = scopedMembers.filter((m) => m.role === 'praktikan');
+  const memberAsprak = scopedMembers.filter((m) => m.role === 'asprak');
 
-  const userPraktikan = raw.users.filter((u) => normalizeRole(u.peran) === 'praktikan');
-  const userAsprak = raw.users.filter((u) => normalizeRole(u.peran) === 'asprak');
+  const userPraktikan = raw.users.filter(
+    (u) => normalizeRole(u.peran) === 'praktikan' && (activeLabIds.size === 0 || (u.labId && activeLabIds.has(u.labId)))
+  );
+  const userAsprak = raw.users.filter(
+    (u) => normalizeRole(u.peran) === 'asprak' && (activeLabIds.size === 0 || Boolean(u.labIds?.some((id) => activeLabIds.has(id))))
+  );
 
   const uniquePraktikanKeys = new Set<string>(
     memberPraktikan.length > 0
@@ -482,9 +481,10 @@ export function buildDashboardSnapshot(
       : userAsprak.map((u) => u.uid)
   );
 
-  // Indeks presensi per sessionId
+  // Indeks presensi per sessionId (hanya untuk sesi terkelola)
   const attBySession = new Map<string, AttendanceDocument[]>();
   raw.attendances.forEach((a) => {
+    if (!scopedSessionIds.has(a.sessionId)) return;
     const list = attBySession.get(a.sessionId) ?? [];
     list.push(a);
     attBySession.set(a.sessionId, list);
@@ -502,12 +502,20 @@ export function buildDashboardSnapshot(
 
     const labPraktikanCount =
       memberPraktikan.length > 0
-        ? memberPraktikan.filter((m) => m.labId === lab.id).length
+        ? new Set(
+            memberPraktikan
+              .filter((m) => m.labId === lab.id)
+              .map((m) => m.uid || m.emailLower || m.nim || m.id)
+          ).size
         : userPraktikan.filter((u) => !u.labId || u.labId === lab.id).length;
 
     const labAsprakCount =
       memberAsprak.length > 0
-        ? memberAsprak.filter((m) => m.labId === lab.id).length
+        ? new Set(
+            memberAsprak
+              .filter((m) => m.labId === lab.id)
+              .map((m) => m.uid || m.emailLower || m.id)
+          ).size
         : userAsprak.filter((u) => u.labIds?.includes(lab.id)).length;
 
     let attendanceProgress: LabStatusCardItem['attendanceProgress'];
@@ -608,21 +616,20 @@ export function buildDashboardSnapshot(
     return refMs >= range.startMs && refMs <= range.endMs;
   });
 
+  const settledPaymentsInPeriod = raw.payments.filter((p) => {
+    if (p.status !== 'success') return false;
+    const refMs = getIsoMs(p.settledAt) ?? getIsoMs(p.updatedAt) ?? getIsoMs(p.createdAt);
+    if (refMs === null) return false;
+    return refMs >= range.startMs && refMs <= range.endMs;
+  });
+
   const issuedAmount = finesInPeriod.reduce((sum, f) => sum + f.amount, 0);
-  const paidAmount = finesInPeriod
-    .filter((f) => f.status === 'paid')
-    .reduce((sum, f) => sum + f.amount, 0);
+  const paidAmount = settledPaymentsInPeriod.reduce((sum, p) => sum + p.amount, 0);
   const pendingAmount = finesInPeriod
     .filter((f) => f.status !== 'paid')
     .reduce((sum, f) => sum + f.amount, 0);
 
-  const transactions: FinanceTransactionItem[] = raw.payments
-    .filter((p) => {
-      if (p.status !== 'success') return false;
-      const refMs = getIsoMs(p.settledAt) ?? getIsoMs(p.updatedAt) ?? getIsoMs(p.createdAt);
-      if (refMs === null) return false;
-      return refMs >= range.startMs && refMs <= range.endMs;
-    })
+  const transactions: FinanceTransactionItem[] = settledPaymentsInPeriod
     .sort((a, b) => (getIsoMs(b.settledAt) ?? 0) - (getIsoMs(a.settledAt) ?? 0))
     .map((p) => {
       const fine = fineMap.get(p.fineId);

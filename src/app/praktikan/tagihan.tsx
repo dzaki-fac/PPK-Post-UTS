@@ -18,6 +18,7 @@ import { useAuth } from '@/context/auth-context';
 import {
   subscribeStudentFines,
   subscribeStudentPayments,
+  syncPendingStudentLateness,
 } from '@/services/payment-service';
 import {
   FineDocument,
@@ -48,6 +49,8 @@ export default function PraktikanTagihanScreen() {
 
   useEffect(() => {
     if (!studentUid) return;
+
+    void syncPendingStudentLateness();
 
     const unsubFines = subscribeStudentFines(
       studentUid,
@@ -110,7 +113,7 @@ export default function PraktikanTagihanScreen() {
         key: 'total',
         label: 'Total Tagihan',
         value: fineMetrics.total,
-        hint: `${fineMetrics.paid} lunas (${formatRupiah(fineMetrics.paidAmount)})`,
+        hint: `${fineMetrics.paid} lunas • ${formatRupiah(fineMetrics.outstandingAmount)} tunggakan`,
       },
       {
         key: 'unpaid',
@@ -127,11 +130,11 @@ export default function PraktikanTagihanScreen() {
         hint: 'Proses pembayaran',
       },
       {
-        key: 'outstanding',
-        label: 'Total Tunggakan',
-        value: formatRupiah(fineMetrics.outstandingAmount),
-        tone: 'primary',
-        hint: 'Nominal belum lunas',
+        key: 'paidAmount',
+        label: 'Lunas',
+        value: formatRupiah(fineMetrics.paidAmount),
+        tone: 'success',
+        hint: `${fineMetrics.paid} tagihan selesai`,
       },
     ],
     [fineMetrics]
@@ -200,7 +203,16 @@ export default function PraktikanTagihanScreen() {
 
   const renderHeader = () => (
     <View style={styles.headerBlock}>
-      <Text style={styles.headerTitle}>Tagihan & Pembayaran</Text>
+      <View style={styles.headerTopRow}>
+        <Text style={styles.headerTitle}>Tagihan & Pembayaran</Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Buka halaman riwayat pembayaran lengkap"
+          onPress={() => router.push('/praktikan/riwayat-pembayaran' as Href)}
+          style={({ pressed }) => [styles.historyLinkBtn, pressed && styles.pressed]}>
+          <Text style={styles.historyLinkText}>Riwayat Lengkap</Text>
+        </Pressable>
+      </View>
 
       <View style={styles.segmentedContainer}>
         <Pressable
@@ -559,11 +571,33 @@ const styles = StyleSheet.create({
     gap: 14,
     marginBottom: 4,
   },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
   headerTitle: {
+    flex: 1,
     fontSize: 22,
     fontWeight: '700',
     color: '#0F172A',
     letterSpacing: -0.3,
+  },
+  historyLinkBtn: {
+    backgroundColor: '#FFF7ED',
+    borderWidth: 1,
+    borderColor: '#FED7AA',
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    minHeight: 38,
+    justifyContent: 'center',
+  },
+  historyLinkText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#EA580C',
   },
   segmentedContainer: {
     flexDirection: 'row',

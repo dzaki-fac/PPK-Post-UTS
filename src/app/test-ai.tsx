@@ -8,12 +8,14 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Redirect, useRouter, type Href } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { createSentimentClassifier, SentimentPrediction } from '../../ai/sentiment.js';
 import model from '../../ai/model-edom.json';
+import { useAuth } from '@/context/auth-context';
 import { analyzeLeaveReason, AIAnalysisResult } from '@/services/ai-service';
+import { getHomeRouteByRole } from '@/utils/role';
 
 /**
  * Model dibuat sekali di luar komponen agar tidak dibuat ulang setiap render
@@ -23,11 +25,19 @@ import { analyzeLeaveReason, AIAnalysisResult } from '@/services/ai-service';
 const classify = createSentimentClassifier(model);
 
 export default function TestAiScreen() {
+  const { user, role } = useAuth();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [inputText, setInputText] = useState('Mohon izin tidak dapat hadir karena demam tinggi.');
   const [prediction, setPrediction] = useState<SentimentPrediction | null>(null);
   const [mappedResult, setMappedResult] = useState<AIAnalysisResult | null>(null);
+
+  if (!user) {
+    return <Redirect href={'/login' as Href} />;
+  }
+  if (role && role !== 'aslab') {
+    return <Redirect href={getHomeRouteByRole(role)} />;
+  }
 
   const handleClassify = async () => {
     if (!inputText.trim()) return;

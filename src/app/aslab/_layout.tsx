@@ -70,22 +70,22 @@ export default function AslabLayout() {
           },
         }}>
         <Tabs.Screen
+          name="dashboard"
+          options={{
+            title: 'Dasbor Aslab',
+            tabBarLabel: 'Dasbor',
+            tabBarIcon: ({ color, focused }) => (
+              <TabChartIcon color={color} focused={focused} />
+            ),
+          }}
+        />
+        <Tabs.Screen
           name="jadwal"
           options={{
             title: 'Jadwal Sesi',
             tabBarLabel: 'Jadwal',
             tabBarIcon: ({ color, focused }) => (
               <TabCalendarIcon color={color} focused={focused} />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="laboratorium"
-          options={{
-            title: 'Manajemen Laboratorium',
-            tabBarLabel: 'Lab',
-            tabBarIcon: ({ color, focused }) => (
-              <TabLocationPinIcon color={color} focused={focused} />
             ),
           }}
         />
@@ -100,22 +100,22 @@ export default function AslabLayout() {
           }}
         />
         <Tabs.Screen
+          name="laboratorium"
+          options={{
+            title: 'Manajemen Laboratorium',
+            tabBarLabel: 'Lab',
+            tabBarIcon: ({ color, focused }) => (
+              <TabLocationPinIcon color={color} focused={focused} />
+            ),
+          }}
+        />
+        <Tabs.Screen
           name="anggota"
           options={{
             title: 'Anggota Lab',
             tabBarLabel: 'Anggota',
             tabBarIcon: ({ color, focused }) => (
               <TabUsersIcon color={color} focused={focused} />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="dashboard"
-          options={{
-            title: 'Dasbor Aslab',
-            tabBarLabel: 'Dasbor',
-            tabBarIcon: ({ color, focused }) => (
-              <TabChartIcon color={color} focused={focused} />
             ),
           }}
         />

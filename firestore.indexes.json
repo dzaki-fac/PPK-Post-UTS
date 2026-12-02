@@ -50,6 +50,22 @@
       ]
     },
     {
+      "collectionGroup": "lab_members",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "uid", "order": "ASCENDING" },
+        { "fieldPath": "status", "order": "ASCENDING" }
+      ]
+    },
+    {
+      "collectionGroup": "attendances",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "studentId", "order": "ASCENDING" },
+        { "fieldPath": "lateness.evaluatedBy", "order": "ASCENDING" }
+      ]
+    },
+    {
       "collectionGroup": "lab_transfers",
       "queryScope": "COLLECTION",
       "fields": [

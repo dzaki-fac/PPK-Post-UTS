@@ -162,6 +162,7 @@ export default function PraktikanPetaLabScreen() {
                 activity={selectedActivity}
                 role="praktikan"
                 userClass={userClass}
+                userLabId={userDoc?.labId}
                 onClose={handleCloseSheet}
               />
             </View>

@@ -31,17 +31,22 @@ export default function PengajuanIzinScreen() {
   const { user, userDoc } = useAuth();
   const { currentPraktikan, sesiList: dummySesiList } = usePraktikum();
   const [firestoreSessions, setFirestoreSessions] = useState<SessionDocument[]>([]);
+  const [sessionsLoaded, setSessionsLoaded] = useState(false);
 
   useEffect(() => {
-    const unsub = subscribeSessions((items) => {
-      if (items && items.length > 0) {
+    const unsub = subscribeSessions(
+      (items) => {
         setFirestoreSessions(items);
+        setSessionsLoaded(true);
+      },
+      () => {
+        setSessionsLoaded(true);
       }
-    });
+    );
     return () => unsub();
   }, []);
 
-  const sesiList = firestoreSessions.length > 0 ? firestoreSessions : dummySesiList;
+  const sesiList = user || sessionsLoaded ? firestoreSessions : dummySesiList;
   const currentStudent = useMemo(() => {
     if (userDoc) {
       return {
@@ -92,28 +97,32 @@ export default function PengajuanIzinScreen() {
   const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false);
   const [sessionDropdownOpen, setSessionDropdownOpen] = useState<boolean>(false);
 
-  // Sesi yang relevan untuk lab dan kelas praktikan
-  const studentLabId = userDoc?.labId;
+  // Sesi yang relevan hanya untuk lab terdaftar dan kelas praktikan (tanpa fallback lintas lab)
+  const studentLabId = userDoc?.labId?.trim() || '';
   const availableSessions = useMemo(() => {
-    if (!currentStudent) return sesiList;
-    const kodeKelas = currentStudent.kelas.toUpperCase();
-    const scoped = sesiList.filter((s) => {
-      if (params.sessionId && s.id === params.sessionId) return true;
-      const sessionLabId = 'labId' in s ? s.labId : undefined;
-      if (studentLabId && sessionLabId) {
-        return sessionLabId === studentLabId;
+    if (!currentStudent) return [];
+    if (user && !studentLabId) return [];
+    const kodeKelas = currentStudent.kelas.replace(/[^A-Za-z]/g, '').slice(-1).toUpperCase();
+    return sesiList.filter((s) => {
+      const sessionLabId = 'labId' in s && s.labId ? String(s.labId).trim() : '';
+      if (studentLabId && sessionLabId !== studentLabId) {
+        return false;
       }
-      return (
-        s.kelas.toUpperCase().includes(kodeKelas) ||
-        s.kelas.includes(currentStudent.kelas)
-      );
+      const sessionClass = s.kelas.replace(/[^A-Za-z]/g, '').slice(-1).toUpperCase();
+      if (kodeKelas && sessionClass && sessionClass !== kodeKelas) {
+        return false;
+      }
+      return true;
     });
-    return scoped.length > 0 ? scoped : sesiList;
-  }, [sesiList, currentStudent, studentLabId, params.sessionId]);
+  }, [sesiList, currentStudent, studentLabId, user]);
 
-  // ID sesi aktif (pilihan pengguna atau opsi pertama yang tersedia)
+  // ID sesi aktif (pastikan tetap berada di dalam daftar sesi lab & kelas praktikan)
+  const validSelectedSessionId =
+    selectedSessionId && availableSessions.some((s) => s.id === selectedSessionId)
+      ? selectedSessionId
+      : '';
   const activeSessionId =
-    selectedSessionId || (availableSessions.length > 0 ? availableSessions[0].id : '');
+    validSelectedSessionId || (availableSessions.length > 0 ? availableSessions[0].id : '');
 
   // Cek duplikasi izin dan riwayat presensi saat sesi berubah
   useEffect(() => {
@@ -178,13 +187,13 @@ export default function PengajuanIzinScreen() {
   }, [alasan]);
 
   const selectedSession = useMemo(
-    () => sesiList.find((s) => s.id === activeSessionId),
-    [sesiList, activeSessionId]
+    () => availableSessions.find((s) => s.id === activeSessionId),
+    [availableSessions, activeSessionId]
   );
 
   const isFormValid =
     alasan.trim().length >= 10 &&
-    Boolean(activeSessionId) &&
+    Boolean(selectedSession) &&
     !isDuplicate &&
     !isAlreadyAttended &&
     !isSubmitting;
@@ -203,6 +212,7 @@ export default function PengajuanIzinScreen() {
         studentName: currentStudent.nama,
         studentNim: currentStudent.nim,
         studentClass: currentStudent.kelas,
+        studentLabId: studentLabId || undefined,
         alasan: alasan.trim(),
         lampiranUrl: lampiranUrl.trim() || undefined,
       });

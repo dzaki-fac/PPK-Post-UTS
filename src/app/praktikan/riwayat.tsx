@@ -38,6 +38,7 @@ export default function PraktikanRiwayatScreen() {
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequestDocument[]>([]);
   const [firestoreAttendances, setFirestoreAttendances] = useState<AttendanceDocument[]>([]);
   const [firestoreSessions, setFirestoreSessions] = useState<SessionDocument[]>([]);
+  const [sessionsLoaded, setSessionsLoaded] = useState(false);
 
   // State Modal Detail Pop-up
   const [selectedLeaveModal, setSelectedLeaveModal] = useState<LeaveRequestDocument | null>(null);
@@ -45,9 +46,15 @@ export default function PraktikanRiwayatScreen() {
 
   // Subscribe ke pengajuan izin praktikan, riwayat presensi, dan data sesi secara real-time
   useEffect(() => {
-    const unsubSessions = subscribeSessions((items) => {
-      setFirestoreSessions(items);
-    });
+    const unsubSessions = subscribeSessions(
+      (items) => {
+        setFirestoreSessions(items);
+        setSessionsLoaded(true);
+      },
+      () => {
+        setSessionsLoaded(true);
+      }
+    );
 
     if (!studentId) {
       return () => {
@@ -78,23 +85,31 @@ export default function PraktikanRiwayatScreen() {
   }, [studentId, userDoc?.nim]);
 
   const allSessions = useMemo(
-    () => (firestoreSessions.length > 0 ? firestoreSessions : dummySesi),
-    [firestoreSessions, dummySesi]
+    () => (user || sessionsLoaded ? firestoreSessions : dummySesi),
+    [firestoreSessions, dummySesi, user, sessionsLoaded]
   );
 
+  const studentLabId = userDoc?.labId?.trim() || '';
+  const studentClassUpper = (userDoc?.kelas ?? '')
+    .replace(/[^A-Za-z]/g, '')
+    .slice(-1)
+    .toUpperCase();
+
   const effectiveSessions = useMemo(() => {
-    const studentLabId = userDoc?.labId;
-    if (!studentLabId) return allSessions;
-    const scoped = allSessions.filter((s) => !('labId' in s && s.labId) || s.labId === studentLabId);
-    return scoped.length > 0 ? scoped : allSessions;
-  }, [allSessions, userDoc?.labId]);
+    if (userDoc && !studentLabId) return [];
+    return allSessions.filter((s) => {
+      const sLabId = 'labId' in s && s.labId ? String(s.labId).trim() : '';
+      if (studentLabId && sLabId !== studentLabId) return false;
+      const sClass = s.kelas.replace(/[^A-Za-z]/g, '').slice(-1).toUpperCase();
+      if (studentClassUpper && sClass && sClass !== studentClassUpper) return false;
+      return true;
+    });
+  }, [allSessions, studentLabId, studentClassUpper, userDoc]);
 
   const riwayatList: RiwayatItem[] = useMemo(() => {
-    if (firestoreAttendances.length > 0) {
+    if (user || firestoreAttendances.length > 0) {
       return firestoreAttendances.map((att) => {
-        const sesi =
-          allSessions.find((s) => s.id === att.sessionId) ??
-          dummySesi.find((s) => s.id === att.sessionId);
+        const sesi = allSessions.find((s) => s.id === att.sessionId);
         return {
           id: att.id,
           sesiId: att.sessionId,
@@ -111,18 +126,9 @@ export default function PraktikanRiwayatScreen() {
       return getRiwayatPraktikan(currentPraktikan.id);
     }
     return [];
-  }, [firestoreAttendances, allSessions, dummySesi, currentPraktikan, getRiwayatPraktikan]);
+  }, [user, firestoreAttendances, allSessions, currentPraktikan, getRiwayatPraktikan]);
 
-  const studentLabId = userDoc?.labId;
-  const studentClassUpper = (userDoc?.kelas ?? '').toUpperCase();
-  const scopedSessions = useMemo(() => {
-    if (!studentLabId) return effectiveSessions;
-    return effectiveSessions.filter((s) => {
-      const sLabId = 'labId' in s ? s.labId : undefined;
-      if (sLabId) return sLabId === studentLabId;
-      return !studentClassUpper || s.kelas.toUpperCase().includes(studentClassUpper);
-    });
-  }, [effectiveSessions, studentLabId, studentClassUpper]);
+  const scopedSessions = effectiveSessions;
 
   const totalHadir = riwayatList.filter((r) => r.attendanceStatus !== 'izin').length;
   const totalSesiTersedia = Math.max(scopedSessions.length, totalHadir);
@@ -197,10 +203,33 @@ export default function PraktikanRiwayatScreen() {
           </View>
         </View>
 
-        <View style={styles.timestampContainer}>
+        <View
+          style={[
+            styles.timestampContainer,
+            item.attendanceStatus === 'izin' && styles.timestampContainerIzin,
+            item.attendanceStatus === 'terlambat' && styles.timestampContainerLate,
+          ]}>
           <View style={{ flex: 1 }}>
-            <Text style={styles.timestampLabel}>Waktu Presensi Tercatat:</Text>
-            <Text style={styles.timestampValue}>{item.waktuKehadiran}</Text>
+            <Text
+              style={[
+                styles.timestampLabel,
+                item.attendanceStatus === 'izin' && { color: '#1D4ED8' },
+                item.attendanceStatus === 'terlambat' && { color: '#B45309' },
+              ]}>
+              {item.attendanceStatus === 'izin'
+                ? 'Status Kehadiran:'
+                : 'Waktu Presensi Tercatat:'}
+            </Text>
+            <Text
+              style={[
+                styles.timestampValue,
+                item.attendanceStatus === 'izin' && { color: '#1E40AF' },
+                item.attendanceStatus === 'terlambat' && { color: '#92400E' },
+              ]}>
+              {item.attendanceStatus === 'izin'
+                ? 'Tidak Hadir dengan Izin (Disetujui)'
+                : item.waktuKehadiran}
+            </Text>
           </View>
         </View>
       </Pressable>
@@ -953,6 +982,14 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     borderWidth: 1,
     borderColor: '#DCFCE7',
+  },
+  timestampContainerIzin: {
+    backgroundColor: '#EFF6FF',
+    borderColor: '#BFDBFE',
+  },
+  timestampContainerLate: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
   },
   timestampLabel: {
     fontSize: 11,

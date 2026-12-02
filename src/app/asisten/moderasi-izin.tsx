@@ -16,14 +16,16 @@ import { EmptyState } from '@/components/empty-state';
 import { LeaveCard } from '@/components/leave-card';
 import { useAuth } from '@/context/auth-context';
 import { usePraktikum } from '@/context/praktikum-context';
+import { normalizeClassCode } from '@/services/attendance-service';
+import { buildFallbackDefaultLabs, subscribeLabs } from '@/services/lab-service';
 import {
   LeaveRequestDocument,
   LeaveStatus,
   reviewLeaveRequest,
   subscribeLeaveRequests,
 } from '@/services/leave-service';
-import { subscribeSessions, subscribeSessionsByLabIds } from '@/services/session-service';
-import type { SessionDocument } from '@/types/praktikum';
+import { subscribeSessionsByLabIds } from '@/services/session-service';
+import type { LabLocationDocument, SessionDocument } from '@/types/praktikum';
 
 type FilterType = 'semua' | LeaveStatus;
 
@@ -36,11 +38,20 @@ export default function ModerasiIzinScreen() {
 
   const [requests, setRequests] = useState<LeaveRequestDocument[]>([]);
   const [sessions, setSessions] = useState<SessionDocument[]>([]);
+  const [labs, setLabs] = useState<LabLocationDocument[]>([]);
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
   const [activeFilter, setActiveFilter] = useState<FilterType>('semua');
+  const [classFilter, setClassFilter] = useState<'semua' | 'A' | 'B'>('semua');
+  const [labFilter, setLabFilter] = useState<string>('semua');
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
 
-  const assignedLabIds = useMemo(() => userDoc?.labIds ?? [], [userDoc?.labIds]);
+  const rawLabIds = userDoc?.labIds;
+  const rawLabId = userDoc?.labId;
+  const assignedLabIds = useMemo(() => {
+    if (rawLabIds && rawLabIds.length > 0) return rawLabIds;
+    if (rawLabId) return [rawLabId];
+    return [];
+  }, [rawLabIds, rawLabId]);
 
   // State Modal Konfirmasi Persetujuan & Error
   const [approveTarget, setApproveTarget] = useState<LeaveRequestDocument | null>(null);
@@ -57,41 +68,56 @@ export default function ModerasiIzinScreen() {
       setRequests(data);
     });
 
-    const unsubSessions =
-      assignedLabIds.length > 0
-        ? subscribeSessionsByLabIds(
-            assignedLabIds,
-            (items) => {
-              setSessions(items);
-              setSessionsLoaded(true);
-            },
-            () => setSessionsLoaded(true)
-          )
-        : subscribeSessions(
-            (items) => {
-              setSessions(items);
-              setSessionsLoaded(true);
-            },
-            () => setSessionsLoaded(true)
-          );
+    const unsubSessions = subscribeSessionsByLabIds(
+      assignedLabIds,
+      (items) => {
+        setSessions(items);
+        setSessionsLoaded(true);
+      },
+      () => setSessionsLoaded(true)
+    );
+
+    const unsubLabs = subscribeLabs(
+      (items) => setLabs(items.length > 0 ? items : buildFallbackDefaultLabs()),
+      () => setLabs(buildFallbackDefaultLabs())
+    );
 
     return () => {
       unsubscribe();
       unsubSessions();
+      unsubLabs();
     };
   }, [assignedLabIds]);
 
-  const scopedRequests = useMemo(() => {
-    if (assignedLabIds.length === 0) return requests;
-    if (!sessionsLoaded) return [];
-    return requests.filter((r) => sessions.some((s) => s.id === r.sessionId));
-  }, [assignedLabIds, sessionsLoaded, sessions, requests]);
+  const scopedLabs = useMemo(
+    () => labs.filter((l) => assignedLabIds.includes(l.id)),
+    [labs, assignedLabIds]
+  );
 
-  // Filter permohonan sesuai tab aktif
+  const sessionById = useMemo(
+    () => new Map(sessions.map((s) => [s.id, s])),
+    [sessions]
+  );
+
+  const scopedRequests = useMemo(() => {
+    if (assignedLabIds.length === 0) return [];
+    if (!sessionsLoaded) return [];
+    return requests.filter((r) => sessionById.has(r.sessionId));
+  }, [assignedLabIds.length, sessionsLoaded, sessionById, requests]);
+
+  // Filter permohonan sesuai tab status, kelas, dan lab
   const filteredRequests = useMemo(() => {
-    if (activeFilter === 'semua') return scopedRequests;
-    return scopedRequests.filter((r) => r.status === activeFilter);
-  }, [scopedRequests, activeFilter]);
+    return scopedRequests.filter((r) => {
+      if (activeFilter !== 'semua' && r.status !== activeFilter) return false;
+      const sess = sessionById.get(r.sessionId);
+      if (labFilter !== 'semua' && sess?.labId !== labFilter) return false;
+      if (classFilter !== 'semua') {
+        const cls = normalizeClassCode(r.studentClass || sess?.kelas);
+        if (cls !== classFilter) return false;
+      }
+      return true;
+    });
+  }, [scopedRequests, activeFilter, labFilter, classFilter, sessionById]);
 
   // Statistik Ringkasan Metrik
   const stats = useMemo(() => {
@@ -150,7 +176,9 @@ export default function ModerasiIzinScreen() {
       setRejectTarget(null);
       setRejectNotes('');
     } catch (err) {
-      console.warn('Gagal menolak izin:', err);
+      setRejectError(
+        err instanceof Error ? err.message : 'Gagal menyimpan keputusan penolakan izin.'
+      );
     } finally {
       setIsProcessing(false);
     }
@@ -245,6 +273,70 @@ export default function ModerasiIzinScreen() {
           );
         })}
       </ScrollView>
+
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.filterRow}>
+        {(
+          [
+            { key: 'semua', label: 'Semua Kelas' },
+            { key: 'A', label: 'Kelas A' },
+            { key: 'B', label: 'Kelas B' },
+          ] as const
+        ).map((c) => {
+          const isActive = classFilter === c.key;
+          return (
+            <Pressable
+              key={c.key}
+              accessibilityRole="button"
+              onPress={() => setClassFilter(c.key)}
+              style={[styles.filterChip, isActive && styles.filterChipActive]}>
+              <Text style={[styles.filterChipText, isActive && styles.filterChipTextActive]}>
+                {c.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </ScrollView>
+
+      {scopedLabs.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.filterRow}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => setLabFilter('semua')}
+            style={[styles.filterChip, labFilter === 'semua' && styles.filterChipActive]}>
+            <Text
+              style={[
+                styles.filterChipText,
+                labFilter === 'semua' && styles.filterChipTextActive,
+              ]}>
+              Semua Lab
+            </Text>
+          </Pressable>
+          {scopedLabs.map((l) => {
+            const isActive = labFilter === l.id;
+            return (
+              <Pressable
+                key={l.id}
+                accessibilityRole="button"
+                onPress={() => setLabFilter(l.id)}
+                style={[styles.filterChip, isActive && styles.filterChipActive]}>
+                <Text
+                  style={[
+                    styles.filterChipText,
+                    isActive && styles.filterChipTextActive,
+                  ]}>
+                  {l.kode} • {l.nama}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </ScrollView>
+      ) : null}
     </View>
   );
 
@@ -252,7 +344,7 @@ export default function ModerasiIzinScreen() {
     <View style={styles.container}>
       <FlatList
         data={filteredRequests}
-        extraData={activeFilter}
+        extraData={`${activeFilter}:${classFilter}:${labFilter}`}
         keyExtractor={(item) => item.id}
         onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}

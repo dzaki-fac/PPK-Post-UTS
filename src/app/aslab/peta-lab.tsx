@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   Platform,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -12,17 +13,25 @@ import { DeviceStatusBanner } from '@/components/device-status-banner';
 import { LabActivitySheet } from '@/components/lab-activity-sheet';
 import { LabMapView, UserLocationState } from '@/components/lab-map-view';
 import { Colors } from '@/constants/theme';
+import { useAuth } from '@/context/auth-context';
 import { useDeviceResilience } from '@/hooks/use-device-resilience';
 import { subscribeLabActivities } from '@/services/lab-activity-service';
 import { calculateDistanceMeters } from '@/services/location-service';
 import { LabWithActivity } from '@/types/praktikum';
 
 export default function AslabPetaLabScreen() {
+  const { userDoc } = useAuth();
   const device = useDeviceResilience({ checkLocation: false });
   const [activities, setActivities] = useState<LabWithActivity[]>([]);
   const [selectedLabId, setSelectedLabId] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [userLocation, setUserLocation] = useState<UserLocationState | null>(null);
+  const [statusFilter, setStatusFilter] = useState<'all' | 'ongoing' | 'idle'>('all');
+
+  const managedCourseIds = useMemo(
+    () => userDoc?.managedCourseIds ?? [],
+    [userDoc?.managedCourseIds]
+  );
 
   const userCoordsRef = useRef<UserLocationState | null>(null);
 
@@ -71,12 +80,28 @@ export default function AslabPetaLabScreen() {
     });
   }, [activities, userLocation]);
 
-  const selectedActivity = useMemo(() => {
-    return activitiesWithDistance.find((a) => a.lab.id === selectedLabId) || null;
-  }, [activitiesWithDistance, selectedLabId]);
+  const courseScopedActivities = useMemo(() => {
+    if (managedCourseIds.length === 0) return activitiesWithDistance;
+    const set = new Set(managedCourseIds);
+    return activitiesWithDistance.filter((a) => !a.lab.courseId || set.has(a.lab.courseId));
+  }, [activitiesWithDistance, managedCourseIds]);
 
-  const totalLabs = activitiesWithDistance.length;
-  const activeSessionsCount = activitiesWithDistance.filter((a) => Boolean(a.ongoingSession)).length;
+  const filteredActivities = useMemo(() => {
+    if (statusFilter === 'ongoing') {
+      return courseScopedActivities.filter((a) => Boolean(a.ongoingSession));
+    }
+    if (statusFilter === 'idle') {
+      return courseScopedActivities.filter((a) => !a.ongoingSession);
+    }
+    return courseScopedActivities;
+  }, [courseScopedActivities, statusFilter]);
+
+  const selectedActivity = useMemo(() => {
+    return filteredActivities.find((a) => a.lab.id === selectedLabId) || null;
+  }, [filteredActivities, selectedLabId]);
+
+  const totalLabs = courseScopedActivities.length;
+  const activeSessionsCount = courseScopedActivities.filter((a) => Boolean(a.ongoingSession)).length;
   const idleLabsCount = totalLabs - activeSessionsCount;
 
   return (
@@ -86,6 +111,27 @@ export default function AslabPetaLabScreen() {
           <View style={styles.headerTitleRow}>
             <View style={styles.headerTitleCol}>
               <Text style={styles.screenTitle}>Peta Laboratorium Aslab</Text>
+            </View>
+            <View style={styles.filterChipGroup}>
+              {(
+                [
+                  { key: 'all', label: 'Semua' },
+                  { key: 'ongoing', label: 'Aktif' },
+                  { key: 'idle', label: 'Idle' },
+                ] as const
+              ).map((f) => {
+                const active = statusFilter === f.key;
+                return (
+                  <Pressable
+                    key={f.key}
+                    onPress={() => setStatusFilter(f.key)}
+                    style={[styles.filterChip, active && styles.filterChipActive]}>
+                    <Text style={[styles.filterChipText, active && styles.filterChipTextActive]}>
+                      {f.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
 
@@ -135,7 +181,7 @@ export default function AslabPetaLabScreen() {
             </View>
           ) : (
             <LabMapView
-              activities={activitiesWithDistance}
+              activities={filteredActivities}
               selectedLabId={selectedLabId}
               onSelectLab={handleSelectLab}
               accentColor={Colors.aslabPrimary}
@@ -205,6 +251,30 @@ const styles = StyleSheet.create({
   headerTitleCol: {
     flex: 1,
     minWidth: 0,
+  },
+  filterChipGroup: {
+    flexDirection: 'row',
+    gap: 6,
+  },
+  filterChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#F8FAFC',
+  },
+  filterChipActive: {
+    backgroundColor: Colors.aslabPrimary,
+    borderColor: Colors.aslabPrimary,
+  },
+  filterChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  filterChipTextActive: {
+    color: '#FFFFFF',
   },
   screenTitle: {
     fontSize: 22,

@@ -5,11 +5,13 @@ import {
 } from 'firebase/firestore';
 
 import { db } from '@/lib/firebase';
+import { mapLabSnapshot } from '@/services/lab-service';
 import {
   LabLocationDocument,
   LabWithActivity,
   SessionDocument,
 } from '@/types/praktikum';
+import { parseWibDateTime } from '@/utils/wib';
 
 export const LABS_COLLECTION = 'labs';
 export const SESSIONS_COLLECTION = 'sessions';
@@ -149,23 +151,14 @@ export function isSessionOngoing(session: SessionDocument): boolean {
     return false;
   }
 
-  // Jika belum-dibuka, cek apakah jam saat ini berada dalam rentang waktu sesi hari ini
+  // Jika belum-dibuka, cek apakah jam saat ini (WIB UTC+7) berada dalam rentang waktu sesi hari ini
   if (session.status === 'belum-dibuka' && session.tanggal && session.waktuMulai && session.waktuSelesai) {
-    try {
-      const now = new Date();
-      const todayStr = now.toISOString().slice(0, 10);
-      if (session.tanggal === todayStr) {
-        const [startH, startM] = session.waktuMulai.split(/[:.]/).map((v) => parseInt(v, 10));
-        const [endH, endM] = session.waktuSelesai.split(/[:.]/).map((v) => parseInt(v, 10));
-
-        if (!isNaN(startH) && !isNaN(startM) && !isNaN(endH) && !isNaN(endM)) {
-          const startTime = new Date(now).setHours(startH, startM, 0, 0);
-          const endTime = new Date(now).setHours(endH, endM, 0, 0);
-          const nowTime = now.getTime();
-          return nowTime >= startTime && nowTime <= endTime;
-        }
-      }
-    } catch {}
+    const startDt = parseWibDateTime(session.tanggal, session.waktuMulai);
+    const endDt = parseWibDateTime(session.tanggal, session.waktuSelesai);
+    if (startDt && endDt) {
+      const nowTime = Date.now();
+      return nowTime >= startDt.getTime() && nowTime <= endDt.getTime();
+    }
   }
 
   return false;
@@ -257,23 +250,11 @@ export function subscribeLabActivities(
     labsRef,
     (snapshot) => {
       if (!snapshot.empty) {
-        cachedLabs = snapshot.docs.map((docSnap) => {
-          const data = docSnap.data() as Partial<LabLocationDocument>;
-          return {
-            id: docSnap.id,
-            nama: data.nama ?? 'Lab Informatika',
-            kode: data.kode ?? 'LAB',
-            gedung: data.gedung ?? 'Gedung E FSM UNDIP',
-            latitude: Number(data.latitude ?? UNDIP_INFORMATIKA_COORDINATES.latitude),
-            longitude: Number(data.longitude ?? UNDIP_INFORMATIKA_COORDINATES.longitude),
-            radiusMeter: Number(data.radiusMeter ?? 50),
-            deskripsi: data.deskripsi,
-            isActive: data.isActive !== false,
-            updatedBy: data.updatedBy,
-            createdAt: data.createdAt ?? new Date().toISOString(),
-            updatedAt: data.updatedAt ?? new Date().toISOString(),
-          };
-        }).filter((l) => l.isActive);
+        cachedLabs = snapshot.docs
+          .map((docSnap) =>
+            mapLabSnapshot(docSnap.id, docSnap.data() as Record<string, unknown>)
+          )
+          .filter((l) => l.isActive);
       } else {
         cachedLabs = DEFAULT_LABS;
       }

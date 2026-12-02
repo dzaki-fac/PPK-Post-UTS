@@ -20,10 +20,6 @@ import {
   subscribeStudentAttendances,
 } from '@/services/attendance-service';
 import {
-  buildFallbackDefaultLabs,
-  subscribeLabs,
-} from '@/services/lab-service';
-import {
   LeaveRequestDocument,
   subscribeStudentLeaveRequests,
 } from '@/services/leave-service';
@@ -32,25 +28,19 @@ import {
 } from '@/services/session-service';
 import {
   AttendanceDocument,
-  LabLocationDocument,
   SessionDocument,
   SessionStatus,
 } from '@/types/praktikum';
 
 type StatusFilter = 'semua' | SessionStatus;
-type ClassScope = 'semua' | 'kelas-saya';
-type LabScope = 'lab-saya' | 'semua-lab';
 
 export default function PraktikanJadwalScreen() {
   const { user, userDoc } = useAuth();
   const [sesiList, setSesiList] = useState<SessionDocument[]>([]);
-  const [labs, setLabs] = useState<LabLocationDocument[]>(() => buildFallbackDefaultLabs());
   const [myAttendances, setMyAttendances] = useState<AttendanceDocument[]>([]);
   const [myLeaves, setMyLeaves] = useState<LeaveRequestDocument[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(true);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('semua');
-  const [classScope, setClassScope] = useState<ClassScope>('semua');
-  const [labScope, setLabScope] = useState<LabScope>('lab-saya');
 
   const studentUid = userDoc?.uid || user?.uid;
 
@@ -64,11 +54,6 @@ export default function PraktikanJadwalScreen() {
         setLoadingSessions(false);
       },
       { autoCloseExpired: false }
-    );
-
-    const unsubLabs = subscribeLabs(
-      (items) => setLabs(items.length > 0 ? items : buildFallbackDefaultLabs()),
-      () => setLabs(buildFallbackDefaultLabs())
     );
 
     let unsubAttendances: (() => void) | null = null;
@@ -89,7 +74,6 @@ export default function PraktikanJadwalScreen() {
 
     return () => {
       unsubSessions();
-      unsubLabs();
       if (unsubAttendances) {
         unsubAttendances();
       }
@@ -100,78 +84,29 @@ export default function PraktikanJadwalScreen() {
   }, [studentUid, userDoc?.nim]);
 
   const studentClass = normalizeClassCode(userDoc?.kelas);
-  const studentLabId = userDoc?.labId;
-  const studentLabName = useMemo(() => {
-    if (!studentLabId) return 'Semua Lab';
-    return labs.find((l) => l.id === studentLabId)?.nama ?? studentLabId;
-  }, [labs, studentLabId]);
+  const studentLabId = userDoc?.labId?.trim() || '';
 
   const scopedSesiList = useMemo(() => {
-    if (!studentLabId) return sesiList;
+    if (userDoc && !studentLabId) return [];
     return sesiList.filter((s) => {
-      if (s.labId) return s.labId === studentLabId;
-      return !studentClass || normalizeClassCode(s.kelas) === studentClass;
+      if (studentLabId && s.labId?.trim() !== studentLabId) {
+        return false;
+      }
+      if (studentClass) {
+        const sessionClass = normalizeClassCode(s.kelas);
+        if (sessionClass && sessionClass !== studentClass) {
+          return false;
+        }
+      }
+      return true;
     });
-  }, [sesiList, studentLabId, studentClass]);
-
-  const otherLabOpenSessions = useMemo(() => {
-    if (!studentLabId) return [];
-    return sesiList.filter((s) => s.status === 'dibuka' && s.labId && s.labId !== studentLabId);
-  }, [sesiList, studentLabId]);
-
-  const otherOpenLabNames = useMemo(() => {
-    const names = Array.from(
-      new Set(
-        otherLabOpenSessions.map(
-          (s) => labs.find((l) => l.id === s.labId)?.nama || s.ruang || s.labId || 'Lab Lain'
-        )
-      )
-    );
-    return names.join(', ');
-  }, [otherLabOpenSessions, labs]);
-
-  const baseLabSesiList = useMemo(() => {
-    if (labScope === 'semua-lab' || !studentLabId) return sesiList;
-    return scopedSesiList;
-  }, [labScope, studentLabId, sesiList, scopedSesiList]);
-
-  const statusScopedList = useMemo(() => {
-    if (statusFilter === 'semua') return baseLabSesiList;
-    return baseLabSesiList.filter((s) => s.status === statusFilter);
-  }, [baseLabSesiList, statusFilter]);
-
-  const classScopedList = useMemo(() => {
-    if (classScope === 'kelas-saya' && studentClass) {
-      return baseLabSesiList.filter((s) => normalizeClassCode(s.kelas) === studentClass);
-    }
-    return baseLabSesiList;
-  }, [baseLabSesiList, classScope, studentClass]);
-
-  const statusAndClassAcrossAllLabs = useMemo(() => {
-    const byClass =
-      classScope === 'kelas-saya' && studentClass
-        ? sesiList.filter((s) => normalizeClassCode(s.kelas) === studentClass)
-        : sesiList;
-    return statusFilter === 'semua'
-      ? byClass
-      : byClass.filter((s) => s.status === statusFilter);
-  }, [sesiList, classScope, studentClass, statusFilter]);
-
-  const statusAndClassInMyLab = useMemo(() => {
-    const byClass =
-      classScope === 'kelas-saya' && studentClass
-        ? scopedSesiList.filter((s) => normalizeClassCode(s.kelas) === studentClass)
-        : scopedSesiList;
-    return statusFilter === 'semua'
-      ? byClass
-      : byClass.filter((s) => s.status === statusFilter);
-  }, [scopedSesiList, classScope, studentClass, statusFilter]);
+  }, [sesiList, studentLabId, studentClass, userDoc]);
 
   const filteredSesiList = useMemo(() => {
     const byStatus =
       statusFilter === 'semua'
-        ? classScopedList
-        : classScopedList.filter((s) => s.status === statusFilter);
+        ? scopedSesiList
+        : scopedSesiList.filter((s) => s.status === statusFilter);
 
     const statusRank = (status: SessionStatus) =>
       status === 'dibuka' ? 0 : status === 'belum-dibuka' ? 1 : 2;
@@ -180,17 +115,11 @@ export default function PraktikanJadwalScreen() {
       const rankDiff = statusRank(a.status) - statusRank(b.status);
       if (rankDiff !== 0) return rankDiff;
 
-      if (studentClass) {
-        const aClass = normalizeClassCode(a.kelas) === studentClass ? 0 : 1;
-        const bClass = normalizeClassCode(b.kelas) === studentClass ? 0 : 1;
-        if (aClass !== bClass) return aClass - bClass;
-      }
-
       const aTime = a.openedAt || a.updatedAt || a.createdAt;
       const bTime = b.openedAt || b.updatedAt || b.createdAt;
       return bTime.localeCompare(aTime);
     });
-  }, [classScopedList, statusFilter, studentClass]);
+  }, [scopedSesiList, statusFilter]);
 
   const totalSesi = scopedSesiList.length;
   const totalDibuka = scopedSesiList.filter((s) => s.status === 'dibuka').length;
@@ -226,7 +155,9 @@ export default function PraktikanJadwalScreen() {
           item.status === 'dibuka' &&
           !isHadir &&
           effectiveLeaveStatus !== 'disetujui' &&
-          effectiveLeaveStatus !== 'menunggu'
+          effectiveLeaveStatus !== 'menunggu' &&
+          (!studentLabId || item.labId === studentLabId) &&
+          (!studentClass || normalizeClassCode(item.kelas) === studentClass)
             ? () =>
                 router.push({
                   pathname: '/praktikan/presensi',
@@ -241,21 +172,6 @@ export default function PraktikanJadwalScreen() {
   const renderHeader = () => (
     <View style={styles.header}>
       <Text style={styles.headerTitle}>Jadwal Praktikum</Text>
-
-      {/* Info bila ada sesi dibuka di lab lain di luar lab terdaftar praktikan */}
-      {otherLabOpenSessions.length > 0 && labScope !== 'semua-lab' && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setLabScope('semua-lab')}
-          style={({ pressed }) => [styles.otherLabNotice, pressed && styles.cardPressed]}>
-          <Text style={styles.otherLabTitle}>
-            Terdapat {otherLabOpenSessions.length} sesi dibuka di lab lain ({otherOpenLabNames})
-          </Text>
-          <Text style={styles.otherLabSub}>
-            Akun Anda terdaftar di {studentLabName}. Ketuk untuk melihat seluruh jadwal lintas lab.
-          </Text>
-        </Pressable>
-      )}
 
       {/* Notice jika ada izin yang sedang menunggu keputusan */}
       {totalIzinMenunggu > 0 && (
@@ -331,92 +247,42 @@ export default function PraktikanJadwalScreen() {
           <FilterChip
             label="Semua Status"
             active={statusFilter === 'semua'}
-            count={classScopedList.length}
+            count={scopedSesiList.length}
             onPress={() => setStatusFilter('semua')}
           />
           <FilterChip
             label="Dibuka"
             active={statusFilter === 'dibuka'}
-            count={classScopedList.filter((s) => s.status === 'dibuka').length}
+            count={scopedSesiList.filter((s) => s.status === 'dibuka').length}
             variant="dibuka"
             onPress={() => setStatusFilter('dibuka')}
           />
           <FilterChip
             label="Belum Dibuka"
             active={statusFilter === 'belum-dibuka'}
-            count={classScopedList.filter((s) => s.status === 'belum-dibuka').length}
+            count={scopedSesiList.filter((s) => s.status === 'belum-dibuka').length}
             variant="belum-dibuka"
             onPress={() => setStatusFilter('belum-dibuka')}
           />
           <FilterChip
             label="Ditutup"
             active={statusFilter === 'ditutup'}
-            count={classScopedList.filter((s) => s.status === 'ditutup').length}
+            count={scopedSesiList.filter((s) => s.status === 'ditutup').length}
             variant="ditutup"
             onPress={() => setStatusFilter('ditutup')}
           />
         </ScrollView>
-
-        {userDoc && studentClass ? (
-          <>
-            <Text style={styles.filterTitle}>Filter Kelas:</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filterRow}>
-              <FilterChip
-                label="Semua Kelas"
-                active={classScope === 'semua'}
-                count={statusScopedList.length}
-                onPress={() => setClassScope('semua')}
-              />
-              <FilterChip
-                label={`Kelas Saya (${studentClass})`}
-                active={classScope === 'kelas-saya'}
-                count={
-                  statusScopedList.filter((s) => normalizeClassCode(s.kelas) === studentClass)
-                    .length
-                }
-                onPress={() => setClassScope('kelas-saya')}
-              />
-            </ScrollView>
-          </>
-        ) : null}
-
-        {studentLabId && sesiList.length > scopedSesiList.length ? (
-          <>
-            <Text style={styles.filterTitle}>Filter Ruang Lab:</Text>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.filterRow}>
-              <FilterChip
-                label="Lab Saya"
-                active={labScope === 'lab-saya'}
-                count={statusAndClassInMyLab.length}
-                onPress={() => setLabScope('lab-saya')}
-              />
-              <FilterChip
-                label="Semua Lab"
-                active={labScope === 'semua-lab'}
-                count={statusAndClassAcrossAllLabs.length}
-                onPress={() => setLabScope('semua-lab')}
-              />
-            </ScrollView>
-          </>
-        ) : null}
       </View>
     </View>
   );
 
-  const hasActiveFilter =
-    statusFilter !== 'semua' || classScope !== 'semua' || labScope === 'semua-lab';
+  const hasActiveFilter = statusFilter !== 'semua';
 
   return (
     <View style={styles.container}>
       <FlatList
         data={filteredSesiList}
-        extraData={`${statusFilter}:${classScope}:${labScope}`}
+        extraData={statusFilter}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         ListHeaderComponent={renderHeader()}
@@ -436,24 +302,12 @@ export default function PraktikanJadwalScreen() {
             <EmptyState
               title="Tidak Ada Sesi"
               message={
-                classScope === 'kelas-saya' && statusFilter !== 'semua'
-                  ? `Tidak ada sesi Kelas ${studentClass || '-'} dengan status "${statusFilter}".`
-                  : classScope === 'kelas-saya'
-                  ? `Tidak ada sesi praktikum yang terdaftar untuk Kelas ${studentClass || '-'}.`
-                  : statusFilter === 'semua'
-                  ? 'Belum ada jadwal praktikum yang tersedia saat ini.'
-                  : `Tidak ada sesi praktikum dengan status "${statusFilter}".`
+                statusFilter === 'semua'
+                  ? `Belum ada jadwal praktikum untuk lab${studentClass ? ` & Kelas ${studentClass}` : ''} Anda saat ini.`
+                  : `Tidak ada sesi praktikum dengan status "${statusFilter}" pada lab${studentClass ? ` & Kelas ${studentClass}` : ''} Anda.`
               }
               actionText={hasActiveFilter ? 'Reset Filter' : undefined}
-              onAction={
-                hasActiveFilter
-                  ? () => {
-                      setStatusFilter('semua');
-                      setClassScope('semua');
-                      setLabScope('lab-saya');
-                    }
-                  : undefined
-              }
+              onAction={hasActiveFilter ? () => setStatusFilter('semua') : undefined}
             />
           )
         }
@@ -581,24 +435,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#334155',
-  },
-  otherLabNotice: {
-    backgroundColor: '#FFF7ED',
-    borderWidth: 1,
-    borderColor: '#FED7AA',
-    borderRadius: 12,
-    padding: 12,
-    gap: 3,
-  },
-  otherLabTitle: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: '#9A3412',
-  },
-  otherLabSub: {
-    fontSize: 11.5,
-    lineHeight: 17,
-    color: '#C2410C',
   },
   metricsGrid: {
     flexDirection: 'row',

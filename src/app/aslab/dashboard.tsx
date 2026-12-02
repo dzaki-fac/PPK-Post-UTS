@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: Platform.OS === 'web' ? 20 : 14,
     paddingTop: 18,
-    paddingBottom: Platform.OS === 'web' ? 100 : 32,
+    paddingBottom: 100,
   },
   centerContainer: {
     maxWidth: 960,

@@ -37,6 +37,7 @@ import {
 import { formatRupiah } from '@/utils/format';
 import { evaluateLateness } from '@/utils/lateness';
 import { parseSessionQrPayload } from '@/utils/qr-payload';
+import { formatWibWithSeconds } from '@/utils/wib';
 
 const ATTENDANCES_COLLECTION = 'attendances';
 const SESSIONS_COLLECTION = 'sessions';
@@ -53,27 +54,7 @@ export function buildAttendanceId(sessionId: string, studentId: string): string 
 }
 
 function formatWibTimestamp(date: Date): string {
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'Mei',
-    'Jun',
-    'Jul',
-    'Agu',
-    'Sep',
-    'Okt',
-    'Nov',
-    'Des',
-  ];
-  const day = String(date.getDate()).padStart(2, '0');
-  const month = months[date.getMonth()] ?? 'Jan';
-  const year = date.getFullYear();
-  const jam = String(date.getHours()).padStart(2, '0');
-  const menit = String(date.getMinutes()).padStart(2, '0');
-  const detik = String(date.getSeconds()).padStart(2, '0');
-  return `${day} ${month} ${year}, ${jam}:${menit}:${detik} WIB`;
+  return formatWibWithSeconds(date);
 }
 
 function mapLocationSnapshot(raw: unknown): AttendanceLocationSnapshot | undefined {
@@ -221,6 +202,8 @@ export async function checkStudentSessionAttendanceExists(
   return docSnap.exists();
 }
 
+const syncedServerLatenessIds = new Set<string>();
+
 /**
  * Listener real-time seluruh presensi milik satu mahasiswa.
  */
@@ -241,6 +224,18 @@ export function subscribeStudentAttendances(
         mapAttendanceSnapshot(d.id, d.data() as Record<string, unknown>)
       );
       items.sort((a, b) => b.timestamp - a.timestamp);
+      items.forEach((item) => {
+        if (
+          item.attendanceStatus !== 'izin' &&
+          item.verificationMethod !== 'manual-asprak' &&
+          item.verificationMethod !== 'leave-approved' &&
+          item.lateness?.evaluatedBy === 'client' &&
+          !syncedServerLatenessIds.has(item.id)
+        ) {
+          syncedServerLatenessIds.add(item.id);
+          void requestServerLatenessEvaluation(item.id);
+        }
+      });
       onData(items);
     },
     (err) => {
@@ -519,6 +514,16 @@ export async function submitAttendance({
     return {
       success: false,
       message: `Presensi ditolak. Sesi ini khusus untuk Kelas ${sessionClass}, sedangkan Anda terdaftar di Kelas ${studentClass}.`,
+    };
+  }
+
+  // 2B. Validasi kesesuaian laboratorium terdaftar praktikan vs lab sesi
+  const studentLabId = student.labId?.trim() || '';
+  const sessionLabId = activeSession.labId?.trim() || '';
+  if (studentLabId && sessionLabId !== studentLabId) {
+    return {
+      success: false,
+      message: `Presensi ditolak. Sesi ini berlangsung di ${activeSession.ruang || sessionLabId || 'laboratorium lain'}, sedangkan Anda terdaftar di laboratorium lain.`,
     };
   }
 

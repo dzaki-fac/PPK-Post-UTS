@@ -16,15 +16,16 @@ import { EmptyState } from '@/components/empty-state';
 import { SesiCard } from '@/components/sesi-card';
 import { useAuth } from '@/context/auth-context';
 import { normalizeClassCode, subscribeAllAttendances } from '@/services/attendance-service';
+import { buildFallbackDefaultLabs, subscribeLabs } from '@/services/lab-service';
 import { LeaveRequestDocument, subscribeLeaveRequests } from '@/services/leave-service';
 import {
   isSessionExpired,
-  subscribeSessions,
   subscribeSessionsByLabIds,
   updateSessionStatus,
 } from '@/services/session-service';
 import {
   AttendanceDocument,
+  LabLocationDocument,
   SessionDocument,
   SessionStatus,
 } from '@/types/praktikum';
@@ -35,34 +36,37 @@ type ClassFilterType = 'semua' | 'A' | 'B';
 export default function JadwalAsprakScreen() {
   const { userDoc } = useAuth();
   const [sesiList, setSesiList] = useState<SessionDocument[]>([]);
+  const [labs, setLabs] = useState<LabLocationDocument[]>([]);
   const [attendances, setAttendances] = useState<AttendanceDocument[]>([]);
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequestDocument[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(true);
   const [filter, setFilter] = useState<FilterType>('semua');
   const [classFilter, setClassFilter] = useState<ClassFilterType>('semua');
+  const [labFilter, setLabFilter] = useState<string>('semua');
 
-  const assignedLabIds = useMemo(() => userDoc?.labIds ?? [], [userDoc?.labIds]);
+  const rawLabIds = userDoc?.labIds;
+  const rawLabId = userDoc?.labId;
+  const assignedLabIds = useMemo(() => {
+    if (rawLabIds && rawLabIds.length > 0) return rawLabIds;
+    if (rawLabId) return [rawLabId];
+    return [];
+  }, [rawLabIds, rawLabId]);
 
   useEffect(() => {
-    const unsubSessions =
-      assignedLabIds.length > 0
-        ? subscribeSessionsByLabIds(
-            assignedLabIds,
-            (items) => {
-              setSesiList(items);
-              setLoadingSessions(false);
-            },
-            () => setLoadingSessions(false),
-            { autoCloseExpired: true }
-          )
-        : subscribeSessions(
-            (items) => {
-              setSesiList(items);
-              setLoadingSessions(false);
-            },
-            () => setLoadingSessions(false),
-            { autoCloseExpired: true }
-          );
+    const unsubSessions = subscribeSessionsByLabIds(
+      assignedLabIds,
+      (items) => {
+        setSesiList(items);
+        setLoadingSessions(false);
+      },
+      () => setLoadingSessions(false),
+      { autoCloseExpired: true }
+    );
+
+    const unsubLabs = subscribeLabs(
+      (items) => setLabs(items.length > 0 ? items : buildFallbackDefaultLabs()),
+      () => setLabs(buildFallbackDefaultLabs())
+    );
 
     const unsubAttendances = subscribeAllAttendances((items) => {
       setAttendances(items);
@@ -74,6 +78,7 @@ export default function JadwalAsprakScreen() {
 
     return () => {
       unsubSessions();
+      unsubLabs();
       unsubAttendances();
       unsubLeaves();
     };
@@ -90,6 +95,11 @@ export default function JadwalAsprakScreen() {
     return () => clearInterval(timer);
   }, [sesiList]);
 
+  const scopedLabs = useMemo(
+    () => labs.filter((l) => assignedLabIds.includes(l.id)),
+    [labs, assignedLabIds]
+  );
+
   const scopedSessionIds = useMemo(() => new Set(sesiList.map((s) => s.id)), [sesiList]);
 
   const scopedAttendances = useMemo(
@@ -103,38 +113,52 @@ export default function JadwalAsprakScreen() {
   const pendingLeaves = useMemo(
     () =>
       leaveRequests.filter(
-        (r) =>
-          r.status === 'menunggu' &&
-          (assignedLabIds.length === 0 || scopedSessionIds.has(r.sessionId))
+        (r) => r.status === 'menunggu' && scopedSessionIds.has(r.sessionId)
       ).length,
-    [leaveRequests, assignedLabIds.length, scopedSessionIds]
+    [leaveRequests, scopedSessionIds]
   );
 
   const statusScopedSesiList = useMemo(() => {
-    if (filter === 'semua') return sesiList;
-    return sesiList.filter((s) => s.status === filter);
-  }, [sesiList, filter]);
+    return sesiList.filter((s) => {
+      const matchStatus = filter === 'semua' || s.status === filter;
+      const matchLab = labFilter === 'semua' || s.labId === labFilter;
+      return matchStatus && matchLab;
+    });
+  }, [sesiList, filter, labFilter]);
 
   const classScopedSesiList = useMemo(() => {
-    if (classFilter === 'semua') return sesiList;
-    return sesiList.filter((s) => normalizeClassCode(s.kelas) === classFilter);
-  }, [sesiList, classFilter]);
+    return sesiList.filter((s) => {
+      const matchClass = classFilter === 'semua' || normalizeClassCode(s.kelas) === classFilter;
+      const matchLab = labFilter === 'semua' || s.labId === labFilter;
+      return matchClass && matchLab;
+    });
+  }, [sesiList, classFilter, labFilter]);
+
+  const labScopedSesiList = useMemo(() => {
+    return sesiList.filter((s) => {
+      const matchStatus = filter === 'semua' || s.status === filter;
+      const matchClass = classFilter === 'semua' || normalizeClassCode(s.kelas) === classFilter;
+      return matchStatus && matchClass;
+    });
+  }, [sesiList, filter, classFilter]);
 
   const filteredSesiList = useMemo(() => {
-    const byStatus =
-      filter === 'semua'
-        ? classScopedSesiList
-        : classScopedSesiList.filter((s) => s.status === filter);
+    const matched = sesiList.filter((s) => {
+      const matchStatus = filter === 'semua' || s.status === filter;
+      const matchClass = classFilter === 'semua' || normalizeClassCode(s.kelas) === classFilter;
+      const matchLab = labFilter === 'semua' || s.labId === labFilter;
+      return matchStatus && matchClass && matchLab;
+    });
     const statusRank = (status: SessionStatus) =>
       status === 'dibuka' ? 0 : status === 'belum-dibuka' ? 1 : 2;
-    return [...byStatus].sort((a, b) => {
+    return [...matched].sort((a, b) => {
       const rankDiff = statusRank(a.status) - statusRank(b.status);
       if (rankDiff !== 0) return rankDiff;
       const aTime = a.openedAt || a.updatedAt || a.createdAt;
       const bTime = b.openedAt || b.updatedAt || b.createdAt;
       return bTime.localeCompare(aTime);
     });
-  }, [classScopedSesiList, filter]);
+  }, [sesiList, filter, classFilter, labFilter]);
 
   const totalSesi = sesiList.length;
   const totalDibuka = sesiList.filter((s) => s.status === 'dibuka').length;
@@ -347,17 +371,65 @@ export default function JadwalAsprakScreen() {
             );
           })}
         </ScrollView>
+
+        {scopedLabs.length > 0 ? (
+          <>
+            <Text style={styles.filterTitle}>Filter Laboratorium:</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filterRow}>
+              <Pressable
+                onPress={() => setLabFilter('semua')}
+                style={({ pressed }) => [
+                  styles.filterChip,
+                  labFilter === 'semua' && styles.filterChipActive,
+                  pressed && styles.chipPressed,
+                ]}>
+                <Text
+                  style={[
+                    styles.filterChipText,
+                    labFilter === 'semua' && styles.filterChipTextActive,
+                  ]}>
+                  Semua Lab ({labScopedSesiList.length})
+                </Text>
+              </Pressable>
+              {scopedLabs.map((l) => {
+                const active = labFilter === l.id;
+                const count = labScopedSesiList.filter((s) => s.labId === l.id).length;
+                return (
+                  <Pressable
+                    key={l.id}
+                    onPress={() => setLabFilter(l.id)}
+                    style={({ pressed }) => [
+                      styles.filterChip,
+                      active && styles.filterChipActive,
+                      pressed && styles.chipPressed,
+                    ]}>
+                    <Text
+                      style={[
+                        styles.filterChipText,
+                        active && styles.filterChipTextActive,
+                      ]}>
+                      {l.kode} • {l.nama} ({count})
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </>
+        ) : null}
       </View>
     </View>
   );
 
-  const hasActiveFilter = filter !== 'semua' || classFilter !== 'semua';
+  const hasActiveFilter = filter !== 'semua' || classFilter !== 'semua' || labFilter !== 'semua';
 
   return (
     <View style={styles.root}>
       <FlatList
         data={filteredSesiList}
-        extraData={`${filter}:${classFilter}`}
+        extraData={`${filter}:${classFilter}:${labFilter}`}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         ListHeaderComponent={renderHeader()}
@@ -380,7 +452,9 @@ export default function JadwalAsprakScreen() {
               }
               message={
                 hasActiveFilter && sesiList.length > 0
-                  ? 'Tidak ditemukan sesi untuk kombinasi filter status dan kelas saat ini.'
+                  ? 'Tidak ditemukan sesi untuk kombinasi filter status, kelas, dan lab saat ini.'
+                  : assignedLabIds.length === 0
+                  ? 'Akun Asprak Anda belum ditugaskan ke laboratorium mana pun. Hubungi Aslab untuk penugasan lab.'
                   : 'Jadwal sesi praktikum dibuat oleh Aslab untuk laboratorium yang Anda ampu.'
               }
               actionText={hasActiveFilter ? 'Reset Filter' : undefined}
@@ -389,6 +463,7 @@ export default function JadwalAsprakScreen() {
                   ? () => {
                       setFilter('semua');
                       setClassFilter('semua');
+                      setLabFilter('semua');
                     }
                   : undefined
               }

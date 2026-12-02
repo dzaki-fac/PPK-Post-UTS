@@ -64,8 +64,8 @@ function targetRoute(item: NotificationDocument, role: UserRole | null): Href | 
   ) {
     return '/praktikan/tagihan' as Href;
   }
-  if (item.relatedSessionId) return '/praktikan/jadwal' as Href;
-  if (item.relatedLeaveId) return '/praktikan/pengajuan-izin' as Href;
+  if (item.relatedSessionId) return `/praktikan/detail-sesi/${item.relatedSessionId}` as Href;
+  if (item.relatedLeaveId) return '/praktikan/riwayat' as Href;
   return null;
 }
 

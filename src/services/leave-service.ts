@@ -20,7 +20,7 @@ import {
   Unsubscribe,
 } from 'firebase/firestore';
 
-import { db } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
 import { AICategory, AISentiment, analyzeLeaveReason } from './ai-service';
 import { notifyLeaveDecision } from './notification-service';
 
@@ -65,6 +65,7 @@ export interface CreateLeaveRequestInput {
   studentName: string;
   studentNim: string;
   studentClass: string;
+  studentLabId?: string;
   alasan: string;
   lampiranUrl?: string;
 }
@@ -195,6 +196,30 @@ export async function createLeaveRequest(
     throw new Error('Alasan izin minimal harus 10 karakter.');
   }
 
+  // Validasi kesesuaian lab dan kelas sesi di Firestore
+  try {
+    const sessSnap = await getDoc(doc(db, 'sessions', input.sessionId));
+    if (sessSnap.exists()) {
+      const sData = sessSnap.data() as Record<string, unknown>;
+      const sessLabId = typeof sData.labId === 'string' ? sData.labId.trim() : '';
+      const studLabId = input.studentLabId?.trim() || '';
+      if (studLabId && sessLabId !== studLabId) {
+        throw new Error('Pengajuan izin ditolak. Sesi ini berada di luar laboratorium terdaftar Anda.');
+      }
+      const sessClass = typeof sData.kelas === 'string'
+        ? sData.kelas.replace(/[^A-Za-z]/g, '').slice(-1).toUpperCase()
+        : '';
+      const studClass = input.studentClass.replace(/[^A-Za-z]/g, '').slice(-1).toUpperCase();
+      if (studClass && sessClass && studClass !== sessClass) {
+        throw new Error(`Pengajuan izin ditolak. Sesi ini khusus untuk Kelas ${sessClass}.`);
+      }
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith('Pengajuan izin ditolak')) {
+      throw err;
+    }
+  }
+
   // Jalankan inferensi AI lokal on-device
   const aiResult = await analyzeLeaveReason(cleanAlasan);
 
@@ -313,15 +338,17 @@ export function subscribeLeaveRequests(
           docs.push({ id: snapDoc.id, ...snapDoc.data() } as LeaveRequestDocument);
         });
 
-        // Sinkronisasi memori lokal dengan dokumen Firestore & sertakan demo awal jika belum ada
+        // Sertakan data demo awal hanya saat tidak ada sesi Firebase Auth (mode preview Sprint 1)
         const mergedDocs = [...docs];
-        DEFAULT_DEMO_LEAVES.forEach((demo) => {
-          if (!mergedDocs.some((d) => d.id === demo.id)) {
-            if (!statusFilter || demo.status === statusFilter) {
-              mergedDocs.push(demo);
+        if (!auth.currentUser) {
+          DEFAULT_DEMO_LEAVES.forEach((demo) => {
+            if (!mergedDocs.some((d) => d.id === demo.id)) {
+              if (!statusFilter || demo.status === statusFilter) {
+                mergedDocs.push(demo);
+              }
             }
-          }
-        });
+          });
+        }
 
         // Urutkan dokumen terbaru di atas secara in-memory (0ms)
         mergedDocs.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
@@ -382,10 +409,13 @@ export function subscribeStudentLeaveRequests(
   let unsubscribeFirestore: Unsubscribe = () => {};
 
   try {
-    const colRef = collection(db, 'leave_requests');
+    const q = query(
+      collection(db, 'leave_requests'),
+      where('studentId', '==', studentId)
+    );
 
     unsubscribeFirestore = onSnapshot(
-      colRef,
+      q,
       (snapshot) => {
         isFirestoreActive = true;
         const docs: LeaveRequestDocument[] = [];
@@ -396,10 +426,11 @@ export function subscribeStudentLeaveRequests(
           }
         });
 
-        // Sertakan pengajuan lokal atau demo yang cocok dengan studentId atau studentNim
+        // Sertakan hanya pengajuan lokal milik pengguna non-dummy saat fallback
         inMemoryStore
           .filter(
             (r) =>
+              !r.id.startsWith('leave-demo-') &&
               (r.studentId === studentId || (studentNim && r.studentNim === studentNim)) &&
               !docs.some((d) => d.id === r.id)
           )
@@ -534,11 +565,7 @@ export async function reviewLeaveRequest(
       });
     });
   } else {
-    try {
-      await setDoc(docRef, firestorePayload, { merge: true });
-    } catch (error) {
-      console.warn('Peringatan: Gagal memperbarui penolakan izin di Firestore:', error);
-    }
+    await setDoc(docRef, firestorePayload, { merge: true });
   }
 
   if (targetIndex >= 0 && targetDoc) {

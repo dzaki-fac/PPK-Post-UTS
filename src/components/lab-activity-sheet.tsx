@@ -15,6 +15,8 @@ interface LabActivitySheetProps {
   activity: LabWithActivity;
   role: RawUserRole;
   userClass?: 'A' | 'B';
+  userLabId?: string;
+  userLabIds?: string[];
   onClose: () => void;
   onNavigateToSession?: (sessionId: string) => void;
 }
@@ -23,6 +25,8 @@ export function LabActivitySheet({
   activity,
   role,
   userClass,
+  userLabId,
+  userLabIds,
   onClose,
   onNavigateToSession,
 }: LabActivitySheetProps) {
@@ -50,6 +54,11 @@ export function LabActivitySheet({
   const isClassMatch = !userClass || !ongoingSession
     ? true
     : ongoingSession.kelas.includes(userClass);
+  const isLabMatch = !userLabId || !lab.id ? true : lab.id === userLabId;
+  const isSessionEligible = isClassMatch && isLabMatch;
+  const isAsprakLabMatch = !isPraktikan && !isAslab && userLabIds !== undefined
+    ? userLabIds.includes(lab.id)
+    : true;
 
   return (
     <View style={styles.sheetContainer}>
@@ -57,7 +66,7 @@ export function LabActivitySheet({
       <View style={styles.sheetHeader}>
         <View style={styles.headerTitleWrap}>
           <View style={styles.titleRow}>
-            <Text style={styles.labName} numberOfLines={1}>
+            <Text style={styles.labName}>
               {lab.nama}
             </Text>
             <View style={[styles.codeBadge, { backgroundColor: accentTint, borderColor: accentBorder }]}>
@@ -164,23 +173,35 @@ export function LabActivitySheet({
               <View style={styles.actionRow}>
                 {isPraktikan ? (
                   <TouchableOpacity
+                    disabled={!isSessionEligible}
                     style={[
                       styles.primaryButton,
                       { backgroundColor: accentColor },
-                      !isClassMatch && styles.disabledButton,
+                      !isSessionEligible && styles.disabledButton,
                     ]}
                     onPress={() => handleOpenSession(ongoingSession.id)}>
                     <Text style={styles.primaryButtonText}>
-                      {ongoingSession.status === 'dibuka'
+                      {!isLabMatch
+                        ? 'Terdaftar di Lab Lain'
+                        : !isClassMatch
+                        ? 'Beda Kelas'
+                        : ongoingSession.status === 'dibuka'
                         ? 'Buka Form Presensi'
                         : 'Lihat Detail Sesi'}
                     </Text>
                   </TouchableOpacity>
                 ) : (
                   <TouchableOpacity
-                    style={[styles.primaryButton, { backgroundColor: accentColor }]}
+                    disabled={!isAsprakLabMatch}
+                    style={[
+                      styles.primaryButton,
+                      { backgroundColor: accentColor },
+                      !isAsprakLabMatch && styles.disabledButton,
+                    ]}
                     onPress={() => handleOpenSession(ongoingSession.id)}>
-                    <Text style={styles.primaryButtonText}>Kelola Sesi Ini</Text>
+                    <Text style={styles.primaryButtonText}>
+                      {isAsprakLabMatch ? 'Kelola Sesi Ini' : 'Bukan Lab Diampu'}
+                    </Text>
                   </TouchableOpacity>
                 )}
               </View>
@@ -231,10 +252,19 @@ export function LabActivitySheet({
               </View>
 
               <TouchableOpacity
-                style={[styles.secondaryButton, { borderColor: accentColor }]}
+                disabled={!isAsprakLabMatch || (isPraktikan && !isLabMatch)}
+                style={[
+                  styles.secondaryButton,
+                  { borderColor: accentColor },
+                  (!isAsprakLabMatch || (isPraktikan && !isLabMatch)) && styles.disabledButton,
+                ]}
                 onPress={() => handleOpenSession(nextSession.id)}>
                 <Text style={[styles.secondaryButtonText, { color: accentColor }]}>
-                  Lihat Jadwal Lengkap
+                  {!isAsprakLabMatch
+                    ? 'Bukan Lab Diampu'
+                    : isPraktikan && !isLabMatch
+                    ? 'Terdaftar di Lab Lain'
+                    : 'Lihat Jadwal Lengkap'}
                 </Text>
               </TouchableOpacity>
             </View>
@@ -292,6 +322,7 @@ const styles = StyleSheet.create({
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 8,
   },
   labName: {
@@ -299,6 +330,7 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#0F172A',
     letterSpacing: -0.3,
+    flexShrink: 1,
   },
   codeBadge: {
     paddingHorizontal: 6,

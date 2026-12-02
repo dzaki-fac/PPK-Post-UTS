@@ -196,13 +196,24 @@ export async function syncSelfRegisteredMemberToLabMembers(params: {
   }
 
   try {
-    const existingSnap = await getDocs(
-      query(
-        collection(db, LAB_MEMBERS_COLLECTION),
-        where('emailLower', '==', emailLower)
-      )
-    );
-    if (!existingSnap.empty) {
+    const [existingByEmail, existingByUid] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, LAB_MEMBERS_COLLECTION),
+          where('emailLower', '==', emailLower)
+        )
+      ).catch(() => null),
+      getDocs(
+        query(
+          collection(db, LAB_MEMBERS_COLLECTION),
+          where('uid', '==', params.uid)
+        )
+      ).catch(() => null),
+    ]);
+    if (
+      (existingByEmail && !existingByEmail.empty) ||
+      (existingByUid && !existingByUid.empty)
+    ) {
       return;
     }
 
@@ -228,10 +239,11 @@ export async function syncSelfRegisteredMemberToLabMembers(params: {
       const targetLabId = params.labId?.trim() || allLabs[0]?.id || 'lab-komputasi-1';
       const labObj = labById.get(targetLabId);
       const courseId = params.courseId ?? labObj?.courseId ?? DEFAULT_COURSE_ID;
-      const memberId = cleanNim
+      const preferredId = cleanNim
         ? buildPraktikanMemberId(courseId, cleanNim)
         : `${sanitizeDocKey(courseId)}_praktikan_${params.uid}`;
-      const payload: LabMemberDocument = {
+      const fallbackUidId = `${sanitizeDocKey(courseId)}_praktikan_${params.uid}`;
+      const buildPayload = (memberId: string): LabMemberDocument => ({
         id: memberId,
         courseId,
         labId: targetLabId,
@@ -246,8 +258,18 @@ export async function syncSelfRegisteredMemberToLabMembers(params: {
         createdBy: params.uid,
         createdAt: now,
         updatedAt: now,
-      };
-      await setDoc(doc(db, LAB_MEMBERS_COLLECTION, memberId), payload);
+      });
+
+      try {
+        await setDoc(doc(db, LAB_MEMBERS_COLLECTION, preferredId), buildPayload(preferredId));
+      } catch {
+        if (fallbackUidId !== preferredId) {
+          await setDoc(
+            doc(db, LAB_MEMBERS_COLLECTION, fallbackUidId),
+            buildPayload(fallbackUidId)
+          );
+        }
+      }
       return;
     }
 
@@ -279,7 +301,15 @@ export async function syncSelfRegisteredMemberToLabMembers(params: {
         createdAt: now,
         updatedAt: now,
       };
-      await setDoc(doc(db, LAB_MEMBERS_COLLECTION, memberId), payload);
+      try {
+        await setDoc(doc(db, LAB_MEMBERS_COLLECTION, memberId), payload);
+      } catch {
+        const uidMemberId = `${sanitizeDocKey(labId)}_asprak_${params.uid}`;
+        await setDoc(doc(db, LAB_MEMBERS_COLLECTION, uidMemberId), {
+          ...payload,
+          id: uidMemberId,
+        });
+      }
     }
   } catch (error) {
     console.warn('Sinkronisasi registrasi mandiri ke /lab_members dilewati:', error);
@@ -337,6 +367,59 @@ export function subscribeAllActiveMembers(
   );
 }
 
+/**
+ * Listener real-time praktikan aktif yang berada pada daftar lab tertentu (`labIds`).
+ * Menggunakan `where('labId', 'in', chunk)` agar selaras dengan rule `teachesLab(labId)` bagi Asprak.
+ */
+export function subscribePraktikanMembersByLabIds(
+  labIds: string[],
+  onData: (members: LabMemberDocument[]) => void,
+  onError?: (error: Error) => void
+): Unsubscribe {
+  const cleanLabIds = Array.from(new Set(labIds.map((id) => id.trim()).filter(Boolean)));
+  if (cleanLabIds.length === 0) {
+    onData([]);
+    return () => {};
+  }
+
+  const chunks: string[][] = [];
+  for (let i = 0; i < cleanLabIds.length; i += 30) {
+    chunks.push(cleanLabIds.slice(i, i + 30));
+  }
+
+  const chunkResults = new Map<number, LabMemberDocument[]>();
+  const emitMerged = () => {
+    const byId = new Map<string, LabMemberDocument>();
+    chunkResults.forEach((items) => {
+      items.forEach((m) => byId.set(m.id, m));
+    });
+    const list = Array.from(byId.values()).sort((a, b) => a.nama.localeCompare(b.nama));
+    onData(list);
+  };
+
+  const unsubscribes = chunks.map((chunk, idx) =>
+    onSnapshot(
+      query(collection(db, LAB_MEMBERS_COLLECTION), where('labId', 'in', chunk)),
+      (snapshot) => {
+        const items = snapshot.docs
+          .map((d) => ({ ...(d.data() as LabMemberDocument), id: d.id }))
+          .filter((m) => m.role === 'praktikan' && m.status !== 'removed');
+        chunkResults.set(idx, items);
+        emitMerged();
+      },
+      (error) => {
+        chunkResults.set(idx, []);
+        emitMerged();
+        if (onError) onError(error);
+      }
+    )
+  );
+
+  return () => {
+    unsubscribes.forEach((unsub) => unsub());
+  };
+}
+
 export async function updateLabMemberProfile(
   memberId: string,
   updates: { nama: string; email: string; kelas?: 'A' | 'B' | null; uid?: string | null }
@@ -361,10 +444,42 @@ export async function updateLabMemberProfile(
     updatedAt: now,
   });
 
-  if (updates.uid && updates.kelas !== undefined) {
+  if (updates.uid) {
+    try {
+      const siblingSnap = await getDocs(
+        query(
+          collection(db, LAB_MEMBERS_COLLECTION),
+          where('uid', '==', updates.uid),
+          where('status', '==', 'active')
+        )
+      );
+      if (!siblingSnap.empty) {
+        const batch = writeBatch(db);
+        siblingSnap.docs.forEach((d) => {
+          if (d.id === memberId) return;
+          batch.update(d.ref, {
+            nama: cleanNama,
+            email: cleanEmail,
+            emailLower: cleanEmail,
+            ...(updates.kelas !== undefined
+              ? { kelas: updates.kelas ? updates.kelas : deleteField() }
+              : {}),
+            updatedAt: now,
+          });
+        });
+        await batch.commit();
+      }
+    } catch {
+      // non-fatal
+    }
+
     try {
       await updateDoc(doc(db, USERS_COLLECTION, updates.uid), {
-        kelas: updates.kelas ? updates.kelas : deleteField(),
+        nama: cleanNama,
+        emailLower: cleanEmail,
+        ...(updates.kelas !== undefined
+          ? { kelas: updates.kelas ? updates.kelas : deleteField() }
+          : {}),
         updatedAt: now,
       });
     } catch {
@@ -661,6 +776,7 @@ export async function upsertSingleLabMember(params: {
   nim?: string;
   kelas?: 'A' | 'B' | null;
   createdBy: string;
+  knownUid?: string | null;
 }): Promise<LabMemberDocument> {
   const cleanNama = params.nama.trim();
   const emailLower = normalizeEmailLower(params.email);
@@ -676,16 +792,18 @@ export async function upsertSingleLabMember(params: {
     throw new Error('NIM praktikan wajib berupa 14 digit angka.');
   }
 
-  let matchedUid: string | null = null;
-  try {
-    const userSnap = await getDocs(
-      query(collection(db, USERS_COLLECTION), where('email', '==', emailLower))
-    );
-    if (!userSnap.empty) {
-      matchedUid = userSnap.docs[0].id;
+  let matchedUid: string | null = params.knownUid ?? null;
+  if (!matchedUid) {
+    try {
+      const userSnap = await getDocs(
+        query(collection(db, USERS_COLLECTION), where('email', '==', emailLower))
+      );
+      if (!userSnap.empty) {
+        matchedUid = userSnap.docs[0].id;
+      }
+    } catch {
+      matchedUid = null;
     }
-  } catch {
-    matchedUid = null;
   }
 
   const now = new Date().toISOString();
@@ -827,8 +945,29 @@ export async function syncAsprakLabAssignments(params: {
 
   if (matchedUid) {
     try {
+      // Gabungkan seluruh labIds aktif asprak ini di semua mata kuliah
+      let mergedLabIds = targetLabIds;
+      try {
+        const allAsprakSnap = await getDocs(
+          query(
+            collection(db, LAB_MEMBERS_COLLECTION),
+            where('emailLower', '==', emailLower),
+            where('status', '==', 'active')
+          )
+        );
+        const acrossCourses = allAsprakSnap.docs
+          .map((d) => d.data() as LabMemberDocument)
+          .filter((m) => m.role === 'asprak' && m.labId)
+          .map((m) => m.labId);
+        if (acrossCourses.length > 0) {
+          mergedLabIds = Array.from(new Set([...acrossCourses, ...targetLabIds]));
+        }
+      } catch {
+        // Fallback ke targetLabIds mata kuliah ini bila query lintas mata kuliah gagal
+      }
+
       await updateDoc(doc(db, USERS_COLLECTION, matchedUid), {
-        labIds: targetLabIds,
+        labIds: mergedLabIds,
         kelas: params.kelas ? params.kelas : deleteField(),
         emailLower,
         updatedAt: now,

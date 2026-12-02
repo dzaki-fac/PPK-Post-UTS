@@ -31,14 +31,9 @@ export function LabStatusCard({ item }: LabStatusCardProps) {
 
   return (
     <View style={styles.card}>
-      <View style={styles.headerRow}>
-        <View style={styles.titleWrap}>
-          <Text style={styles.labName} numberOfLines={1}>
-            {lab.nama}
-          </Text>
-          <View style={styles.codeChip}>
-            <Text style={styles.codeText}>{lab.kode}</Text>
-          </View>
+      <View style={styles.headerMetaRow}>
+        <View style={styles.codeChip}>
+          <Text style={styles.codeText}>{lab.kode}</Text>
         </View>
         <View
           style={[
@@ -48,6 +43,8 @@ export function LabStatusCard({ item }: LabStatusCardProps) {
           <Text style={[styles.stateLabel, { color: badgeStyle.text }]}>{badgeStyle.label}</Text>
         </View>
       </View>
+
+      <Text style={styles.labName}>{lab.nama}</Text>
 
       <Text style={styles.locationText}>
         {lab.gedung}
@@ -134,24 +131,18 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 10,
   },
-  headerRow: {
+  headerMetaRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 8,
     flexWrap: 'wrap',
   },
-  titleWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flex: 1,
-  },
   labName: {
     fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
-    flexShrink: 1,
+    lineHeight: 22,
   },
   codeChip: {
     backgroundColor: Colors.aslabTint,

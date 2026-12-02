@@ -428,7 +428,6 @@ export function buildHybridMapHtml(params: BuildHybridMapHtmlParams): string {
               iconAnchor: [32, 14],
             });
             const marker = L.marker([visualLat, visualLng], { icon }).addTo(markersLayer);
-            marker.bindPopup(buildLabPopupHtml(lab, color), { closeButton: false });
             marker.on('click', () => {
               postToHost({ type: 'SELECT_LAB', labId: lab.id });
             });
@@ -702,8 +701,6 @@ export function buildHybridMapHtml(params: BuildHybridMapHtmlParams): string {
           icon: makeSvgPin(lab.kode, activeColor, isSel),
         });
         marker.addListener('click', () => {
-          infoWin.setContent(buildLabPopupHtml(lab, color));
-          infoWin.open(map, marker);
           postToHost({ type: 'SELECT_LAB', labId: lab.id });
         });
         gMarkers[lab.id] = { marker, color, lab };

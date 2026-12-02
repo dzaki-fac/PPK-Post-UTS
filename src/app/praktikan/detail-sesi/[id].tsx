@@ -404,31 +404,21 @@ export default function PraktikanDetailSesiScreen() {
               </Pressable>
             </View>
           ) : isExcusedAbsence ? (
-            /* Case 1B: Tidak Hadir dengan Izin (Disetujui) — Excused Absence */
-            <View style={styles.alreadyBox}>
-              {/* Tampilan status tidak hadir dengan izin disetujui berwarna biru */}
+            /* Case 1B: Tidak Hadir dengan Izin (Disetujui) */
+            <View style={[styles.alreadyBox, styles.excusedBox]}>
               <View style={styles.excusedIconCircle}>
                 <Text style={styles.excusedIconText}>i</Text>
               </View>
-              <Text style={styles.excusedTitle}>Tidak Hadir dengan Izin</Text>
-              <Text style={styles.alreadySubtitle}>
-                Persetujuan izin dari Asprak mencatat Anda sebagai tidak hadir dengan izin (excused absence) dan membebaskan dari denda keterlambatan.
-              </Text>
-              <View style={styles.excusedStatusBox}>
-                <Text style={styles.excusedStatusLabel}>Status Kehadiran:</Text>
-                <Text style={styles.excusedStatusValue}>
-                  Tidak Hadir dengan Izin (Disetujui)
-                </Text>
-              </View>
-              <Text style={styles.alreadyNotice}>
-                Keputusan izin tidak mengubah catatan kehadiran menjadi hadir. Praktikan tidak dapat melakukan presensi pada sesi ini.
+              <Text style={styles.excusedTitle}>Izin Disetujui</Text>
+              <Text style={styles.excusedSubtitle}>
+                Anda tidak perlu melakukan presensi pada sesi ini.
               </Text>
 
               <Pressable
                 style={[styles.actionBtn, styles.actionBtnExcusedDisabled]}
                 disabled>
                 <Text style={styles.actionBtnTextExcused}>
-                  Tidak Hadir dengan Izin (Disetujui)
+                  Status: Izin (Bebas Presensi)
                 </Text>
               </Pressable>
             </View>
@@ -1172,6 +1162,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#EFF6FF',
     borderColor: '#BFDBFE',
   },
+  excusedBox: {
+    paddingVertical: 20,
+    paddingHorizontal: 16,
+    gap: 10,
+  },
   excusedIconCircle: {
     width: 52,
     height: 52,
@@ -1193,6 +1188,13 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#1E3A8A',
     textAlign: 'center',
+  },
+  excusedSubtitle: {
+    fontSize: 13.5,
+    color: '#4B5563',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 6,
   },
   excusedStatusBox: {
     width: '100%',
@@ -1219,6 +1221,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#EFF6FF',
     borderWidth: 1,
     borderColor: '#BFDBFE',
+    alignSelf: 'stretch',
+    paddingHorizontal: 16,
+    marginTop: 4,
   },
   actionBtnTextExcused: {
     fontSize: 14,

@@ -158,9 +158,7 @@ export default function AslabDashboardScreen() {
                 <Text style={styles.periodStatLbl}>Presensi Hadir</Text>
               </View>
               <View style={styles.periodStatItem}>
-                <Text
-                  style={[styles.periodStatVal, { color: '#15803D', fontSize: 14 }]}
-                  numberOfLines={1}>
+                <Text style={[styles.periodStatVal, { color: '#15803D' }]}>
                   {formatRupiah(snapshot.financeSummary.paidAmount)}
                 </Text>
                 <Text style={styles.periodStatLbl}>Denda Lunas</Text>
@@ -520,13 +518,13 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   metricLbl: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: '#334155',
     marginTop: 2,
   },
   metricDesc: {
-    fontSize: 11,
+    fontSize: 12,
     color: '#64748B',
   },
   skeletonGroup: {
@@ -548,7 +546,7 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   periodSummaryTitle: {
-    fontSize: 13,
+    fontSize: 14.5,
     fontWeight: '800',
     color: '#0F172A',
   },
@@ -557,37 +555,38 @@ const styles = StyleSheet.create({
     borderColor: Colors.aslabBorder,
     borderWidth: 1,
     paddingHorizontal: 10,
-    paddingVertical: 3,
+    paddingVertical: 4,
     borderRadius: 20,
   },
   periodSummaryPillText: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
     color: Colors.aslabPrimary,
   },
   periodSummaryGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 8,
+    gap: 10,
   },
   periodStatItem: {
-    flex: 1,
-    minWidth: 74,
+    flexGrow: 1,
+    flexBasis: '47%',
+    minWidth: 130,
     backgroundColor: '#F8FAFC',
     borderRadius: 10,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    gap: 2,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    gap: 3,
   },
   periodStatVal: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '900',
     color: '#0F172A',
   },
   periodStatLbl: {
-    fontSize: 10.5,
+    fontSize: 12,
     fontWeight: '600',
     color: '#64748B',
   },

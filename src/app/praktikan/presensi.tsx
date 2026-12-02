@@ -803,11 +803,11 @@ export default function PraktikanPresensiScreen() {
             <View style={styles.excusedCard}>
               {/* Tampilan status tidak hadir dengan izin disetujui berwarna biru */}
               <View style={styles.excusedBadge}>
-                <Text style={styles.excusedBadgeText}>IZIN DISETUJUI</Text>
+                <Text style={styles.excusedBadgeText}>Izin Disetujui</Text>
               </View>
-              <Text style={styles.excusedTitle}>Izin Disetujui</Text>
+              <Text style={styles.excusedTitle}>Tidak Perlu Presensi</Text>
               <Text style={styles.excusedDesc}>
-                Izin pada sesi ini sudah disetujui, sehingga Anda tidak perlu melakukan presensi.
+                Anda tercatat izin pada sesi ini.
               </Text>
               <Pressable
                 accessibilityRole="button"

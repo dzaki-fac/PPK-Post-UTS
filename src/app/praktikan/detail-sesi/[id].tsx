@@ -405,12 +405,12 @@ export default function PraktikanDetailSesiScreen() {
             </View>
           ) : isExcusedAbsence ? (
             /* Case 1B: Tidak Hadir dengan Izin (Disetujui) */
-            <View style={styles.alreadyBox}>
+            <View style={[styles.alreadyBox, styles.excusedBox]}>
               <View style={styles.excusedIconCircle}>
                 <Text style={styles.excusedIconText}>i</Text>
               </View>
               <Text style={styles.excusedTitle}>Izin Disetujui</Text>
-              <Text style={styles.alreadySubtitle}>
+              <Text style={styles.excusedSubtitle}>
                 Anda tidak perlu melakukan presensi pada sesi ini.
               </Text>
 
@@ -1162,6 +1162,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#EFF6FF',
     borderColor: '#BFDBFE',
   },
+  excusedBox: {
+    paddingVertical: 20,
+    paddingHorizontal: 16,
+    gap: 10,
+  },
   excusedIconCircle: {
     width: 52,
     height: 52,
@@ -1183,6 +1188,13 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     color: '#1E3A8A',
     textAlign: 'center',
+  },
+  excusedSubtitle: {
+    fontSize: 13.5,
+    color: '#4B5563',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: 6,
   },
   excusedStatusBox: {
     width: '100%',
@@ -1211,6 +1223,7 @@ const styles = StyleSheet.create({
     borderColor: '#BFDBFE',
     alignSelf: 'stretch',
     paddingHorizontal: 16,
+    marginTop: 4,
   },
   actionBtnTextExcused: {
     fontSize: 14,

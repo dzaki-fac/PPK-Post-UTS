@@ -58,10 +58,10 @@ Aplikasi dirancang secara adaptif dari perspektif peran pengguna:
 * **Push Notification Berbasis Peristiwa & Pusat Notifikasi (`src/app/notifikasi.tsx`):** Menggunakan Firebase Cloud Messaging (`@react-native-firebase/app`, `@react-native-firebase/messaging`) dan `expo-notifications` untuk mengirim notifikasi saat sesi dibuka/dimulai, jadwal diubah, atau izin disetujui/ditolak, sekaligus mencatat riwayat real-time di `/notifications`.
 * **Ketahanan Izin & Kondisi Perangkat (`src/hooks/use-device-resilience.ts`, `src/components/device-status-banner.tsx`):** Penanganan terpadu saat izin lokasi/notifikasi ditolak, layanan GPS nonaktif, lokasi belum tersedia, atau perangkat offline (`@react-native-community/netinfo`), lengkap dengan tombol pintasan buka pengaturan perangkat.
 
-### D. Manajemen Lab Aslab, Dashboard, Denda & Midtrans Sandbox (Sprint 4 — Spesifikasi `SRS4.md`)
+### D. Manajemen Lab Aslab, Dashboard, Denda & Midtrans Sandbox (Sprint 4 — Selesai & Terintegrasi)
 * **Manajemen Laboratorium oleh Aslab (`feature/sprint4-aslab-lab-management`):** Peran baru `aslab`, tiga alur *bulk/single insert* terpisah (laboratorium per mata kuliah, praktikan ke lab, asprak ke lab) dengan template `.csv`/`.xlsx` dan daftar tinjauan scroll fleksibel (*accept/deny/edit/isi kosong*), pemindahan anggota antar lab tanpa memindahkan jadwal, serta pengaturan radius & batas keterlambatan (*grace period*).
-* **Dashboard Lab & Sesi Asprak (`feature/sprint4-dashboard-asprak-session`):** Dashboard keberlangsungan laboratorium dengan filter Hari/Minggu/Bulan dari Firestore, pengelolaan jadwal oleh Aslab, portal Asprak terfokus pada lab yang diampu, pencatatan izin sebagai *excused absence* (bebas denda), dan finalisasi UI lintas peran.
-* **Keterlambatan, Denda & Midtrans Sandbox (`feature/sprint4-midtrans-fines-payment`):** Perhitungan keterlambatan berbasis *grace period*, penerbitan satu tagihan nominal tetap per kejadian (`fines/{attendanceId}`), integrasi pembayaran **Midtrans Sandbox** melalui backend tepercaya + verifikasi webhook (tanpa menyimpan *secret key* di aplikasi), notifikasi tagihan/pembayaran, serta riwayat pembayaran persisten.
+* **Dashboard Lab & Sesi Asprak (`feature/sprint4-dashboard-asprak-session`):** Dashboard keberlangsungan laboratorium dengan filter Hari/Minggu/Bulan dari Firestore, pengelolaan jadwal oleh Aslab, portal Asprak terfokus pada lab yang diampu (`lab_members`), pencatatan izin sebagai *excused absence* (bebas denda), dan finalisasi UI lintas peran.
+* **Keterlambatan, Denda & Midtrans Sandbox (`feature/sprint4-midtrans-fines-payment`):** Perhitungan keterlambatan berbasis *grace period*, penerbitan satu tagihan nominal tetap per kejadian (`fines/{attendanceId}`), integrasi pembayaran **Midtrans Sandbox** melalui backend tepercaya + verifikasi webhook (tanpa menyimpan *secret key* di aplikasi), dukungan **ganti metode pembayaran** (`forceNew` membatalkan transaksi `pending` lama dan menerbitkan Snap baru), notifikasi tagihan/pembayaran via FCM & Expo Push, serta riwayat pembayaran persisten.
 
 ---
 
@@ -97,14 +97,18 @@ PPK-Post-UTS/
 │   ├── README.md                     # Panduan setup env & uji manual keamanan webhook
 │   └── src/
 │       ├── config.ts                 # Inisialisasi Admin SDK & env Midtrans Sandbox
-│       ├── index.ts                  # Server Express (/health, /api/attendances/*, /api/payments/*)
+│       ├── index.ts                  # Server Express (/health, /api/attendances/*, /api/notifications/dispatch, /api/payments/*)
 │       ├── lateness.ts               # Evaluasi keterlambatan server & penerbitan fines/{attendanceId}
-│       ├── midtrans.ts               # Klien Snap API, Status API, & verifikasi SHA-512
-│       ├── notify.ts                 # Dispatcher Expo Push API & log /notifications
-│       ├── payments.ts               # Transaksi Snap, rekonsiliasi & penutupan pending kedaluwarsa
+│       ├── midtrans.ts               # Klien Snap API, Status API, Cancel API & verifikasi SHA-512
+│       ├── notify.ts                 # Dispatcher FCM + Expo Push API & log /notifications
+│       ├── payments.ts               # Transaksi Snap (termasuk ganti metode forceNew), rekonsiliasi & penutupan pending kedaluwarsa
 │       └── webhook.ts                # Handler POST webhook Midtrans + idempotensi payment_events
 ├── scripts/
+│   ├── reset-project.js              # Utilitas reset template proyek
+│   ├── run-tests.mjs                 # Runner unit test TypeScript & logika inti
 │   └── seed-sprint4.ts               # Seed mata kuliah PPK, lab contoh, dan akun Aslab
+├── tests/
+│   └── core.test.ts                  # Unit test role, format, WIB, lateness, QR payload & konfigurasi
 └── src/
     ├── app/                          # Expo Router (File-based routing)
     │   ├── _layout.tsx               # Root layout dengan safe-area, web title & NotificationBootstrap
@@ -142,8 +146,8 @@ PPK-Post-UTS/
     │       ├── pengajuan-izin.tsx    # Formulir izin praktikum dengan analisis AI on-device
     │       ├── riwayat.tsx           # Riwayat kehadiran (Hadir/Terlambat/Izin) & izin
     │       ├── tagihan.tsx           # Daftar tagihan denda keterlambatan & metrik nominal
-    │       ├── tagihan/[id].tsx      # Rincian tagihan, riwayat percobaan & bayar via Midtrans Snap
-    │       ├── pembayaran-hasil.tsx  # Pemantauan verifikasi status pembayaran real-time & Coba Lagi
+    │       ├── tagihan/[id].tsx      # Rincian tagihan, ganti metode bayar, riwayat percobaan & Midtrans Snap
+    │       ├── pembayaran-hasil.tsx  # Pemantauan status pembayaran, ganti metode & Coba Bayar Lagi
     │       ├── riwayat-pembayaran.tsx# Riwayat transaksi Midtrans persisten (cache AsyncStorage)
     │       └── detail-sesi/[id].tsx  # Detail sesi, materi modul & status kehadiran
     ├── components/                   # Komponen UI modular (DESIGN.md, Anti-Slop)
@@ -277,6 +281,8 @@ npx eas-cli@latest build -p android --profile preview
 ```
 
 #### Tautan Build APK Terbaru (`bedoprabo` — Rilis Preview):
+- **Build ID Terbaru (2 Des 2026):** [expo.dev/@bedoprabo/ppk-post-uts/builds/6b617fb9-221e-4762-bc02-e204e2d78c63](https://expo.dev/accounts/bedoprabo/projects/ppk-post-uts/builds/6b617fb9-221e-4762-bc02-e204e2d78c63)
+- **Tautan Unduhan APK Terbaru:** [Download LabPortal (-0Smh3vZ... .apk)](https://expo.dev/artifacts/eas/-0Smh3vZopRyKXT_YbgOiMWaX1smDz_ErCE-2htduXk.apk)
 - **Build ID Sebelumnya (27 Nov 2026):** [expo.dev/@bedoprabo/ppk-post-uts/builds/8a6f27b5-6e08-4d37-8b4a-4aebee8b55b8](https://expo.dev/accounts/bedoprabo/projects/ppk-post-uts/builds/8a6f27b5-6e08-4d37-8b4a-4aebee8b55b8)
 - **Tautan Unduhan APK Sebelumnya:** [Download LabPortal (WsBfzNrN... .apk)](https://expo.dev/artifacts/eas/WsBfzNrN2-6QYbgICUkDSD62xQ3YFthpyb2q4OThB0A.apk)
 
@@ -294,17 +300,23 @@ npx eas-cli@latest build -p android --profile preview
 Seluruh basis kode diverifikasi secara rutin dan wajib mempertahankan standar kualitas:
 
 ```bash
-# 1. Pemeriksaan tipe data statis TypeScript (Harus 0 error)
+# 1. Unit test inti aplikasi (tests/core.test.ts)
+npm test
+
+# 2. Pemeriksaan tipe data statis TypeScript (Harus 0 error)
 npx tsc --noEmit
 
-# 2. Pemeriksaan linter Expo / ESLint (Harus 0 error)
+# 3. Pemeriksaan linter Expo / ESLint (Harus 0 error)
 npx expo lint
 
-# 3. Diagnostik kompatibilitas dependensi Expo SDK
+# 4. Diagnostik kompatibilitas dependensi Expo SDK
 npx expo-doctor
 
-# 4. Build backend Express + Firebase Admin (Node 20 + TypeScript)
+# 5. Build backend Express + Firebase Admin (Node 20 + TypeScript)
 npm --prefix functions run build
+
+# 6. Verifikasi bundle export Web Expo (opsional)
+npx expo export --platform web --clear
 ```
 
 ---

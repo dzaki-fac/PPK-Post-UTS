@@ -186,7 +186,7 @@ export default function PraktikanTagihanDetailScreen() {
     return labs.find((l) => l.id === fineLabId);
   }, [labs, fineLabId]);
 
-  const handlePayNow = async () => {
+  const handlePayNow = async (forceNew = false) => {
     // Handler asinkron untuk membuat transaksi Midtrans Snap, membuka halaman bayar, dan menuju layar verifikasi hasil.
     if (!fine || fine.status === 'paid' || submitting) return;
     // Mencegah pemanggilan ganda atau pembayaran pada tagihan yang sudah lunas.
@@ -196,7 +196,7 @@ export default function PraktikanTagihanDetailScreen() {
     setErrorMessage(null);
     // Menghapus pesan galat sebelumnya.
     try {
-      const response = await createPaymentTransaction(fine.id);
+      const response = await createPaymentTransaction(fine.id, { forceNew });
       // Meminta backend membuat transaksi Midtrans dan mengembalikan redirectUrl serta paymentId.
 
       if (Platform.OS === 'web') {
@@ -350,24 +350,41 @@ export default function PraktikanTagihanDetailScreen() {
         ) : null}
 
         {!isPaid ? (
-          <Pressable
-            accessibilityRole="button"
-            disabled={submitting}
-            onPress={handlePayNow}
-            style={({ pressed }) => [
-              styles.payButton,
-              submitting && styles.disabledBtn,
-              pressed && styles.pressed,
-            ]}>
-            {/* Tombol aksi untuk memulai atau melanjutkan pembayaran melalui Midtrans Snap. */}
-            {submitting ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Text style={styles.payButtonText}>
-                {isPending ? 'Lanjutkan Pembayaran' : 'Bayar Sekarang'}
-              </Text>
-            )}
-          </Pressable>
+          <View style={styles.payActionsCol}>
+            <Pressable
+              accessibilityRole="button"
+              disabled={submitting}
+              onPress={() => handlePayNow(false)}
+              style={({ pressed }) => [
+                styles.payButton,
+                submitting && styles.disabledBtn,
+                pressed && styles.pressed,
+              ]}>
+              {submitting ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text style={styles.payButtonText}>
+                  {isPending ? 'Lanjutkan Pembayaran' : 'Bayar Sekarang'}
+                </Text>
+              )}
+            </Pressable>
+
+            {isPending ? (
+              <Pressable
+                accessibilityRole="button"
+                disabled={submitting}
+                onPress={() => handlePayNow(true)}
+                style={({ pressed }) => [
+                  styles.switchMethodBtn,
+                  submitting && styles.disabledBtn,
+                  pressed && styles.pressed,
+                ]}>
+                <Text style={styles.switchMethodBtnText}>
+                  Ganti Metode Pembayaran
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
         ) : (
           <View style={styles.paidBanner}>
             {/* Banner konfirmasi bahwa tagihan denda telah lunas terverifikasi. */}
@@ -602,6 +619,9 @@ const styles = StyleSheet.create({
     color: '#B91C1C',
     fontWeight: '600',
   },
+  payActionsCol: {
+    gap: 10,
+  },
   payButton: {
     minHeight: 48,
     borderRadius: 10,
@@ -609,6 +629,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 18,
+  },
+  switchMethodBtn: {
+    minHeight: 44,
+    borderRadius: 10,
+    backgroundColor: '#FFF7ED',
+    borderWidth: 1,
+    borderColor: '#FDBA74',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  switchMethodBtnText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#C2410C',
   },
   disabledBtn: {
     opacity: 0.65,

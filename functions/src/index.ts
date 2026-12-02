@@ -152,6 +152,7 @@ app.post(
   requireFirebaseAuth,
   async (req: AuthenticatedRequest, res: Response) => {
     const fineId = String(req.body?.fineId ?? '').trim();
+    const forceNew = Boolean(req.body?.forceNew);
     if (!fineId || !req.uid) {
       res.status(400).json({ error: 'fineId wajib diisi.' });
       return;
@@ -161,6 +162,7 @@ app.post(
       const result = await createPaymentForStudent({
         studentUid: req.uid,
         fineId,
+        forceNew,
       });
       res.status(200).json(result);
     } catch (err) {

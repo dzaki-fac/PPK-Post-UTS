@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.aslabPrimary,
   },
   segmentText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: '#475569',
   },
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   arrowText: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: '800',
     color: '#0F172A',
   },
@@ -150,19 +150,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
   },
   periodLabel: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '800',
     color: '#0F172A',
   },
   tzHint: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '500',
     color: '#64748B',
-    marginTop: 1,
+    marginTop: 2,
   },
   todayBtn: {
     minHeight: 44,
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
     borderRadius: 10,
     backgroundColor: Colors.aslabTint,
     borderWidth: 1,
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   todayText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
     color: Colors.aslabPrimary,
   },

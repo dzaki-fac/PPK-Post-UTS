@@ -50,8 +50,6 @@ export default function PraktikanPembayaranHasilScreen() {
   // State penanda proses pembuatan ulang transaksi pembayaran sedang berlangsung.
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   // State untuk menyimpan pesan galat jika listener atau aksi pembayaran gagal.
-  const [nowMs, setNowMs] = useState<number>(() => Date.now());
-  // State timestamp saat ini (ms) untuk mengecek apakah tautan redirect Snap sudah kedaluwarsa.
 
   const effectiveFineId = fineId || payment?.fineId || '';
   // Menentukan ID tagihan aktif dari parameter URL atau fallback dari dokumen transaksi.
@@ -65,8 +63,6 @@ export default function PraktikanPembayaranHasilScreen() {
       await reconcilePaymentStatus(paymentId);
       // Memanggil endpoint rekonsiliasi status transaksi di backend.
     } finally {
-      setNowMs(Date.now());
-      // Memperbarui waktu referensi saat ini setelah pengecekan selesai.
       setChecking(false);
       // Mematikan indikator loading pengecekan status.
     }
@@ -110,10 +106,7 @@ export default function PraktikanPembayaranHasilScreen() {
   useEffect(() => {
     // Efek untuk menjalankan rekonsiliasi awal dan memicu ulang saat aplikasi kembali aktif dari browser.
     if (!paymentId) return;
-    void reconcilePaymentStatus(paymentId).finally(() => {
-      setNowMs(Date.now());
-      // Memperbarui timestamp setelah sinkronisasi awal selesai.
-    });
+    void reconcilePaymentStatus(paymentId);
 
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
@@ -126,30 +119,13 @@ export default function PraktikanPembayaranHasilScreen() {
     // Melepas listener AppState saat komponen dibersihkan.
   }, [paymentId, triggerReconcile]);
 
-  const handleOpenPendingSnap = async () => {
-    // Handler untuk membuka kembali tautan Midtrans Snap yang masih aktif pada transaksi pending.
-    if (!payment?.redirectUrl) return;
-    if (Platform.OS === 'web') {
-      await Linking.openURL(payment.redirectUrl);
-      // Membuka tautan Snap pada tab browser di platform web.
-    } else {
-      await WebBrowser.openBrowserAsync(payment.redirectUrl);
-      // Membuka tautan Snap melalui in-app browser di perangkat mobile.
-    }
-    triggerReconcile();
-    // Memeriksa ulang status pembayaran segera setelah pengguna menutup browser.
-  };
-
-  const handleRetryPayment = async () => {
-    // Handler untuk membuat transaksi pembayaran baru jika percobaan sebelumnya gagal atau kedaluwarsa.
+  const handleStartNewTransaction = async (forceNew = false) => {
+    // Handler untuk membuat transaksi Midtrans baru (coba lagi atau ganti metode pembayaran).
     if (!effectiveFineId || retrying) return;
     setRetrying(true);
-    // Mengaktifkan indikator loading pada tombol coba lagi.
     setErrorMessage(null);
-    // Menghapus pesan galat sebelumnya.
     try {
-      const response = await createPaymentTransaction(effectiveFineId);
-      // Membuat transaksi Midtrans baru untuk tagihan denda yang sama.
+      const response = await createPaymentTransaction(effectiveFineId, { forceNew });
       if (Platform.OS === 'web') {
         await Linking.openURL(response.redirectUrl);
       } else {
@@ -160,15 +136,12 @@ export default function PraktikanPembayaranHasilScreen() {
           effectiveFineId
         )}&paymentId=${encodeURIComponent(response.paymentId)}` as Href
       );
-      // Mengganti rute saat ini agar memantau paymentId transaksi yang baru dibuat.
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : 'Gagal membuat ulang transaksi pembayaran.'
       );
-      // Menampilkan pesan galat jika pembuatan ulang transaksi gagal.
     } finally {
       setRetrying(false);
-      // Mematikan indikator loading setelah proses selesai.
     }
   };
 
@@ -206,11 +179,6 @@ export default function PraktikanPembayaranHasilScreen() {
       : 'pending';
   // Menentukan status akhir tampilan berdasarkan status transaksi pembayaran dan status pelunasan tagihan.
 
-  const isExpiredRedirect =
-    Boolean(payment?.expiresAt) &&
-    new Date(payment!.expiresAt).getTime() <= nowMs;
-  // Memeriksa apakah batas waktu halaman pembayaran Midtrans Snap telah terlewati.
-
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.container}>
       {/* Kontainer gulir utama layar verifikasi hasil pembayaran. */}
@@ -242,18 +210,19 @@ export default function PraktikanPembayaranHasilScreen() {
               ? styles.bannerFailed
               : styles.bannerPending,
           ]}>
-          {/* Banner penjelasan status transaksi yang terverifikasi dari webhook dan Status API Midtrans. */}
           <Text style={styles.bannerTitle}>
             {resolvedStatus === 'success'
-              ? 'Tagihan denda telah lunas dan diverifikasi oleh server.'
+              ? 'Tagihan denda sudah lunas.'
               : resolvedStatus === 'failed'
-              ? payment?.failureReason ||
-                'Transaksi dibatalkan atau kedaluwarsa di Midtrans.'
-              : 'Status transaksi sedang disinkronkan dengan webhook dan Status API Midtrans.'}
+              ? payment?.failureReason || 'Pembayaran gagal atau kedaluwarsa.'
+              : 'Menunggu pembayaran diselesaikan.'}
           </Text>
           <Text style={styles.bannerDesc}>
-            Status pembayaran ditentukan sepenuhnya oleh webhook server dan Status API
-            Midtrans, bukan dari penutupan halaman browser.
+            {resolvedStatus === 'success'
+              ? 'Pembayaran berhasil dikonfirmasi.'
+              : resolvedStatus === 'failed'
+              ? 'Silakan buat transaksi baru untuk mencoba bayar ulang.'
+              : 'Jika sudah membayar, tekan Periksa Status atau ganti metode pembayaran.'}
           </Text>
         </View>
 
@@ -288,33 +257,39 @@ export default function PraktikanPembayaranHasilScreen() {
         ) : null}
 
         <View style={styles.actionsCol}>
-          {/* Kumpulan tombol aksi kontekstual sesuai status pembayaran (cek status, lanjutkan Snap, coba lagi, dan navigasi). */}
           {resolvedStatus === 'pending' ? (
             <>
               <Pressable
                 accessibilityRole="button"
-                disabled={checking}
+                disabled={checking || retrying}
                 onPress={triggerReconcile}
                 style={({ pressed }) => [
                   styles.primaryBtn,
-                  checking && styles.disabledBtn,
+                  (checking || retrying) && styles.disabledBtn,
                   pressed && styles.pressed,
                 ]}>
                 {checking ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <Text style={styles.primaryBtnText}>Periksa Status Sekarang</Text>
+                  <Text style={styles.primaryBtnText}>Periksa Status</Text>
                 )}
               </Pressable>
 
-              {payment?.redirectUrl && !isExpiredRedirect ? (
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={handleOpenPendingSnap}
-                  style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}>
-                  <Text style={styles.secondaryBtnText}>Lanjutkan di Midtrans Snap</Text>
-                </Pressable>
-              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                disabled={checking || retrying}
+                onPress={() => handleStartNewTransaction(true)}
+                style={({ pressed }) => [
+                  styles.secondaryBtn,
+                  (checking || retrying) && styles.disabledBtn,
+                  pressed && styles.pressed,
+                ]}>
+                {retrying ? (
+                  <ActivityIndicator size="small" color="#C2410C" />
+                ) : (
+                  <Text style={styles.secondaryBtnText}>Ganti Metode Pembayaran</Text>
+                )}
+              </Pressable>
             </>
           ) : null}
 
@@ -322,7 +297,7 @@ export default function PraktikanPembayaranHasilScreen() {
             <Pressable
               accessibilityRole="button"
               disabled={retrying}
-              onPress={handleRetryPayment}
+              onPress={() => handleStartNewTransaction(false)}
               style={({ pressed }) => [
                 styles.primaryBtn,
                 retrying && styles.disabledBtn,
@@ -331,7 +306,7 @@ export default function PraktikanPembayaranHasilScreen() {
               {retrying ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Text style={styles.primaryBtnText}>Coba Lagi</Text>
+                <Text style={styles.primaryBtnText}>Coba Bayar Lagi</Text>
               )}
             </Pressable>
           ) : null}
@@ -345,16 +320,26 @@ export default function PraktikanPembayaranHasilScreen() {
                   : '/praktikan/tagihan') as Href
               )
             }
-            style={({ pressed }) => [styles.secondaryBtn, pressed && styles.pressed]}>
-            <Text style={styles.secondaryBtnText}>Kembali ke Rincian Tagihan</Text>
+            style={({ pressed }) => [
+              resolvedStatus === 'success' ? styles.primaryBtn : styles.ghostBtn,
+              pressed && styles.pressed,
+            ]}>
+            <Text
+              style={
+                resolvedStatus === 'success' ? styles.primaryBtnText : styles.ghostBtnText
+              }>
+              Kembali ke Tagihan
+            </Text>
           </Pressable>
 
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.replace('/praktikan/riwayat-pembayaran' as Href)}
-            style={({ pressed }) => [styles.ghostBtn, pressed && styles.pressed]}>
-            <Text style={styles.ghostBtnText}>Lihat Riwayat Pembayaran</Text>
-          </Pressable>
+          {resolvedStatus === 'success' ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.replace('/praktikan/riwayat-pembayaran' as Href)}
+              style={({ pressed }) => [styles.ghostBtn, pressed && styles.pressed]}>
+              <Text style={styles.ghostBtnText}>Riwayat Pembayaran</Text>
+            </Pressable>
+          ) : null}
         </View>
       </View>
     </ScrollView>

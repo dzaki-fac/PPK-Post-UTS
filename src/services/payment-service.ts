@@ -300,7 +300,8 @@ export interface CreatePaymentResponse {
  * Meminta backend membuat transaksi Midtrans Snap Sandbox (client hanya mengirim fineId).
  */
 export async function createPaymentTransaction(
-  fineId: string
+  fineId: string,
+  options?: { forceNew?: boolean }
 ): Promise<CreatePaymentResponse> {
   const baseUrl = getPaymentApiBaseUrl();
   if (!baseUrl) {
@@ -316,7 +317,10 @@ export async function createPaymentTransaction(
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify({ fineId }),
+    body: JSON.stringify({
+      fineId,
+      ...(options?.forceNew ? { forceNew: true } : {}),
+    }),
   });
 
   const payload = (await res.json().catch(() => ({}))) as {

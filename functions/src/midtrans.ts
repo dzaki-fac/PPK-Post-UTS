@@ -136,6 +136,26 @@ export async function getTransactionStatus(
 }
 
 /**
+ * Membatalkan transaksi pending di Midtrans secara best-effort agar user dapat mengganti metode bayar.
+ */
+export async function cancelTransaction(orderId: string): Promise<void> {
+  try {
+    await fetch(
+      `${MIDTRANS_BASE_URL_API}/v2/${encodeURIComponent(orderId)}/cancel`,
+      {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          Authorization: buildBasicAuthHeader(),
+        },
+      }
+    );
+  } catch {
+    // Non-blocking: transaksi lama mungkin belum dipilih metodenya di Snap
+  }
+}
+
+/**
  * Memverifikasi signature webhook Midtrans menggunakan SHA-512 dan perbandingan timing-safe.
  */
 export function verifyMidtransSignature(params: {

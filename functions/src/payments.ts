@@ -3,6 +3,7 @@ import { MIDTRANS_FINISH_REDIRECT_URL, adminDb } from './config.js';
 import {
   MidtransStatusResponse,
   MappedPaymentStatus,
+  cancelTransaction,
   createSnapTransaction,
   getTransactionStatus,
   mapMidtransStatus,
@@ -22,6 +23,7 @@ export interface CreatePaymentResult {
 export async function createPaymentForStudent(params: {
   studentUid: string;
   fineId: string;
+  forceNew?: boolean;
 }): Promise<CreatePaymentResult> {
   const cleanFineId = params.fineId.trim();
   if (!cleanFineId) {
@@ -47,16 +49,18 @@ export async function createPaymentForStudent(params: {
     throw new Error('Status tagihan tidak valid untuk pembayaran.');
   }
 
-  // Periksa apakah masih ada pembayaran pending yang belum kedaluwarsa -> kembalikan redirectUrl yang sama
+  // Periksa pembayaran pending: reuse kecuali forceNew diminta (mis. user ingin ganti metode bayar)
   const activePaymentId =
     typeof fine.activePaymentId === 'string' ? fine.activePaymentId : '';
   let expiredPendingIdToClose: string | null = null;
+  let closedPendingReason = 'Transaksi kedaluwarsa melewati batas waktu.';
   if (activePaymentId) {
     const activeSnap = await adminDb.collection('payments').doc(activePaymentId).get();
     if (activeSnap.exists) {
       const activePay = activeSnap.data() as Record<string, unknown>;
       const expiresAtMs = new Date(String(activePay.expiresAt ?? '')).getTime();
       if (
+        !params.forceNew &&
         activePay.status === 'pending' &&
         typeof activePay.redirectUrl === 'string' &&
         activePay.redirectUrl &&
@@ -70,7 +74,7 @@ export async function createPaymentForStudent(params: {
         };
       }
 
-      if (activePay.status === 'pending' && !Number.isNaN(expiresAtMs) && expiresAtMs <= Date.now()) {
+      if (activePay.status === 'pending') {
         const reconciled = await reconcilePaymentStatusByOrderId(activePaymentId).catch(
           () => null
         );
@@ -78,6 +82,10 @@ export async function createPaymentForStudent(params: {
           throw new Error('Tagihan denda ini sudah berstatus lunas.');
         }
         if (reconciled?.nextStatus !== 'failed') {
+          if (params.forceNew) {
+            await cancelTransaction(activePaymentId);
+            closedPendingReason = 'Diganti dengan metode pembayaran lain.';
+          }
           expiredPendingIdToClose = activePaymentId;
         }
       }
@@ -145,7 +153,7 @@ export async function createPaymentForStudent(params: {
     if (expiredPendingIdToClose) {
       tx.update(adminDb.collection('payments').doc(expiredPendingIdToClose), {
         status: 'failed',
-        failureReason: 'Transaksi kedaluwarsa melewati batas waktu.',
+        failureReason: closedPendingReason,
         updatedAt: nowIso,
       });
     }

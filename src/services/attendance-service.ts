@@ -522,6 +522,16 @@ export async function submitAttendance({
     };
   }
 
+  // 2B. Validasi kesesuaian laboratorium terdaftar praktikan vs lab sesi
+  const studentLabId = student.labId?.trim();
+  const sessionLabId = activeSession.labId?.trim();
+  if (studentLabId && sessionLabId && studentLabId !== sessionLabId) {
+    return {
+      success: false,
+      message: `Presensi ditolak. Sesi ini berlangsung di ${activeSession.ruang || sessionLabId}, sedangkan Anda terdaftar di laboratorium lain.`,
+    };
+  }
+
   // 3. Validasi kode sesi 4 digit atau payload QR Code
   const cleanCode = kodeInput.trim();
   if (verificationMethod === 'qr-location') {

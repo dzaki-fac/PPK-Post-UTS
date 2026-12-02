@@ -226,7 +226,9 @@ export default function PraktikanJadwalScreen() {
           item.status === 'dibuka' &&
           !isHadir &&
           effectiveLeaveStatus !== 'disetujui' &&
-          effectiveLeaveStatus !== 'menunggu'
+          effectiveLeaveStatus !== 'menunggu' &&
+          (!studentLabId || !item.labId || item.labId === studentLabId) &&
+          (!studentClass || normalizeClassCode(item.kelas) === studentClass)
             ? () =>
                 router.push({
                   pathname: '/praktikan/presensi',

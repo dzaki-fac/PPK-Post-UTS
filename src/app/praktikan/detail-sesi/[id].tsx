@@ -138,6 +138,12 @@ export default function PraktikanDetailSesiScreen() {
   const isClassMismatch = Boolean(
     studentClass && sessionClass && studentClass !== sessionClass
   );
+  const studentLabId = userDoc?.labId?.trim();
+  const sessionLabId = sesi.labId?.trim();
+  const isLabMismatch = Boolean(
+    studentLabId && sessionLabId && studentLabId !== sessionLabId
+  );
+  const isPresensiBlocked = isClassMismatch || isLabMismatch;
 
   const handleOpenPresensiPage = () => {
     router.push({
@@ -440,13 +446,24 @@ export default function PraktikanDetailSesiScreen() {
                 </View>
               </View>
 
-              {/* Class Mismatch Notice */}
+              {/* Class & Lab Mismatch Notices */}
               {isClassMismatch ? (
                 <View style={styles.classMismatchNotice}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.classMismatchTitle}>Perhatian: Kelas Tidak Sesuai</Text>
                     <Text style={styles.classMismatchDesc}>
                       Anda terdaftar di Kelas {studentClass}, sedangkan sesi praktikum ini khusus untuk Kelas {sessionClass}. Sistem membatasi presensi hanya untuk praktikan di kelas terkait.
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+
+              {isLabMismatch ? (
+                <View style={styles.classMismatchNotice}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.classMismatchTitle}>Perhatian: Laboratorium Tidak Sesuai</Text>
+                    <Text style={styles.classMismatchDesc}>
+                      Sesi ini berlangsung di {sesi.ruang || sessionLabId}, sedangkan akun Anda terdaftar di laboratorium lain. Presensi hanya diizinkan pada lab yang sesuai penempatan Anda.
                     </Text>
                   </View>
                 </View>
@@ -459,19 +476,21 @@ export default function PraktikanDetailSesiScreen() {
                 style={({ pressed }) => [
                   styles.actionBtn,
                   styles.actionBtnActive,
-                  isClassMismatch && styles.actionBtnDisabled,
-                  pressed && !isClassMismatch && styles.buttonPressed,
+                  isPresensiBlocked && styles.actionBtnDisabled,
+                  pressed && !isPresensiBlocked && styles.buttonPressed,
                 ]}
                 onPress={handleOpenPresensiPage}
-                disabled={isClassMismatch}>
+                disabled={isPresensiBlocked}>
                 <Text
                   style={
-                    isClassMismatch
+                    isPresensiBlocked
                       ? styles.actionBtnTextDisabled
                       : styles.actionBtnTextActive
                   }>
                   {isClassMismatch
                     ? 'Beda Kelas - Tidak Dapat Presensi'
+                    : isLabMismatch
+                    ? 'Beda Lab - Tidak Dapat Presensi'
                     : 'Buka Halaman Presensi (Geofencing)'}
                 </Text>
               </Pressable>

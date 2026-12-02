@@ -20,10 +20,6 @@ import {
   subscribeStudentAttendances,
 } from '@/services/attendance-service';
 import {
-  buildFallbackDefaultLabs,
-  subscribeLabs,
-} from '@/services/lab-service';
-import {
   LeaveRequestDocument,
   subscribeStudentLeaveRequests,
 } from '@/services/leave-service';
@@ -32,7 +28,6 @@ import {
 } from '@/services/session-service';
 import {
   AttendanceDocument,
-  LabLocationDocument,
   SessionDocument,
   SessionStatus,
 } from '@/types/praktikum';
@@ -44,7 +39,6 @@ type LabScope = 'lab-saya' | 'semua-lab';
 export default function PraktikanJadwalScreen() {
   const { user, userDoc } = useAuth();
   const [sesiList, setSesiList] = useState<SessionDocument[]>([]);
-  const [labs, setLabs] = useState<LabLocationDocument[]>(() => buildFallbackDefaultLabs());
   const [myAttendances, setMyAttendances] = useState<AttendanceDocument[]>([]);
   const [myLeaves, setMyLeaves] = useState<LeaveRequestDocument[]>([]);
   const [loadingSessions, setLoadingSessions] = useState(true);
@@ -66,11 +60,6 @@ export default function PraktikanJadwalScreen() {
       { autoCloseExpired: false }
     );
 
-    const unsubLabs = subscribeLabs(
-      (items) => setLabs(items.length > 0 ? items : buildFallbackDefaultLabs()),
-      () => setLabs(buildFallbackDefaultLabs())
-    );
-
     let unsubAttendances: (() => void) | null = null;
     let unsubLeaves: (() => void) | null = null;
 
@@ -89,7 +78,6 @@ export default function PraktikanJadwalScreen() {
 
     return () => {
       unsubSessions();
-      unsubLabs();
       if (unsubAttendances) {
         unsubAttendances();
       }
@@ -101,10 +89,6 @@ export default function PraktikanJadwalScreen() {
 
   const studentClass = normalizeClassCode(userDoc?.kelas);
   const studentLabId = userDoc?.labId;
-  const studentLabName = useMemo(() => {
-    if (!studentLabId) return 'Semua Lab';
-    return labs.find((l) => l.id === studentLabId)?.nama ?? studentLabId;
-  }, [labs, studentLabId]);
 
   const scopedSesiList = useMemo(() => {
     if (!studentLabId) return sesiList;
@@ -113,22 +97,6 @@ export default function PraktikanJadwalScreen() {
       return !studentClass || normalizeClassCode(s.kelas) === studentClass;
     });
   }, [sesiList, studentLabId, studentClass]);
-
-  const otherLabOpenSessions = useMemo(() => {
-    if (!studentLabId) return [];
-    return sesiList.filter((s) => s.status === 'dibuka' && s.labId && s.labId !== studentLabId);
-  }, [sesiList, studentLabId]);
-
-  const otherOpenLabNames = useMemo(() => {
-    const names = Array.from(
-      new Set(
-        otherLabOpenSessions.map(
-          (s) => labs.find((l) => l.id === s.labId)?.nama || s.ruang || s.labId || 'Lab Lain'
-        )
-      )
-    );
-    return names.join(', ');
-  }, [otherLabOpenSessions, labs]);
 
   const baseLabSesiList = useMemo(() => {
     if (labScope === 'semua-lab' || !studentLabId) return sesiList;
@@ -243,21 +211,6 @@ export default function PraktikanJadwalScreen() {
   const renderHeader = () => (
     <View style={styles.header}>
       <Text style={styles.headerTitle}>Jadwal Praktikum</Text>
-
-      {/* Info bila ada sesi dibuka di lab lain di luar lab terdaftar praktikan */}
-      {otherLabOpenSessions.length > 0 && labScope !== 'semua-lab' && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setLabScope('semua-lab')}
-          style={({ pressed }) => [styles.otherLabNotice, pressed && styles.cardPressed]}>
-          <Text style={styles.otherLabTitle}>
-            Terdapat {otherLabOpenSessions.length} sesi dibuka di lab lain ({otherOpenLabNames})
-          </Text>
-          <Text style={styles.otherLabSub}>
-            Akun Anda terdaftar di {studentLabName}. Ketuk untuk melihat seluruh jadwal lintas lab.
-          </Text>
-        </Pressable>
-      )}
 
       {/* Notice jika ada izin yang sedang menunggu keputusan */}
       {totalIzinMenunggu > 0 && (
@@ -583,24 +536,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#334155',
-  },
-  otherLabNotice: {
-    backgroundColor: '#FFF7ED',
-    borderWidth: 1,
-    borderColor: '#FED7AA',
-    borderRadius: 12,
-    padding: 12,
-    gap: 3,
-  },
-  otherLabTitle: {
-    fontSize: 12.5,
-    fontWeight: '800',
-    color: '#9A3412',
-  },
-  otherLabSub: {
-    fontSize: 11.5,
-    lineHeight: 17,
-    color: '#C2410C',
   },
   metricsGrid: {
     flexDirection: 'row',

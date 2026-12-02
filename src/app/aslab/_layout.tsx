@@ -2,6 +2,7 @@ import { Redirect, Tabs, type Href } from 'expo-router';
 import React from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+// Mengimpor navigasi tab/redirect Expo Router, React, komponen UI dasar React Native, dan safe area insets.
 
 import { RoleHeader } from '@/components/role-header';
 import {
@@ -14,14 +15,20 @@ import {
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { getHomeRouteByRole } from '@/utils/role';
+// Mengimpor header peran, ikon tab kustom, palet warna tema, konteks autentikasi, dan helper rute beranda berdasarkan peran.
 
 export default function AslabLayout() {
+  // Komponen layout utama berbasis tab khusus untuk pengguna dengan peran Aslab.
   const { user, userDoc, loading, role } = useAuth();
+  // Mengambil status autentikasi, dokumen profil pengguna, status loading, dan peran aktif dari konteks auth.
   const insets = useSafeAreaInsets();
+  // Mengambil jarak aman layar (safe area) agar posisi tab bar tidak terpotong poni atau navigation bar perangkat.
 
   if (loading) {
+    // Menampilkan layar pemuatan sementara selama proses verifikasi sesi autentikasi Aslab berlangsung.
     return (
       <View style={styles.loadingContainer}>
+        {/* Wadah utama layar pemuatan verifikasi akses Aslab. */}
         <ActivityIndicator size="large" color={Colors.aslabAccent} />
         <Text style={styles.loadingText}>Memverifikasi akses Aslab...</Text>
       </View>
@@ -30,18 +37,24 @@ export default function AslabLayout() {
 
   if (!user || !userDoc) {
     return <Redirect href={'/login' as Href} />;
+    // Mengarahkan pengguna ke halaman login jika belum terautentikasi atau data profil tidak ditemukan.
   }
 
   if (role !== 'aslab') {
     return <Redirect href={getHomeRouteByRole(role)} />;
+    // Mengalihkan pengguna ke halaman beranda sesuai perannya apabila bukan Aslab.
   }
 
   const bottomPadding = Platform.OS === 'web' ? 8 : Math.max(insets.bottom, 14) + 8;
+  // Menghitung padding bawah tab bar secara adaptif antara platform web dan perangkat mobile.
   const tabHeight = Platform.OS === 'web' ? 58 : 56 + bottomPadding;
+  // Menentukan tinggi total tab bar menyesuaikan padding bawah dan platform aktif.
 
   return (
     <View style={styles.container}>
+      {/* Wadah akar halaman Aslab yang memuat header peran dan navigator tab. */}
       <RoleHeader />
+      {/* Menampilkan header atas yang berisi identitas peran Aslab dan aksi navigasi cepat. */}
       <Tabs
         screenOptions={{
           headerShown: false,
@@ -69,6 +82,7 @@ export default function AslabLayout() {
             marginBottom: Platform.OS === 'android' ? 2 : 0,
           },
         }}>
+        {/* Navigator tab bawah Aslab dengan konfigurasi tampilan responsif untuk mobile dan web. */}
         <Tabs.Screen
           name="dashboard"
           options={{
@@ -79,6 +93,7 @@ export default function AslabLayout() {
             ),
           }}
         />
+        {/* Tab utama menuju halaman ringkasan dasbor Aslab. */}
         <Tabs.Screen
           name="jadwal"
           options={{
@@ -89,6 +104,7 @@ export default function AslabLayout() {
             ),
           }}
         />
+        {/* Tab utama menuju manajemen jadwal sesi praktikum. */}
         <Tabs.Screen
           name="peta-lab"
           options={{
@@ -99,6 +115,7 @@ export default function AslabLayout() {
             ),
           }}
         />
+        {/* Tab utama menuju pemantauan peta lokasi dan aktivitas laboratorium. */}
         <Tabs.Screen
           name="laboratorium"
           options={{
@@ -109,6 +126,7 @@ export default function AslabLayout() {
             ),
           }}
         />
+        {/* Tab utama menuju pengelolaan daftar dan konfigurasi laboratorium. */}
         <Tabs.Screen
           name="anggota"
           options={{
@@ -119,6 +137,7 @@ export default function AslabLayout() {
             ),
           }}
         />
+        {/* Tab utama menuju halaman pengelolaan anggota laboratorium. */}
         <Tabs.Screen
           name="impor-lab"
           options={{
@@ -154,12 +173,14 @@ export default function AslabLayout() {
             title: 'Pusat Notifikasi',
           }}
         />
+        {/* Rute-rute turunan tersembunyi (href: null) yang dapat diakses via navigasi tanpa muncul di tab bar. */}
       </Tabs>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Definisi gaya tampilan untuk container pemuatan, wadah utama, dan tab bar mobile/web Aslab.
   loadingContainer: {
     flex: 1,
     backgroundColor: '#F8FAFC',

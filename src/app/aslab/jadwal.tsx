@@ -12,6 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+// Mengimpor hooks React, helper notifikasi scroll header, dan komponen UI inti React Native.
 
 import { ConfirmationModal } from '@/components/confirmation-modal';
 import { EmptyState } from '@/components/empty-state';
@@ -34,79 +35,118 @@ import {
 } from '@/services/session-service';
 import { LabLocationDocument, SessionDocument, SessionStatus } from '@/types/praktikum';
 import { toWibDateString } from '@/utils/wib';
+// Mengimpor komponen kartu/modal sesi, konstanta batas konfigurasi, tema, konteks auth, layanan Firestore lab/sesi, tipe data, dan utilitas tanggal WIB.
 
 type FilterType = 'semua' | SessionStatus;
+// Tipe filter untuk menyaring daftar sesi berdasarkan status presensi atau semua status.
 type ClassFilterType = 'semua' | 'A' | 'B';
+// Tipe filter untuk menyaring daftar sesi berdasarkan kode kelas praktikum.
 
 export default function AslabJadwalScreen() {
+  // Komponen halaman manajemen jadwal sesi praktikum (lihat, filter, tambah, ubah, dan hapus sesi) untuk Aslab.
   const { userDoc } = useAuth();
+  // Mengambil data profil Aslab yang sedang login untuk cakupan mata kuliah dan identitas pembuat sesi.
   const [sessions, setSessions] = useState<SessionDocument[]>([]);
+  // Menyimpan seluruh daftar dokumen sesi praktikum yang disinkronkan secara realtime.
   const [labs, setLabs] = useState<LabLocationDocument[]>([]);
+  // Menyimpan daftar lokasi laboratorium yang tersedia untuk filter dan pemilihan ruang sesi.
   const [loading, setLoading] = useState(true);
+  // Menandai status pemuatan awal daftar sesi dari Firestore.
   const [filterStatus, setFilterStatus] = useState<FilterType>('semua');
+  // Menyimpan nilai filter status sesi aktif ('semua', 'dibuka', 'belum-dibuka', atau 'ditutup').
   const [filterClass, setFilterClass] = useState<ClassFilterType>('semua');
+  // Menyimpan nilai filter kelas praktikum yang dipilih.
   const [filterLabId, setFilterLabId] = useState<string>('semua');
+  // Menyimpan ID laboratorium yang digunakan untuk memfilter daftar sesi.
 
   // Form Modal State (Tambah / Edit)
   const [modalVisible, setModalVisible] = useState(false);
+  // Mengatur visibilitas modal formulir tambah atau edit jadwal sesi.
   const [editingSession, setEditingSession] = useState<SessionDocument | null>(null);
+  // Menyimpan objek sesi yang sedang diedit, atau null apabila modal berada dalam mode tambah baru.
   const [praktikum, setPraktikum] = useState('Praktikum PPK');
+  // Menyimpan input nama praktikum pada formulir sesi.
   const [materi, setMateri] = useState('');
+  // Menyimpan input judul materi/modul praktikum pada formulir sesi.
   const [kelas, setKelas] = useState<'Kelas A' | 'Kelas B'>('Kelas A');
+  // Menyimpan pilihan kelas tujuan sesi praktikum pada formulir.
   const [labId, setLabId] = useState('');
+  // Menyimpan ID laboratorium tujuan yang dipilih pada formulir sesi.
   const [tanggal, setTanggal] = useState(() => toWibDateString(new Date()));
+  // Menyimpan input tanggal pelaksanaan sesi dengan nilai awal tanggal hari ini (WIB).
   const [waktuMulai, setWaktuMulai] = useState('07:30');
+  // Menyimpan input jam mulai sesi dalam format WIB.
   const [waktuSelesai, setWaktuSelesai] = useState('09:30');
+  // Menyimpan input jam selesai sesi dalam format WIB.
   const [radiusOverride, setRadiusOverride] = useState('');
+  // Menyimpan input opsional batas radius geofencing khusus untuk sesi ini.
   const [graceOverride, setGraceOverride] = useState('');
+  // Menyimpan input opsional toleransi keterlambatan (menit) khusus untuk sesi ini.
   const [formError, setFormError] = useState<string | null>(null);
+  // Menyimpan pesan kesalahan validasi atau kegagalan simpan pada modal formulir.
   const [saving, setSaving] = useState(false);
+  // Menandai proses penyimpanan data sesi ke Firestore sedang berlangsung.
 
   // Delete Modal State
   const [sessionToDelete, setSessionToDelete] = useState<SessionDocument | null>(null);
+  // Menyimpan data sesi yang akan dihapus untuk ditampilkan pada modal konfirmasi.
   const [deleting, setDeleting] = useState(false);
+  // Menandai proses penghapusan sesi sedang berjalan.
 
   useEffect(() => {
     const unsubSessions = subscribeSessions(
       (items) => {
         setSessions(items);
+        // Memperbarui state daftar sesi setiap kali ada perubahan data di Firestore.
         setLoading(false);
+        // Menghentikan indikator pemuatan setelah data sesi berhasil diterima.
       },
       () => setLoading(false),
       { autoCloseExpired: false }
     );
+    // Mendaftarkan listener realtime daftar sesi tanpa menutup otomatis sesi kedaluwarsa dari sisi klien.
 
     const unsubLabs = subscribeLabs(
       (items) => {
         setLabs(items.length > 0 ? items : buildFallbackDefaultLabs());
+        // Mengisi daftar lab dari Firestore atau memakai data fallback bawaan jika masih kosong.
       },
       () => {
         setLabs(buildFallbackDefaultLabs());
+        // Menggunakan daftar lab default sebagai cadangan ketika listener lab gagal.
       }
     );
+    // Mendaftarkan listener realtime daftar laboratorium dari Firestore.
 
     return () => {
       unsubSessions();
       unsubLabs();
     };
+    // Membersihkan kedua listener Firestore saat halaman jadwal ditutup.
   }, []);
 
   const managedCourseIds = useMemo(
     () => userDoc?.managedCourseIds ?? [],
     [userDoc?.managedCourseIds]
   );
+  // Menurunkan daftar ID mata kuliah yang dikelola oleh Aslab saat ini.
 
   const scopedLabs = useMemo(() => {
     const active = labs.filter((l) => l.isActive);
+    // Menyaring hanya laboratorium yang berstatus aktif.
     if (managedCourseIds.length === 0) return active;
+    // Mengembalikan semua lab aktif jika Aslab tidak dibatasi mata kuliah tertentu.
     const set = new Set(managedCourseIds);
     return active.filter((l) => !l.courseId || set.has(l.courseId));
+    // Memfilter lab aktif sesuai cakupan mata kuliah yang dikelola Aslab.
   }, [labs, managedCourseIds]);
 
   const scopedSessions = useMemo(() => {
     if (managedCourseIds.length === 0) return sessions;
+    // Mengembalikan seluruh sesi apabila tidak ada pembatasan mata kuliah kelolaan.
     const set = new Set(managedCourseIds);
     return sessions.filter((s) => !s.courseId || set.has(s.courseId));
+    // Memfilter daftar sesi agar hanya menampilkan sesi dalam cakupan mata kuliah Aslab.
   }, [sessions, managedCourseIds]);
 
   const forStatusCounts = useMemo(
@@ -118,6 +158,7 @@ export default function AslabJadwalScreen() {
       }),
     [scopedSessions, filterClass, filterLabId]
   );
+  // Menghitung himpunan sesi terfilter oleh kelas dan lab sebagai dasar angka badge chip filter status.
 
   const forClassCounts = useMemo(
     () =>
@@ -128,6 +169,7 @@ export default function AslabJadwalScreen() {
       }),
     [scopedSessions, filterStatus, filterLabId]
   );
+  // Menghitung himpunan sesi terfilter oleh status dan lab sebagai dasar angka badge chip filter kelas.
 
   const forLabCounts = useMemo(
     () =>
@@ -138,6 +180,7 @@ export default function AslabJadwalScreen() {
       }),
     [scopedSessions, filterStatus, filterClass]
   );
+  // Menghitung himpunan sesi terfilter oleh status dan kelas sebagai dasar angka badge chip filter lab.
 
   const filteredSessions = useMemo(() => {
     const matched = scopedSessions.filter((s) => {
@@ -146,23 +189,32 @@ export default function AslabJadwalScreen() {
       const matchLab = filterLabId === 'semua' || s.labId === filterLabId;
       return matchStatus && matchClass && matchLab;
     });
+    // Menyaring sesi berdasarkan kombinasi aktif dari filter status, kelas, dan laboratorium.
     const statusRank = (status: SessionStatus) =>
       status === 'dibuka' ? 0 : status === 'belum-dibuka' ? 1 : 2;
+    // Memberi prioritas urutan tampilan: sesi dibuka terlebih dahulu, lalu belum-dibuka, terakhir ditutup.
     return [...matched].sort((a, b) => {
       const rankDiff = statusRank(a.status) - statusRank(b.status);
       if (rankDiff !== 0) return rankDiff;
+      // Mengurutkan berdasarkan prioritas status apabila status kedua sesi berbeda.
       const aTime = a.openedAt || a.updatedAt || a.createdAt;
       const bTime = b.openedAt || b.updatedAt || b.createdAt;
       return bTime.localeCompare(aTime);
+      // Pada status yang sama, mengurutkan dari waktu aktivitas terbaru ke terlama.
     });
   }, [scopedSessions, filterStatus, filterClass, filterLabId]);
 
   const totalSesi = scopedSessions.length;
+  // Total keseluruhan sesi dalam cakupan mata kuliah Aslab.
   const totalDibuka = scopedSessions.filter((s) => s.status === 'dibuka').length;
+  // Jumlah sesi yang sedang berstatus dibuka.
   const totalBelum = scopedSessions.filter((s) => s.status === 'belum-dibuka').length;
+  // Jumlah sesi terjadwal yang belum dibuka.
   const totalDitutup = scopedSessions.filter((s) => s.status === 'ditutup').length;
+  // Jumlah sesi yang sudah selesai atau ditutup.
 
   const openAddModal = () => {
+    // Membuka modal formulir dalam mode tambah sesi baru dengan mereset seluruh field ke nilai bawaan.
     setEditingSession(null);
     setPraktikum('Praktikum PPK');
     setMateri('');
@@ -178,6 +230,7 @@ export default function AslabJadwalScreen() {
   };
 
   const openEditModal = (sesi: SessionDocument) => {
+    // Membuka modal formulir dalam mode edit dan mengisi seluruh input dari data sesi terpilih.
     setEditingSession(sesi);
     setPraktikum(sesi.praktikum);
     setMateri(sesi.materi);
@@ -197,20 +250,24 @@ export default function AslabJadwalScreen() {
   };
 
   const handleSave = async () => {
+    // Memvalidasi input formulir lalu menyimpan jadwal sesi baru atau memperbarui sesi yang ada di Firestore.
     setFormError(null);
     if (!materi.trim()) {
       setFormError('Materi praktikum wajib diisi.');
       return;
     }
+    // Memastikan kolom materi praktikum tidak kosong sebelum melanjutkan.
     const selectedLab = scopedLabs.find((l) => l.id === labId);
     if (!selectedLab) {
       setFormError('Laboratorium tujuan (labId) wajib dipilih.');
       return;
     }
+    // Memastikan laboratorium tujuan yang dipilih valid dan aktif.
     if (!tanggal.trim() || !waktuMulai.trim() || !waktuSelesai.trim()) {
       setFormError('Tanggal, jam mulai, dan jam selesai wajib diisi.');
       return;
     }
+    // Memastikan tanggal serta rentang waktu pelaksanaan sesi terisi lengkap.
 
     let parsedRadius: number | undefined;
     if (radiusOverride.trim()) {
@@ -223,6 +280,7 @@ export default function AslabJadwalScreen() {
       }
       parsedRadius = Math.round(n);
     }
+    // Memvalidasi dan membulatkan nilai radius geofencing khusus jika diisi oleh Aslab.
 
     let parsedGrace: number | undefined;
     if (graceOverride.trim()) {
@@ -235,8 +293,10 @@ export default function AslabJadwalScreen() {
       }
       parsedGrace = Math.round(g);
     }
+    // Memvalidasi dan membulatkan nilai toleransi keterlambatan khusus jika diisi oleh Aslab.
 
     setSaving(true);
+    // Mengaktifkan status penyimpanan agar tombol submit nonaktif sementara.
     try {
       if (editingSession) {
         await updateSession(editingSession.id, {
@@ -252,6 +312,7 @@ export default function AslabJadwalScreen() {
           radiusOverride: parsedRadius ?? null,
           graceMinutesOverride: parsedGrace ?? null,
         });
+        // Memperbarui dokumen sesi yang sedang diedit di Firestore beserta field override-nya.
       } else {
         await createSession({
           praktikum: praktikum.trim() || 'Praktikum PPK',
@@ -268,29 +329,39 @@ export default function AslabJadwalScreen() {
           ...(parsedRadius !== undefined ? { radiusOverride: parsedRadius } : {}),
           ...(parsedGrace !== undefined ? { graceMinutesOverride: parsedGrace } : {}),
         });
+        // Membuat dokumen sesi baru dengan status awal 'belum-dibuka' di Firestore.
       }
       setModalVisible(false);
+      // Menutup modal formulir setelah penyimpanan berhasil.
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Gagal menyimpan jadwal sesi.');
+      // Menampilkan pesan error pada modal apabila proses simpan ke Firestore gagal.
     } finally {
       setSaving(false);
+      // Mematikan indikator penyimpanan setelah transaksi selesai atau gagal.
     }
   };
 
   const handleConfirmDelete = async () => {
+    // Menjalankan penghapusan permanen sesi terpilih setelah dikonfirmasi pengguna.
     if (!sessionToDelete) return;
     setDeleting(true);
     try {
       await deleteSession(sessionToDelete.id);
+      // Menghapus dokumen sesi dari Firestore melalui layanan session-service.
       setSessionToDelete(null);
+      // Menutup modal konfirmasi hapus setelah penghapusan berhasil.
     } finally {
       setDeleting(false);
+      // Mengembalikan status tombol konfirmasi hapus setelah proses selesai.
     }
   };
 
   const renderHeader = () => (
     <View style={styles.header}>
+      {/* Bagian header daftar jadwal berisi judul, tombol tambah sesi, kartu metrik, dan filter. */}
       <View style={styles.titleRow}>
+        {/* Baris judul halaman bersama tombol aksi untuk membuka modal tambah sesi. */}
         <View style={styles.titleWrap}>
           <Text style={styles.screenTitle}>Jadwal Sesi Laboratorium</Text>
         </View>
@@ -305,6 +376,7 @@ export default function AslabJadwalScreen() {
 
       {/* MetricsGrid */}
       <View style={styles.metricsGrid}>
+        {/* Grid ringkasan jumlah total sesi, sesi dibuka, belum dibuka, dan ditutup. */}
         <View style={styles.metricCard}>
           <Text style={[styles.metricVal, { color: Colors.aslabPrimary }]}>{totalSesi}</Text>
           <Text style={styles.metricLbl}>Total Sesi</Text>
@@ -333,6 +405,7 @@ export default function AslabJadwalScreen() {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filterRow}>
+        {/* Deretan chip horizontal untuk menyaring sesi berdasarkan status presensi. */}
         {(
           [
             { key: 'semua', label: `Semua Status (${forStatusCounts.length})` },
@@ -374,6 +447,7 @@ export default function AslabJadwalScreen() {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filterRow}>
+        {/* Deretan chip horizontal untuk menyaring sesi berdasarkan kelas A atau B. */}
         {(
           [
             { key: 'semua', label: `Semua Kelas (${forClassCounts.length})` },
@@ -408,11 +482,13 @@ export default function AslabJadwalScreen() {
       {/* Filter Lab */}
       {scopedLabs.length > 0 ? (
         <>
+          {/* Filter laboratorium hanya ditampilkan jika terdapat lab aktif dalam cakupan Aslab. */}
           <Text style={styles.filterTitle}>Filter Laboratorium:</Text>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.filterRow}>
+            {/* Deretan chip pilihan laboratorium beserta jumlah sesi pada masing-masing lab. */}
             <Pressable
               onPress={() => setFilterLabId('semua')}
               style={({ pressed }) => [
@@ -454,6 +530,7 @@ export default function AslabJadwalScreen() {
 
   return (
     <View style={styles.root}>
+      {/* Wadah utama halaman jadwal sesi Aslab berisi FlatList, modal formulir, dan modal konfirmasi hapus. */}
       <FlatList
         data={filteredSessions}
         extraData={`${filterStatus}:${filterClass}:${filterLabId}`}
@@ -465,12 +542,14 @@ export default function AslabJadwalScreen() {
         ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
         renderItem={({ item }) => (
           <View style={styles.sessionWrapper}>
+            {/* Pembungkus kartu sesi lengkap dengan bilah tombol edit dan hapus di bawahnya. */}
             <SesiCard
               sesi={item}
               role="aslab"
               onPress={() => openEditModal(item)}
             />
             <View style={styles.cardActionsBar}>
+              {/* Bilah aksi cepat untuk mengedit atau menghapus jadwal sesi terkait. */}
               <Pressable
                 accessibilityRole="button"
                 onPress={() => openEditModal(item)}
@@ -489,6 +568,7 @@ export default function AslabJadwalScreen() {
         ListEmptyComponent={
           loading ? (
             <View style={styles.loadingWrap}>
+              {/* Indikator pemuatan saat daftar sesi sedang diambil dari Firestore. */}
               <ActivityIndicator size="large" color={Colors.aslabPrimary} />
               <Text style={styles.loadingText}>Memuat daftar sesi laboratorium...</Text>
             </View>
@@ -522,6 +602,7 @@ export default function AslabJadwalScreen() {
           )
         }
       />
+      {/* Daftar gulir sesi praktikum terfilter yang juga meneruskan offset gulir ke header aplikasi. */}
 
       {/* Modal Tambah / Edit Sesi */}
       <Modal
@@ -529,9 +610,11 @@ export default function AslabJadwalScreen() {
         transparent
         animationType="fade"
         onRequestClose={() => setModalVisible(false)}>
+        {/* Modal overlay untuk menambah jadwal sesi baru atau memperbarui sesi yang sudah ada. */}
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
+              {/* Header modal menampilkan judul sesuai mode tambah/edit dan tombol tutup. */}
               <View style={styles.modalHeaderText}>
                 <Text style={styles.modalTitle}>
                   {editingSession ? 'Edit Informasi Sesi' : 'Tambah Jadwal Sesi Baru'}
@@ -551,8 +634,10 @@ export default function AslabJadwalScreen() {
             </View>
 
             <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+              {/* Isi formulir sesi meliputi lab tujuan, praktikum, materi, kelas, waktu, dan override geofence/grace. */}
               {formError ? (
                 <View style={styles.errorBox}>
+                  {/* Kotak pesan kesalahan validasi atau gagal simpan pada formulir sesi. */}
                   <Text style={styles.errorText}>{formError}</Text>
                 </View>
               ) : null}
@@ -562,6 +647,7 @@ export default function AslabJadwalScreen() {
                 horizontal
                 showsHorizontalScrollIndicator={false}
                 contentContainerStyle={styles.labSelectorRow}>
+                {/* Pemilih chip laboratorium aktif untuk menentukan ruang dan konfigurasi bawaan sesi. */}
                 {scopedLabs.map((l) => {
                   const selected = l.id === labId;
                   return (
@@ -604,6 +690,7 @@ export default function AslabJadwalScreen() {
 
               <Text style={styles.inputLabel}>Kelas</Text>
               <View style={styles.kelasRow}>
+                {/* Tombol pilihan kelas praktikum (Kelas A atau Kelas B). */}
                 {(['Kelas A', 'Kelas B'] as const).map((k) => {
                   const active = kelas === k;
                   return (
@@ -629,6 +716,7 @@ export default function AslabJadwalScreen() {
               />
 
               <View style={styles.timeRow}>
+                {/* Baris input jam mulai dan jam selesai sesi dalam zona waktu WIB. */}
                 <View style={{ flex: 1 }}>
                   <Text style={styles.inputLabel}>Jam Mulai (WIB)</Text>
                   <TextInput
@@ -652,6 +740,7 @@ export default function AslabJadwalScreen() {
               </View>
 
               <View style={styles.timeRow}>
+                {/* Baris input opsional untuk menimpa radius geofencing dan toleransi keterlambatan bawaan lab. */}
                 <View style={{ flex: 1 }}>
                   <Text style={styles.inputLabel}>Radius Khusus (m, Opsional)</Text>
                   <TextInput
@@ -678,6 +767,7 @@ export default function AslabJadwalScreen() {
             </ScrollView>
 
             <View style={styles.modalFooter}>
+              {/* Bagian footer modal berisi tombol batal dan tombol simpan perubahan/jadwal. */}
               <Pressable
                 onPress={() => setModalVisible(false)}
                 style={styles.cancelModalBtn}
@@ -712,11 +802,13 @@ export default function AslabJadwalScreen() {
         onConfirm={handleConfirmDelete}
         onCancel={() => setSessionToDelete(null)}
       />
+      {/* Modal konfirmasi sebelum menghapus jadwal sesi beserta seluruh data presensinya secara permanen. */}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Definisi gaya tampilan untuk header, metrik, chip filter, daftar sesi, tombol aksi, dan modal formulir jadwal.
   root: {
     flex: 1,
     backgroundColor: '#F8FAFC',

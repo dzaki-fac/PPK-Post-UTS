@@ -14,6 +14,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+// Mengimpor router Expo, hooks React, helper scroll header, dan komponen UI dasar React Native.
 
 import { ConfirmationModal } from '@/components/confirmation-modal';
 import { EmptyState } from '@/components/empty-state';
@@ -34,92 +35,140 @@ import {
 } from '@/services/location-service';
 import type { CourseDocument, LabLocationDocument, LabMemberDocument } from '@/types/praktikum';
 import { formatRupiah } from '@/utils/format';
+// Mengimpor komponen metrik/modal, konstanta default praktikum, tema, konteks auth, layanan mata kuliah/lab/anggota/GPS, tipe data, dan formatter Rupiah.
 
 export default function AslabLaboratoriumScreen() {
+  // Komponen halaman manajemen daftar dan konfigurasi laboratorium (geofence, toleransi, denda) untuk Aslab.
   const { userDoc } = useAuth();
+  // Mengambil data profil Aslab aktif termasuk UID dan daftar mata kuliah yang dikelola.
   const [courses, setCourses] = useState<CourseDocument[]>([]);
+  // Menyimpan daftar mata kuliah kelolaan untuk filter dan pemilihan mata kuliah pada formulir lab.
   const [selectedCourseId, setSelectedCourseId] = useState<string>('ALL');
+  // Menyimpan ID mata kuliah terpilih pada filter daftar lab ('ALL' untuk semua mata kuliah).
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  // Menyimpan filter status keaktifan lab (semua, aktif, atau nonaktif).
   const [labs, setLabs] = useState<LabLocationDocument[]>([]);
+  // Menyimpan daftar seluruh dokumen laboratorium yang disinkronkan secara realtime.
   const [members, setMembers] = useState<LabMemberDocument[]>([]);
+  // Menyimpan daftar seluruh anggota lab aktif untuk perhitungan metrik praktikan dan asprak.
   const [loading, setLoading] = useState(true);
+  // Menandai apakah data laboratorium masih dalam proses pemuatan awal.
   const [searchQuery, setSearchQuery] = useState('');
+  // Menyimpan kata kunci pencarian berdasarkan nama, kode, gedung, atau mata kuliah lab.
   const [bannerMsg, setBannerMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(
     null
   );
+  // Menyimpan pesan notifikasi sementara (sukses/gagal) yang tampil di bagian atas daftar lab.
 
   // Modal Tambah/Edit
   const [formVisible, setFormVisible] = useState(false);
+  // Mengatur visibilitas modal formulir tambah atau edit konfigurasi laboratorium.
   const [editingLab, setEditingLab] = useState<LabLocationDocument | null>(null);
+  // Menyimpan objek lab yang sedang diedit, atau null untuk mode pembuatan lab baru.
   const [courseIdInput, setCourseIdInput] = useState('');
+  // Menyimpan ID mata kuliah yang dipilih pada formulir konfigurasi lab.
   const [nama, setNama] = useState('');
+  // Menyimpan input nama laboratorium.
   const [kode, setKode] = useState('');
+  // Menyimpan input kode unik laboratorium.
   const [gedung, setGedung] = useState('');
+  // Menyimpan input nama gedung atau lokasi fisik laboratorium.
   const [kapasitasText, setKapasitasText] = useState('');
+  // Menyimpan input teks kapasitas maksimum mahasiswa di laboratorium.
   const [kelasText, setKelasText] = useState('');
+  // Menyimpan input opsional nama/label kelas yang menempati laboratorium.
   const [latText, setLatText] = useState('-7.048036');
+  // Menyimpan input teks koordinat lintang (latitude) lokasi laboratorium.
   const [lngText, setLngText] = useState('110.440912');
+  // Menyimpan input teks koordinat bujur (longitude) lokasi laboratorium.
   const [radiusText, setRadiusText] = useState(String(DEFAULT_RADIUS_METER));
+  // Menyimpan input teks radius presensi geofencing (meter) dengan nilai bawaan konfigurasi.
   const [graceText, setGraceText] = useState(String(DEFAULT_GRACE_MINUTES));
+  // Menyimpan input teks toleransi keterlambatan presensi dalam menit.
   const [fineText, setFineText] = useState(String(DEFAULT_FINE_AMOUNT));
+  // Menyimpan input teks nominal denda keterlambatan tetap dalam Rupiah.
   const [deskripsi, setDeskripsi] = useState('');
+  // Menyimpan input catatan atau deskripsi fasilitas laboratorium.
   const [isActive, setIsActive] = useState(true);
+  // Menyimpan status aktif/nonaktif laboratorium pada sakelar formulir.
   const [saving, setSaving] = useState(false);
+  // Menandai proses penyimpanan data laboratorium ke Firestore sedang berlangsung.
   const [formError, setFormError] = useState<string | null>(null);
+  // Menyimpan pesan kesalahan validasi atau error penyimpanan pada modal formulir.
 
   // GPS
   const [capturingGps, setCapturingGps] = useState(false);
+  // Menandai proses pengambilan titik koordinat GPS perangkat sedang berlangsung.
   const [gpsNotice, setGpsNotice] = useState<string | null>(null);
+  // Menyimpan pesan status hasil pengambilan koordinat GPS (akurasi atau alasan gagal).
   const [gpsNeedsSettings, setGpsNeedsSettings] = useState(false);
+  // Menandai apakah pengguna perlu diarahkan ke pengaturan lokasi perangkat (izin ditolak/GPS mati).
 
   // Delete / Nonaktifkan modal
   const [deleteTarget, setDeleteTarget] = useState<LabLocationDocument | null>(null);
+  // Menyimpan objek laboratorium yang akan dihapus atau dinonaktifkan.
   const [deleting, setDeleting] = useState(false);
+  // Menandai proses penghapusan atau penonaktifan lab sedang berjalan.
   const [deactivateOffer, setDeactivateOffer] = useState<string | null>(null);
+  // Menyimpan pesan tawaran menonaktifkan lab jika penghapusan permanen ditolak karena masih punya relasi data.
 
   useEffect(() => {
     if (!userDoc?.uid) return;
+    // Menunda inisialisasi listener sampai UID pengguna Aslab tersedia.
     void ensureDefaultCourse(userDoc.uid).catch(() => {});
+    // Memastikan dokumen mata kuliah default tersedia di Firestore bagi Aslab ini.
 
     const unsubCourses = subscribeManagedCourses(
       userDoc.uid,
       userDoc.managedCourseIds,
       (list) => setCourses(list)
     );
+    // Berlangganan realtime daftar mata kuliah yang dikelola oleh Aslab.
     const unsubLabs = subscribeLabs(
       (list) => {
         setLabs(list);
+        // Memperbarui state daftar laboratorium dari snapshot Firestore.
         setLoading(false);
+        // Menghentikan indikator loading setelah data lab diterima.
       },
       () => setLoading(false)
     );
+    // Berlangganan realtime seluruh dokumen laboratorium di Firestore.
     const unsubMembers = subscribeAllActiveMembers((list) => setMembers(list));
+    // Berlangganan realtime anggota aktif seluruh lab untuk kebutuhan statistik ringkasan.
 
     return () => {
       unsubCourses();
       unsubLabs();
       unsubMembers();
     };
+    // Melepas seluruh listener Firestore saat komponen tidak lagi dipasang atau akun berubah.
   }, [userDoc?.uid, userDoc?.managedCourseIds]);
 
   const managedCourseIds = useMemo(
     () => userDoc?.managedCourseIds ?? [],
     [userDoc?.managedCourseIds]
   );
+  // Menurunkan array ID mata kuliah kelolaan Aslab secara stabil.
 
   const filteredLabs = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    // Menormalkan kata kunci pencarian menjadi huruf kecil tanpa spasi tepi.
     const managedSet = new Set(managedCourseIds);
+    // Membuat himpunan ID mata kuliah kelolaan untuk validasi cakupan secara cepat.
     return labs.filter((lab) => {
       if (selectedCourseId === 'ALL') {
         if (managedSet.size > 0 && lab.courseId && !managedSet.has(lab.courseId)) {
           return false;
         }
+        // Saat memilih 'Semua', tetap batasi lab agar sesuai dengan mata kuliah yang dikelola Aslab.
       } else if (lab.courseId !== selectedCourseId) {
         return false;
+        // Menyaring lab agar hanya cocok dengan satu mata kuliah spesifik yang dipilih.
       }
       if (statusFilter === 'active' && !lab.isActive) return false;
       if (statusFilter === 'inactive' && lab.isActive) return false;
+      // Menyaring lab berdasarkan status aktif atau nonaktif.
       if (!q) return true;
       return (
         lab.nama.toLowerCase().includes(q) ||
@@ -127,15 +176,19 @@ export default function AslabLaboratoriumScreen() {
         lab.gedung.toLowerCase().includes(q) ||
         (lab.courseNama ?? '').toLowerCase().includes(q)
       );
+      // Mencocokkan kata kunci pencarian pada nama lab, kode, gedung, atau nama mata kuliah.
     });
   }, [labs, selectedCourseId, statusFilter, searchQuery, managedCourseIds]);
 
   const metrics: MetricGridItem[] = useMemo(() => {
     const labIdSet = new Set(filteredLabs.map((l) => l.id));
+    // Mengumpulkan ID laboratorium yang lolos filter saat ini.
     const scopedMembers = members.filter((m) => labIdSet.has(m.labId));
+    // Menyaring anggota aktif yang terdaftar pada laboratorium hasil filter.
     const totalPraktikan = scopedMembers.filter((m) => m.role === 'praktikan').length;
     const totalAsprak = scopedMembers.filter((m) => m.role === 'asprak').length;
     const activeLabs = filteredLabs.filter((l) => l.isActive).length;
+    // Menghitung jumlah praktikan, asprak, dan laboratorium aktif dalam cakupan filter.
 
     return [
       { key: 'total', label: 'Total Lab', value: filteredLabs.length, tone: 'primary' },
@@ -143,13 +196,16 @@ export default function AslabLaboratoriumScreen() {
       { key: 'asprak', label: 'Total Asprak', value: totalAsprak, tone: 'info' },
       { key: 'active', label: 'Lab Aktif', value: activeLabs, tone: 'success' },
     ];
+    // Menyusun array item metrik yang akan dirender oleh komponen MetricsGrid.
   }, [filteredLabs, members]);
 
   const openCreateModal = () => {
+    // Membuka modal formulir dalam mode tambah lab baru dengan nilai awal standar.
     const defaultCourse =
       (selectedCourseId !== 'ALL'
         ? courses.find((c) => c.id === selectedCourseId)
         : courses[0]) ?? null;
+    // Menentukan mata kuliah bawaan mengikuti filter aktif atau mata kuliah pertama yang tersedia.
     setEditingLab(null);
     setCourseIdInput(defaultCourse?.id ?? '');
     setNama('');
@@ -171,6 +227,7 @@ export default function AslabLaboratoriumScreen() {
   };
 
   const openEditModal = (lab: LabLocationDocument) => {
+    // Membuka modal formulir dalam mode ubah dan mengisi setiap field dari dokumen lab terpilih.
     setEditingLab(lab);
     setCourseIdInput(lab.courseId ?? courses[0]?.id ?? '');
     setNama(lab.nama);
@@ -192,11 +249,13 @@ export default function AslabLaboratoriumScreen() {
   };
 
   const handleCaptureLocation = async () => {
+    // Mengambil koordinat GPS terkini perangkat untuk mengisi otomatis latitude dan longitude lab.
     setCapturingGps(true);
     setGpsNotice(null);
     setGpsNeedsSettings(false);
     setFormError(null);
     const loc = await getCurrentDeviceLocation({ requestPermission: true });
+    // Meminta izin dan membaca lokasi perangkat melalui layanan location-service.
     setCapturingGps(false);
 
     if (loc.status === 'ready' && loc.latitude !== undefined && loc.longitude !== undefined) {
@@ -207,16 +266,19 @@ export default function AslabLaboratoriumScreen() {
           loc.accuracy !== undefined ? ` (akurasi +/- ${Math.round(loc.accuracy)} m)` : ''
         }.`
       );
+      // Mengisi input koordinat hingga 6 angka desimal dan menampilkan informasi akurasi GPS.
     } else {
       setGpsNotice(loc.message);
       setGpsNeedsSettings(
         Platform.OS !== 'web' &&
           (loc.status === 'permission_denied' || loc.status === 'services_disabled')
       );
+      // Menampilkan pesan kendala GPS serta tombol buka pengaturan lokasi pada perangkat mobile jika diperlukan.
     }
   };
 
   const handleSave = async () => {
+    // Mengonversi input formulir lalu menyimpan laboratorium baru atau memperbarui konfigurasi lab di Firestore.
     if (!userDoc?.uid) return;
     setFormError(null);
 
@@ -227,6 +289,7 @@ export default function AslabLaboratoriumScreen() {
     const fineAmount = Number(fineText.replace(/[.\s]/g, '').trim());
     const kapasitas = kapasitasText.trim() ? Number(kapasitasText.trim()) : undefined;
     const chosenCourse = courses.find((c) => c.id === courseIdInput);
+    // Mengubah seluruh input teks numerik dan mencocokkan dokumen mata kuliah yang dipilih.
 
     setSaving(true);
     try {
@@ -246,28 +309,36 @@ export default function AslabLaboratoriumScreen() {
         deskripsi,
         isActive,
       };
+      // Menyusun payload data laboratorium yang akan dikirim ke layanan lab-service.
 
       if (editingLab) {
         await updateLab(editingLab.id, payload, userDoc.uid);
+        // Memperbarui konfigurasi laboratorium yang sudah ada di Firestore.
         setBannerMsg({ type: 'success', text: `Laboratorium "${nama.trim()}" berhasil diperbarui.` });
       } else {
         await createLab(payload, userDoc.uid);
+        // Menambahkan dokumen laboratorium baru ke Firestore.
         setBannerMsg({ type: 'success', text: `Laboratorium "${nama.trim()}" berhasil ditambahkan.` });
       }
       setFormVisible(false);
+      // Menutup modal setelah operasi simpan berhasil.
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Gagal menyimpan data laboratorium.');
+      // Menampilkan pesan galat di dalam modal jika validasi layanan atau penulisan Firestore gagal.
     } finally {
       setSaving(false);
+      // Mengembalikan status tombol simpan setelah proses selesai.
     }
   };
 
   const handleConfirmDeleteOrDeactivate = async () => {
+    // Menjalankan penghapusan permanen lab atau penonaktifan alternatif jika lab masih memiliki histori/relasi.
     if (!deleteTarget || !userDoc?.uid) return;
     setDeleting(true);
     try {
       if (deactivateOffer) {
         await updateLab(deleteTarget.id, { isActive: false }, userDoc.uid);
+        // Menonaktifkan lab tanpa menghapus dokumen agar histori sesi dan anggota tetap terjaga.
         setBannerMsg({
           type: 'success',
           text: `Laboratorium "${deleteTarget.nama}" dinonaktifkan agar histori tetap aman.`,
@@ -276,6 +347,7 @@ export default function AslabLaboratoriumScreen() {
         setDeactivateOffer(null);
       } else {
         await deleteLab(deleteTarget.id);
+        // Mencoba menghapus dokumen laboratorium secara permanen dari Firestore.
         setBannerMsg({
           type: 'success',
           text: `Laboratorium "${deleteTarget.nama}" berhasil dihapus.`,
@@ -284,14 +356,18 @@ export default function AslabLaboratoriumScreen() {
       }
     } catch (error) {
       setDeactivateOffer(error instanceof Error ? error.message : 'Gagal menghapus lab.');
+      // Mengalihkan modal ke tawaran penonaktifan apabila penghapusan ditolak oleh aturan relasi data.
     } finally {
       setDeleting(false);
+      // Menghentikan indikator proses pada modal konfirmasi.
     }
   };
 
   const renderLabCard = ({ item }: { item: LabLocationDocument }) => (
     <View style={styles.labCard}>
+      {/* Kartu informasi satu laboratorium mencakup identitas, spesifikasi presensi, koordinat, dan tombol aksi. */}
       <View style={styles.labTitleWrap}>
+        {/* Bagian atas kartu menampilkan kode lab, badge status aktif/nonaktif, mata kuliah, nama, dan gedung. */}
         <View style={styles.kodeRow}>
           <View style={styles.kodeChip}>
             <Text style={styles.kodeChipText}>{item.kode}</Text>
@@ -320,6 +396,7 @@ export default function AslabLaboratoriumScreen() {
       </View>
 
       <View style={styles.specGrid}>
+        {/* Grid parameter utama lab: radius presensi, toleransi terlambat, denda tetap, dan kapasitas/kelas. */}
         <View style={styles.specBox}>
           <Text style={styles.specLabel}>Radius Presensi</Text>
           <Text style={styles.specValue}>{item.radiusMeter} m</Text>
@@ -348,6 +425,7 @@ export default function AslabLaboratoriumScreen() {
       </Text>
 
       <View style={styles.actionRow}>
+        {/* Baris tombol aksi kartu untuk mengedit konfigurasi lab atau menghapus/menonaktifkan lab. */}
         <Pressable
           style={({ pressed }) => [styles.btnSecondary, pressed && styles.pressed]}
           onPress={() => openEditModal(item)}>
@@ -367,7 +445,9 @@ export default function AslabLaboratoriumScreen() {
 
   return (
     <View style={styles.root}>
+      {/* Wadah akar halaman manajemen laboratorium berisi bilah cari tetap, FlatList lab, dan modal. */}
       <View style={styles.stickySearchWrap}>
+        {/* Kolom pencarian tetap di bagian atas layar untuk menyaring daftar lab secara langsung. */}
         <TextInput
           style={styles.searchInput}
           value={searchQuery}
@@ -387,9 +467,11 @@ export default function AslabLaboratoriumScreen() {
         scrollEventThrottle={16}
         ListHeaderComponent={
           <View style={styles.headerBlock}>
+            {/* Header daftar lab berisi judul, tombol tambah/impor, banner status, metrik, dan filter chip. */}
             <Text style={styles.screenTitle}>Manajemen Laboratorium</Text>
 
             <View style={styles.topButtonRow}>
+              {/* Deretan tombol aksi utama untuk membuat lab manual atau membuka halaman impor lab massal. */}
               <Pressable
                 style={({ pressed }) => [styles.btnPrimary, pressed && styles.pressed]}
                 onPress={openCreateModal}>
@@ -408,6 +490,7 @@ export default function AslabLaboratoriumScreen() {
                   styles.bannerBox,
                   bannerMsg.type === 'success' ? styles.bannerSuccess : styles.bannerError,
                 ]}>
+                {/* Banner umpan balik sukses atau gagal setelah aksi simpan, hapus, atau nonaktifkan lab. */}
                 <Text
                   style={[
                     styles.bannerText,
@@ -421,11 +504,13 @@ export default function AslabLaboratoriumScreen() {
             ) : null}
 
             <MetricsGrid items={metrics} accentColor={Colors.aslabAccent} />
+            {/* Ringkasan metrik jumlah lab, praktikan, asprak, dan lab aktif sesuai filter aktif. */}
 
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.filterChipRow}>
+              {/* Deretan chip filter horizontal berdasarkan mata kuliah yang dikelola Aslab. */}
               <Pressable
                 style={[styles.filterChip, selectedCourseId === 'ALL' && styles.filterChipActive]}
                 onPress={() => setSelectedCourseId('ALL')}>
@@ -460,6 +545,7 @@ export default function AslabLaboratoriumScreen() {
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.filterChipRow}>
+              {/* Deretan chip filter horizontal untuk memilih status Semua, Lab Aktif, atau Nonaktif. */}
               {(
                 [
                   { key: 'all', label: 'Semua Status' },
@@ -489,6 +575,7 @@ export default function AslabLaboratoriumScreen() {
         ListEmptyComponent={
           loading ? (
             <View style={styles.loadingBox}>
+              {/* Tampilan indikator pemuatan selama data laboratorium belum selesai diambil. */}
               <ActivityIndicator size="large" color={Colors.aslabAccent} />
               <Text style={styles.loadingLabel}>Memuat daftar laboratorium...</Text>
             </View>
@@ -502,15 +589,18 @@ export default function AslabLaboratoriumScreen() {
           )
         }
       />
+      {/* Daftar gulir laboratorium terfilter dengan dukungan scroll header dan state kosong/loading. */}
 
       <Modal
         visible={formVisible}
         transparent
         animationType="slide"
         onRequestClose={() => setFormVisible(false)}>
+        {/* Modal formulir untuk membuat laboratorium baru atau mengubah konfigurasi laboratorium yang ada. */}
         <View style={styles.modalBackdrop}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeader}>
+              {/* Header modal formulir berisi judul dinamis dan tombol tutup. */}
               <Text style={styles.modalTitle}>
                 {editingLab ? 'Edit Konfigurasi Lab' : 'Tambah Laboratorium Baru'}
               </Text>
@@ -520,14 +610,17 @@ export default function AslabLaboratoriumScreen() {
             </View>
 
             <ScrollView style={styles.modalScroll} contentContainerStyle={styles.modalBody}>
+              {/* Isi formulir konfigurasi lab yang dapat digulir mencakup identitas, GPS, aturan presensi, dan status aktif. */}
               {formError ? (
                 <View style={[styles.bannerBox, styles.bannerError]}>
+                  {/* Kotak pesan kesalahan ketika validasi atau penyimpanan konfigurasi lab gagal. */}
                   <Text style={[styles.bannerText, styles.bannerErrorText]}>{formError}</Text>
                 </View>
               ) : null}
 
               {courses.length > 0 ? (
                 <View style={styles.fieldGroup}>
+                  {/* Pilihan mata kuliah terkait untuk mengelompokkan laboratorium. */}
                   <Text style={styles.label}>Mata Kuliah</Text>
                   <ScrollView
                     horizontal
@@ -566,6 +659,7 @@ export default function AslabLaboratoriumScreen() {
               </View>
 
               <View style={styles.rowTwo}>
+                {/* Baris dua kolom untuk input kode lab dan label kelas opsional. */}
                 <View style={[styles.fieldGroup, styles.flexOne]}>
                   <Text style={styles.label}>Kode Lab *</Text>
                   <TextInput
@@ -590,6 +684,7 @@ export default function AslabLaboratoriumScreen() {
               </View>
 
               <View style={styles.rowTwo}>
+                {/* Baris dua kolom untuk input gedung/lokasi fisik dan kapasitas mahasiswa. */}
                 <View style={[styles.fieldGroup, styles.flexOne]}>
                   <Text style={styles.label}>Gedung / Lokasi *</Text>
                   <TextInput
@@ -614,6 +709,7 @@ export default function AslabLaboratoriumScreen() {
               </View>
 
               <View style={styles.gpsPanel}>
+                {/* Panel pengambilan koordinat GPS perangkat dan input manual latitude/longitude laboratorium. */}
                 <View style={styles.gpsHeader}>
                   <Text style={styles.gpsTitle}>Koordinat GPS Laboratorium</Text>
                   <Pressable
@@ -657,6 +753,7 @@ export default function AslabLaboratoriumScreen() {
               </View>
 
               <View style={styles.rowThree}>
+                {/* Baris tiga kolom untuk mengatur radius geofence, toleransi keterlambatan, dan nominal denda. */}
                 <View style={[styles.fieldGroup, styles.flexOne]}>
                   <Text style={styles.label}>Radius (15-500m) *</Text>
                   <TextInput
@@ -699,6 +796,7 @@ export default function AslabLaboratoriumScreen() {
               </View>
 
               <View style={styles.switchRow}>
+                {/* Sakelar pengatur status aktif/nonaktif laboratorium terhadap pembuatan sesi baru. */}
                 <View style={styles.flexOne}>
                   <Text style={styles.label}>Status Laboratorium Aktif</Text>
                   <Text style={styles.switchHint}>
@@ -714,6 +812,7 @@ export default function AslabLaboratoriumScreen() {
             </ScrollView>
 
             <View style={styles.modalFooter}>
+              {/* Bagian footer modal berisi tombol batal dan tombol simpan data laboratorium. */}
               <Pressable
                 style={({ pressed }) => [styles.btnSecondary, styles.flexOne, pressed && styles.pressed]}
                 onPress={() => setFormVisible(false)}
@@ -758,11 +857,13 @@ export default function AslabLaboratoriumScreen() {
           setDeactivateOffer(null);
         }}
       />
+      {/* Modal konfirmasi ganda yang mendukung penghapusan permanen atau penonaktifan lab demi menjaga histori. */}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Definisi gaya tampilan untuk kolom cari, daftar kartu lab, chip filter, panel GPS, dan modal konfigurasi lab.
   root: { flex: 1, backgroundColor: '#F8FAFC' },
   stickySearchWrap: {
     maxWidth: 960,

@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+// Mengimpor router Expo, hooks React, dan komponen antarmuka dasar React Native.
 
 import { DeviceStatusBanner } from '@/components/device-status-banner';
 import { LabActivitySheet } from '@/components/lab-activity-sheet';
@@ -18,53 +19,74 @@ import { useDeviceResilience } from '@/hooks/use-device-resilience';
 import { subscribeLabActivities } from '@/services/lab-activity-service';
 import { calculateDistanceMeters } from '@/services/location-service';
 import { LabWithActivity } from '@/types/praktikum';
+// Mengimpor komponen peta/sheet lab, banner status perangkat, tema, konteks auth, hook konektivitas, layanan aktivitas/jarak lab, dan tipe data.
 
 export default function AslabPetaLabScreen() {
+  // Komponen halaman peta interaktif untuk memantau lokasi dan aktivitas laboratorium Aslab.
   const { userDoc } = useAuth();
+  // Mengambil data profil Aslab aktif termasuk daftar mata kuliah yang dikelola.
   const device = useDeviceResilience({ checkLocation: false });
+  // Memantau status koneksi jaringan perangkat tanpa memicu pengecekan izin lokasi otomatis.
   const [activities, setActivities] = useState<LabWithActivity[]>([]);
+  // Menyimpan daftar seluruh laboratorium beserta status aktivitas sesi yang sedang berjalan.
   const [selectedLabId, setSelectedLabId] = useState<string | null>(null);
+  // Menyimpan ID laboratorium yang sedang dipilih pengguna untuk membuka lembar detail.
   const [loading, setLoading] = useState<boolean>(true);
+  // Menandai apakah data aktivitas spasial laboratorium masih dalam proses pemuatan awal.
   const [userLocation, setUserLocation] = useState<UserLocationState | null>(null);
+  // Menyimpan koordinat GPS terkini pengguna yang dikirim dari komponen peta.
   const [statusFilter, setStatusFilter] = useState<'all' | 'ongoing' | 'idle'>('all');
+  // Menyimpan filter status tampilan lab pada peta (semua, aktif, atau idle).
 
   const managedCourseIds = useMemo(
     () => userDoc?.managedCourseIds ?? [],
     [userDoc?.managedCourseIds]
   );
+  // Menurunkan daftar ID mata kuliah yang dikelola Aslab agar referensi tetap stabil.
 
   const userCoordsRef = useRef<UserLocationState | null>(null);
+  // Menyimpan referensi koordinat terbaru pengguna agar dapat dibaca oleh listener realtime tanpa re-subscribe.
 
   const handleUserLocationChange = useCallback((loc: UserLocationState | null) => {
     userCoordsRef.current = loc;
+    // Memperbarui referensi koordinat GPS terbaru untuk kebutuhan listener layanan.
     setUserLocation(loc);
+    // Memperbarui state lokasi pengguna agar jarak dan status GPS live ikut terhitung ulang.
   }, []);
 
   useEffect(() => {
     const unsub = subscribeLabActivities(
       (data) => {
         setActivities(data);
+        // Menyimpan data aktivitas laboratorium terbaru dari Firestore secara realtime.
         setLoading(false);
+        // Menghentikan indikator pemuatan setelah snapshot pertama diterima.
       },
       () => userCoordsRef.current,
       () => {
         setLoading(false);
+        // Menghentikan indikator pemuatan jika terjadi kegagalan pada listener Firestore.
       }
     );
+    // Mendaftarkan listener realtime untuk data laboratorium dan sesi aktifnya.
 
     return () => unsub();
+    // Melepas listener Firestore saat komponen dilepas dari tampilan.
   }, []);
 
   const handleSelectLab = useCallback((activity: LabWithActivity) => {
     setSelectedLabId(activity.lab.id);
+    // Menetapkan laboratorium terpilih ketika pin pada peta ditekan.
   }, []);
 
   const handleCloseSheet = useCallback(() => {
     setSelectedLabId(null);
+    // Menutup lembar detail aktivitas laboratorium dengan mengosongkan ID terpilih.
   }, []);
 
   const activitiesWithDistance = useMemo(() => {
     if (!userLocation) return activities;
+    // Mengembalikan data asli tanpa perhitungan jarak bila lokasi GPS pengguna belum tersedia.
     return activities.map((item) => {
       const distanceMeters = calculateDistanceMeters(
         userLocation.latitude,
@@ -72,47 +94,65 @@ export default function AslabPetaLabScreen() {
         item.lab.latitude,
         item.lab.longitude
       );
+      // Menghitung jarak dalam meter antara posisi pengguna dan koordinat masing-masing lab.
       return {
         ...item,
         distanceMeters,
         isUserInsideRadius: distanceMeters <= item.lab.radiusMeter,
       };
+      // Menyisipkan jarak terbaru dan status apakah pengguna berada dalam radius geofence lab.
     });
   }, [activities, userLocation]);
+  // Menghitung ulang jarak tiap laboratorium setiap kali data aktivitas atau lokasi GPS berubah.
 
   const courseScopedActivities = useMemo(() => {
     if (managedCourseIds.length === 0) return activitiesWithDistance;
+    // Menampilkan seluruh lab apabila Aslab tidak dibatasi pada mata kuliah tertentu.
     const set = new Set(managedCourseIds);
+    // Membuat himpunan ID mata kuliah kelolaan untuk pencarian cepat.
     return activitiesWithDistance.filter((a) => !a.lab.courseId || set.has(a.lab.courseId));
+    // Menyaring laboratorium agar hanya menampilkan lab milik mata kuliah yang dikelola.
   }, [activitiesWithDistance, managedCourseIds]);
 
   const filteredActivities = useMemo(() => {
     if (statusFilter === 'ongoing') {
       return courseScopedActivities.filter((a) => Boolean(a.ongoingSession));
+      // Menyaring hanya laboratorium yang memiliki sesi praktikum sedang berlangsung.
     }
     if (statusFilter === 'idle') {
       return courseScopedActivities.filter((a) => !a.ongoingSession);
+      // Menyaring hanya laboratorium yang sedang tidak memiliki sesi aktif (idle).
     }
     return courseScopedActivities;
+    // Mengembalikan semua lab dalam cakupan mata kuliah saat filter disetel ke semua.
   }, [courseScopedActivities, statusFilter]);
 
   const selectedActivity = useMemo(() => {
     return filteredActivities.find((a) => a.lab.id === selectedLabId) || null;
   }, [filteredActivities, selectedLabId]);
+  // Mencari objek aktivitas lab yang sesuai dengan selectedLabId untuk ditampilkan di bottom sheet.
 
   const totalLabs = courseScopedActivities.length;
+  // Menghitung jumlah keseluruhan laboratorium dalam cakupan Aslab.
   const activeSessionsCount = courseScopedActivities.filter((a) => Boolean(a.ongoingSession)).length;
+  // Menghitung jumlah laboratorium yang sedang memiliki sesi praktikum aktif.
   const idleLabsCount = totalLabs - activeSessionsCount;
+  // Menghitung jumlah laboratorium yang sedang dalam status idle.
 
   return (
     <View style={styles.root}>
+      {/* Wadah utama halaman peta laboratorium Aslab. */}
       <View style={styles.centerContainer}>
+        {/* Kontainer tengah responsif dengan lebar maksimum agar rapi di layar lebar. */}
         <View style={styles.topHeader}>
+          {/* Bagian header atas yang berisi judul, chip filter status, dan ringkasan metrik. */}
           <View style={styles.headerTitleRow}>
+            {/* Baris judul halaman bersama tombol filter status lab. */}
             <View style={styles.headerTitleCol}>
               <Text style={styles.screenTitle}>Peta Laboratorium Aslab</Text>
             </View>
             <View style={styles.filterChipGroup}>
+              {/* Kelompok chip untuk menyaring tampilan peta berdasarkan status Semua, Aktif, atau Idle. */}
               {(
                 [
                   { key: 'all', label: 'Semua' },
@@ -136,6 +176,7 @@ export default function AslabPetaLabScreen() {
           </View>
 
           <View style={styles.metricsBar}>
+            {/* Bilah ringkasan metrik jumlah total lab, praktikum aktif, lab idle, dan status GPS live. */}
             <View style={styles.metricItem}>
               <Text style={styles.metricValue}>{totalLabs}</Text>
               <Text style={styles.metricLabel}>Total Lab</Text>
@@ -169,13 +210,16 @@ export default function AslabPetaLabScreen() {
         </View>
 
         <View style={styles.mapArea}>
+          {/* Area utama peta interaktif beserta banner offline, indikator muat, dan sheet detail lab. */}
           {!device.isOnline ? (
             <View style={{ paddingTop: 4 }}>
+              {/* Banner peringatan ketika perangkat terdeteksi dalam kondisi offline. */}
               <DeviceStatusBanner type="offline" onRetry={device.refresh} />
             </View>
           ) : null}
           {loading ? (
             <View style={styles.loadingContainer}>
+              {/* Tampilan indikator pemuatan saat data spasial lab belum selesai diambil. */}
               <ActivityIndicator size="large" color={Colors.aslabPrimary} />
               <Text style={styles.loadingText}>Memuat data spasial laboratorium...</Text>
             </View>
@@ -188,9 +232,11 @@ export default function AslabPetaLabScreen() {
               onUserLocationChange={handleUserLocationChange}
             />
           )}
+          {/* Menampilkan komponen peta laboratorium setelah pemuatan selesai. */}
 
           {selectedActivity && (
             <View style={styles.sheetOverlay}>
+              {/* Overlay lembar detail aktivitas lab yang dipilih beserta tombol navigasi ke jadwal. */}
               <LabActivitySheet
                 activity={selectedActivity}
                 role="aslab"
@@ -206,6 +252,7 @@ export default function AslabPetaLabScreen() {
 }
 
 const styles = StyleSheet.create({
+  // Definisi gaya tampilan untuk header, filter chip, metrik bar, area peta, dan overlay sheet detail lab.
   root: {
     flex: 1,
     backgroundColor: '#F8FAFC',

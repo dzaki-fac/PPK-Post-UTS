@@ -202,15 +202,18 @@ export async function syncSelfRegisteredMemberToLabMembers(params: {
           collection(db, LAB_MEMBERS_COLLECTION),
           where('emailLower', '==', emailLower)
         )
-      ),
+      ).catch(() => null),
       getDocs(
         query(
           collection(db, LAB_MEMBERS_COLLECTION),
           where('uid', '==', params.uid)
         )
-      ),
+      ).catch(() => null),
     ]);
-    if (!existingByEmail.empty || !existingByUid.empty) {
+    if (
+      (existingByEmail && !existingByEmail.empty) ||
+      (existingByUid && !existingByUid.empty)
+    ) {
       return;
     }
 
@@ -362,6 +365,59 @@ export function subscribeAllActiveMembers(
       if (onError) onError(error);
     }
   );
+}
+
+/**
+ * Listener real-time praktikan aktif yang berada pada daftar lab tertentu (`labIds`).
+ * Menggunakan `where('labId', 'in', chunk)` agar selaras dengan rule `teachesLab(labId)` bagi Asprak.
+ */
+export function subscribePraktikanMembersByLabIds(
+  labIds: string[],
+  onData: (members: LabMemberDocument[]) => void,
+  onError?: (error: Error) => void
+): Unsubscribe {
+  const cleanLabIds = Array.from(new Set(labIds.map((id) => id.trim()).filter(Boolean)));
+  if (cleanLabIds.length === 0) {
+    onData([]);
+    return () => {};
+  }
+
+  const chunks: string[][] = [];
+  for (let i = 0; i < cleanLabIds.length; i += 30) {
+    chunks.push(cleanLabIds.slice(i, i + 30));
+  }
+
+  const chunkResults = new Map<number, LabMemberDocument[]>();
+  const emitMerged = () => {
+    const byId = new Map<string, LabMemberDocument>();
+    chunkResults.forEach((items) => {
+      items.forEach((m) => byId.set(m.id, m));
+    });
+    const list = Array.from(byId.values()).sort((a, b) => a.nama.localeCompare(b.nama));
+    onData(list);
+  };
+
+  const unsubscribes = chunks.map((chunk, idx) =>
+    onSnapshot(
+      query(collection(db, LAB_MEMBERS_COLLECTION), where('labId', 'in', chunk)),
+      (snapshot) => {
+        const items = snapshot.docs
+          .map((d) => ({ ...(d.data() as LabMemberDocument), id: d.id }))
+          .filter((m) => m.role === 'praktikan' && m.status !== 'removed');
+        chunkResults.set(idx, items);
+        emitMerged();
+      },
+      (error) => {
+        chunkResults.set(idx, []);
+        emitMerged();
+        if (onError) onError(error);
+      }
+    )
+  );
+
+  return () => {
+    unsubscribes.forEach((unsub) => unsub());
+  };
 }
 
 export async function updateLabMemberProfile(

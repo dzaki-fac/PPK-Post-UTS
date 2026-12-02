@@ -5,6 +5,7 @@ import {
   evaluateAttendanceLateness,
   startAttendanceWatcher,
 } from './lateness.js';
+import { PaymentNotificationEventType, sendToUser } from './notify.js';
 import {
   createPaymentForStudent,
   reconcileExpiredPendingPayments,
@@ -49,6 +50,7 @@ app.get('/', (_req, res) => {
     endpoints: [
       'GET /health',
       'POST /api/attendances/evaluate-lateness',
+      'POST /api/notifications/dispatch',
       'POST /api/payments/create',
       'POST /api/payments/reconcile',
       'POST /api/payments/webhook',
@@ -191,6 +193,92 @@ app.post(
           err instanceof Error
             ? err.message
             : 'Gagal merekonsiliasi status transaksi.',
+      });
+    }
+  }
+);
+
+const ALLOWED_DISPATCH_EVENTS = new Set<PaymentNotificationEventType>([
+  'session_opened',
+  'session_started',
+  'schedule_updated',
+  'leave_approved',
+  'leave_rejected',
+  'fine_created',
+  'payment_success',
+  'payment_failed',
+  'payment_action_required',
+]);
+
+app.post(
+  '/api/notifications/dispatch',
+  requireFirebaseAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    if (!req.uid) {
+      res.status(401).json({ error: 'Autentikasi diperlukan.' });
+      return;
+    }
+
+    try {
+      const callerSnap = await adminDb.collection('users').doc(req.uid).get();
+      const callerRole = String(callerSnap.data()?.peran ?? '').toLowerCase();
+      if (!['asprak', 'asisten', 'aslab'].includes(callerRole)) {
+        res.status(403).json({
+          error: 'Hanya Asprak atau Aslab yang berwenang mengirim notifikasi praktikum.',
+        });
+        return;
+      }
+
+      const rawTargets = Array.isArray(req.body?.targetUserIds)
+        ? (req.body.targetUserIds as unknown[])
+        : [];
+      const targetUserIds = Array.from(
+        new Set(rawTargets.map((v) => String(v ?? '').trim()).filter(Boolean))
+      ).slice(0, 200);
+
+      const eventType = String(req.body?.eventType ?? '').trim() as PaymentNotificationEventType;
+      const title = String(req.body?.title ?? '').trim();
+      const body = String(req.body?.body ?? '').trim();
+      const url = typeof req.body?.url === 'string' ? req.body.url.trim() : undefined;
+      const relatedSessionId =
+        typeof req.body?.relatedSessionId === 'string'
+          ? req.body.relatedSessionId.trim()
+          : undefined;
+      const relatedLeaveId =
+        typeof req.body?.relatedLeaveId === 'string'
+          ? req.body.relatedLeaveId.trim()
+          : undefined;
+
+      if (
+        targetUserIds.length === 0 ||
+        !ALLOWED_DISPATCH_EVENTS.has(eventType) ||
+        !title ||
+        !body
+      ) {
+        res.status(400).json({ error: 'Payload notifikasi tidak lengkap atau tidak valid.' });
+        return;
+      }
+
+      await Promise.all(
+        targetUserIds.map((uid) =>
+          sendToUser(uid, {
+            eventType,
+            title,
+            body,
+            ...(url ? { url } : {}),
+            ...(relatedSessionId ? { relatedSessionId } : {}),
+            ...(relatedLeaveId ? { relatedLeaveId } : {}),
+          })
+        )
+      );
+
+      res.status(200).json({ ok: true, count: targetUserIds.length });
+    } catch (err) {
+      res.status(500).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Gagal mengirim notifikasi praktikum dari server.',
       });
     }
   }

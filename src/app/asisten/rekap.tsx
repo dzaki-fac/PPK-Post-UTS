@@ -1,4 +1,3 @@
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { router } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
@@ -16,12 +15,12 @@ import { EmptyState } from '@/components/empty-state';
 import { StatusBadge } from '@/components/status-badge';
 import { useAuth } from '@/context/auth-context';
 import { usePraktikum } from '@/context/praktikum-context';
-import { db } from '@/lib/firebase';
 import {
   normalizeClassCode,
   subscribeAllAttendances,
   subscribePraktikanUsers,
 } from '@/services/attendance-service';
+import { subscribePraktikanMembersByLabIds } from '@/services/lab-member-service';
 import { buildFallbackDefaultLabs, subscribeLabs } from '@/services/lab-service';
 import {
   LeaveRequestDocument,
@@ -101,15 +100,9 @@ export default function RekapAsistenScreen() {
       setFirestoreStudents(items);
     });
 
-    const unsubMembers = onSnapshot(
-      query(collection(db, 'lab_members'), where('role', '==', 'praktikan')),
-      (snap) => {
-        setLabMembers(
-          snap.docs
-            .map((d) => ({ ...(d.data() as LabMemberDocument), id: d.id }))
-            .filter((m) => m.status !== 'removed')
-        );
-      },
+    const unsubMembers = subscribePraktikanMembersByLabIds(
+      assignedLabIds,
+      (items) => setLabMembers(items),
       () => setLabMembers([])
     );
 

@@ -1,4 +1,3 @@
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import React, { useEffect, useMemo, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
@@ -14,8 +13,8 @@ import {
 
 import { EmptyState } from '@/components/empty-state';
 import { useAuth } from '@/context/auth-context';
-import { db } from '@/lib/firebase';
 import { normalizeClassCode, subscribePraktikanUsers } from '@/services/attendance-service';
+import { subscribePraktikanMembersByLabIds } from '@/services/lab-member-service';
 import { buildFallbackDefaultLabs, subscribeLabs } from '@/services/lab-service';
 import { LabLocationDocument, LabMemberDocument, UserDocument } from '@/types/praktikum';
 
@@ -52,23 +51,9 @@ export default function AsprakKelasSayaScreen() {
       (items) => setLabs(items.length > 0 ? items : buildFallbackDefaultLabs()),
       () => setLabs(buildFallbackDefaultLabs())
     );
-
-    const membersQuery = query(
-      collection(db, 'lab_members'),
-      where('role', '==', 'praktikan')
-    );
-    const unsubMembers = onSnapshot(
-      membersQuery,
-      (snap) => {
-        setMembers(
-          snap.docs
-            .map((d) => ({
-              ...(d.data() as LabMemberDocument),
-              id: d.id,
-            }))
-            .filter((m) => m.status !== 'removed')
-        );
-      },
+    const unsubMembers = subscribePraktikanMembersByLabIds(
+      assignedLabIds,
+      (items) => setMembers(items),
       () => setMembers([])
     );
 
@@ -77,7 +62,7 @@ export default function AsprakKelasSayaScreen() {
       unsubLabs();
       unsubMembers();
     };
-  }, []);
+  }, [assignedLabIds]);
 
   const labMap = useMemo(() => {
     const m = new Map<string, LabLocationDocument>();
@@ -92,35 +77,50 @@ export default function AsprakKelasSayaScreen() {
 
   const students = useMemo<StudentRow[]>(() => {
     if (assignedLabIds.length === 0) return [];
-    if (members.length > 0) {
-      const filteredMembers = members.filter((m) => assignedLabIds.includes(m.labId));
-      return filteredMembers
-        .map((m) => ({
+    const merged = new Map<string, StudentRow>();
+    const linkedUids = new Set<string>();
+    const linkedEmails = new Set<string>();
+    const linkedNims = new Set<string>();
+
+    members
+      .filter((m) => assignedLabIds.includes(m.labId))
+      .forEach((m) => {
+        const emailLower = (m.emailLower ?? m.email ?? '').trim().toLowerCase();
+        const nim = (m.nim ?? '').trim();
+        if (m.uid) linkedUids.add(m.uid);
+        if (emailLower) linkedEmails.add(emailLower);
+        if (nim && nim !== '-') linkedNims.add(nim);
+        merged.set(m.uid || m.id, {
           id: m.id,
           nama: m.nama,
-          nim: m.nim || '-',
+          nim: nim || '-',
           email: m.email,
           labId: m.labId,
           labName: labMap.get(m.labId)?.nama || m.labId,
           kelas: m.kelas,
-        }))
-        .sort((a, b) => a.nama.localeCompare(b.nama));
-    }
+        });
+      });
 
-    // Fallback ke /users bila /lab_members belum diimpor oleh Aslab
-    const filteredUsers = users.filter((u) => u.labId && assignedLabIds.includes(u.labId));
+    users
+      .filter((u) => u.labId && assignedLabIds.includes(u.labId))
+      .forEach((u) => {
+        const emailLower = (u.emailLower ?? u.email ?? '').trim().toLowerCase();
+        const nim = (u.nim ?? '').trim();
+        if (linkedUids.has(u.uid)) return;
+        if (emailLower && linkedEmails.has(emailLower)) return;
+        if (nim && linkedNims.has(nim)) return;
+        merged.set(u.uid, {
+          id: u.uid,
+          nama: u.nama,
+          nim: nim || '-',
+          email: u.email,
+          labId: u.labId,
+          labName: (u.labId && labMap.get(u.labId)?.nama) || `Kelas ${u.kelas || '-'}`,
+          kelas: u.kelas,
+        });
+      });
 
-    return filteredUsers
-      .map((u) => ({
-        id: u.uid,
-        nama: u.nama,
-        nim: u.nim || '-',
-        email: u.email,
-        labId: u.labId,
-        labName: (u.labId && labMap.get(u.labId)?.nama) || `Kelas ${u.kelas || '-'}`,
-        kelas: u.kelas,
-      }))
-      .sort((a, b) => a.nama.localeCompare(b.nama));
+    return Array.from(merged.values()).sort((a, b) => a.nama.localeCompare(b.nama));
   }, [members, users, assignedLabIds, labMap]);
 
   const filteredStudents = useMemo(() => {

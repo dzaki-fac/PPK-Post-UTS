@@ -205,7 +205,7 @@ export function validateLabLocationInput(input: LabLocationInput): string | null
   return null;
 }
 
-function mapLabSnapshot(id: string, raw: Record<string, unknown>): LabLocationDocument {
+export function mapLabSnapshot(id: string, raw: Record<string, unknown>): LabLocationDocument {
   const lat = Number(raw.latitude);
   const lng = Number(raw.longitude);
   const radius = Number(raw.radiusMeter);

@@ -20,7 +20,7 @@ import {
   Unsubscribe,
 } from 'firebase/firestore';
 
-import { db } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
 import { AICategory, AISentiment, analyzeLeaveReason } from './ai-service';
 import { notifyLeaveDecision } from './notification-service';
 
@@ -338,15 +338,17 @@ export function subscribeLeaveRequests(
           docs.push({ id: snapDoc.id, ...snapDoc.data() } as LeaveRequestDocument);
         });
 
-        // Sinkronisasi memori lokal dengan dokumen Firestore & sertakan demo awal jika belum ada
+        // Sertakan data demo awal hanya saat tidak ada sesi Firebase Auth (mode preview Sprint 1)
         const mergedDocs = [...docs];
-        DEFAULT_DEMO_LEAVES.forEach((demo) => {
-          if (!mergedDocs.some((d) => d.id === demo.id)) {
-            if (!statusFilter || demo.status === statusFilter) {
-              mergedDocs.push(demo);
+        if (!auth.currentUser) {
+          DEFAULT_DEMO_LEAVES.forEach((demo) => {
+            if (!mergedDocs.some((d) => d.id === demo.id)) {
+              if (!statusFilter || demo.status === statusFilter) {
+                mergedDocs.push(demo);
+              }
             }
-          }
-        });
+          });
+        }
 
         // Urutkan dokumen terbaru di atas secara in-memory (0ms)
         mergedDocs.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());

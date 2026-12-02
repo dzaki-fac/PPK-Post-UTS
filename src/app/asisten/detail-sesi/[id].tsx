@@ -1,4 +1,3 @@
-import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
@@ -21,13 +20,13 @@ import { EmptyState } from '@/components/empty-state';
 import { SessionQRCode } from '@/components/session-qr-code';
 import { StatusBadge } from '@/components/status-badge';
 import { useAuth } from '@/context/auth-context';
-import { db } from '@/lib/firebase';
 import { recordManualAttendance } from '@/services/attendance-admin-service';
 import {
   normalizeClassCode,
   subscribePraktikanUsers,
   subscribeSessionAttendances,
 } from '@/services/attendance-service';
+import { subscribePraktikanMembersByLabIds } from '@/services/lab-member-service';
 import { buildFallbackDefaultLabs, subscribeLabs } from '@/services/lab-service';
 import { LeaveRequestDocument, subscribeLeaveRequests } from '@/services/leave-service';
 import { subscribeSessionById, updateSessionStatus } from '@/services/session-service';
@@ -87,18 +86,6 @@ export default function DetailSesiAsprakScreen() {
       setPraktikanUsers(students);
     });
 
-    const unsubMembers = onSnapshot(
-      query(collection(db, 'lab_members'), where('role', '==', 'praktikan')),
-      (snap) => {
-        setLabMembers(
-          snap.docs
-            .map((d) => ({ ...(d.data() as LabMemberDocument), id: d.id }))
-            .filter((m) => m.status !== 'removed')
-        );
-      },
-      () => setLabMembers([])
-    );
-
     const unsubLeaves = subscribeLeaveRequests((leaves) => {
       setSessionLeaves(leaves.filter((l) => l.sessionId === sessionId));
     });
@@ -108,7 +95,6 @@ export default function DetailSesiAsprakScreen() {
       unsubLabs();
       unsubAttendances();
       unsubStudents();
-      unsubMembers();
       unsubLeaves();
     };
   }, [sessionId]);
@@ -120,6 +106,14 @@ export default function DetailSesiAsprakScreen() {
     if (rawLabId) return [rawLabId];
     return [];
   }, [rawLabIds, rawLabId]);
+
+  useEffect(() => {
+    return subscribePraktikanMembersByLabIds(
+      assignedLabIds,
+      (items) => setLabMembers(items),
+      () => setLabMembers([])
+    );
+  }, [assignedLabIds]);
 
   const isOutOfScope = useMemo(() => {
     if (!sesi) return false;

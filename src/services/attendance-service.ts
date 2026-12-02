@@ -518,12 +518,12 @@ export async function submitAttendance({
   }
 
   // 2B. Validasi kesesuaian laboratorium terdaftar praktikan vs lab sesi
-  const studentLabId = student.labId?.trim();
-  const sessionLabId = activeSession.labId?.trim();
-  if (studentLabId && sessionLabId && studentLabId !== sessionLabId) {
+  const studentLabId = student.labId?.trim() || '';
+  const sessionLabId = activeSession.labId?.trim() || '';
+  if (studentLabId && sessionLabId !== studentLabId) {
     return {
       success: false,
-      message: `Presensi ditolak. Sesi ini berlangsung di ${activeSession.ruang || sessionLabId}, sedangkan Anda terdaftar di laboratorium lain.`,
+      message: `Presensi ditolak. Sesi ini berlangsung di ${activeSession.ruang || sessionLabId || 'laboratorium lain'}, sedangkan Anda terdaftar di laboratorium lain.`,
     };
   }
 

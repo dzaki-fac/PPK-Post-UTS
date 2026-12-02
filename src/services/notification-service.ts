@@ -21,7 +21,7 @@ import {
   where,
 } from 'firebase/firestore';
 
-import { db } from '@/lib/firebase';
+import { auth, db } from '@/lib/firebase';
 import {
   NotificationDeliveryStatus,
   NotificationDocument,
@@ -280,7 +280,7 @@ async function getPraktikanTargets(kelas?: string, labId?: string): Promise<Push
     return users.filter((user) => {
       const userClass = normalizeClass(user.kelas);
       const classMatch = !wantedClass || !userClass || userClass === wantedClass;
-      const labMatch = !cleanLabId || !user.labId || user.labId === cleanLabId;
+      const labMatch = !cleanLabId || user.labId === cleanLabId;
       return classMatch && labMatch;
     });
   } catch (error) {
@@ -307,9 +307,54 @@ async function getTargetByUid(uid: string): Promise<PushTarget | null> {
   }
 }
 
+async function dispatchViaBackendAsync(input: {
+  targets: PushTarget[];
+  eventType: NotificationEventType;
+  title: string;
+  body: string;
+  data: Record<string, string>;
+  relatedSessionId?: string;
+  relatedLeaveId?: string;
+}): Promise<boolean> {
+  const apiBase = (process.env.EXPO_PUBLIC_PAYMENT_API_URL?.trim() || '').replace(/\/+$/, '');
+  const currentUser = auth.currentUser;
+  const targetUserIds = Array.from(
+    new Set(input.targets.map((t) => t.uid.trim()).filter(Boolean))
+  );
+
+  if (!apiBase || !currentUser || targetUserIds.length === 0) {
+    return false;
+  }
+
+  try {
+    const idToken = await currentUser.getIdToken();
+    const res = await fetch(`${apiBase}/api/notifications/dispatch`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({
+        targetUserIds,
+        eventType: input.eventType,
+        title: input.title,
+        body: input.body,
+        url: input.data.url,
+        ...(input.relatedSessionId ? { relatedSessionId: input.relatedSessionId } : {}),
+        ...(input.relatedLeaveId ? { relatedLeaveId: input.relatedLeaveId } : {}),
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Mengirim notifikasi ke banyak target sekaligus dan mencatat log per pengguna.
- * Dipakai ketiga dispatcher di bawah; seluruh error ditelan dengan aman.
+ * Diprioritaskan melalui backend tepercaya (mendukung FCM + Expo Push dan aman dari CORS Web),
+ * lalu fallback ke Expo Push client + log Firestore jika backend tidak terjangkau.
  */
 async function dispatchAsync(input: {
   targets: PushTarget[];
@@ -322,6 +367,11 @@ async function dispatchAsync(input: {
   relatedLeaveId?: string;
 }): Promise<void> {
   try {
+    const handledByBackend = await dispatchViaBackendAsync(input);
+    if (handledByBackend) {
+      return;
+    }
+
     const tokens = input.targets
       .filter((target) => target.notificationsEnabled !== false)
       .map((target) => target.expoPushToken?.trim())

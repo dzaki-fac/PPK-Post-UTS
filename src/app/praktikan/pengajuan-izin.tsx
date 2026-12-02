@@ -116,9 +116,13 @@ export default function PengajuanIzinScreen() {
     });
   }, [sesiList, currentStudent, studentLabId, user]);
 
-  // ID sesi aktif (pilihan pengguna atau opsi pertama yang tersedia)
+  // ID sesi aktif (pastikan tetap berada di dalam daftar sesi lab & kelas praktikan)
+  const validSelectedSessionId =
+    selectedSessionId && availableSessions.some((s) => s.id === selectedSessionId)
+      ? selectedSessionId
+      : '';
   const activeSessionId =
-    selectedSessionId || (availableSessions.length > 0 ? availableSessions[0].id : '');
+    validSelectedSessionId || (availableSessions.length > 0 ? availableSessions[0].id : '');
 
   // Cek duplikasi izin dan riwayat presensi saat sesi berubah
   useEffect(() => {

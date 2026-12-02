@@ -4,13 +4,21 @@ export type PaymentNotificationEventType =
   | 'fine_created'
   | 'payment_success'
   | 'payment_failed'
-  | 'payment_action_required';
+  | 'payment_action_required'
+  | 'session_opened'
+  | 'session_started'
+  | 'schedule_updated'
+  | 'leave_approved'
+  | 'leave_rejected';
 
 export interface UserNotificationPayload {
   eventType: PaymentNotificationEventType;
   title: string;
   body: string;
+  url?: string;
+  targetRole?: 'praktikan' | 'asprak' | 'aslab';
   relatedSessionId?: string;
+  relatedLeaveId?: string;
   relatedFineId?: string;
   relatedPaymentId?: string;
 }
@@ -35,13 +43,22 @@ export async function sendToUser(
     const fcmToken =
       typeof userData?.fcmToken === 'string' ? userData.fcmToken.trim() : '';
 
+    const defaultUrl = payload.relatedFineId
+      ? `/praktikan/tagihan/${payload.relatedFineId}`
+      : payload.relatedSessionId
+        ? `/praktikan/detail-sesi/${payload.relatedSessionId}`
+        : payload.relatedLeaveId
+          ? '/praktikan/riwayat'
+          : '/praktikan/tagihan';
+
     const pushData: Record<string, string> = {
       eventType: payload.eventType,
-      url: payload.relatedFineId
-        ? `/praktikan/tagihan/${payload.relatedFineId}`
-        : '/praktikan/tagihan',
+      url: payload.url || defaultUrl,
       ...(payload.relatedSessionId
         ? { relatedSessionId: payload.relatedSessionId }
+        : {}),
+      ...(payload.relatedLeaveId
+        ? { relatedLeaveId: payload.relatedLeaveId }
         : {}),
       ...(payload.relatedFineId ? { relatedFineId: payload.relatedFineId } : {}),
       ...(payload.relatedPaymentId
@@ -124,11 +141,12 @@ export async function sendToUser(
 
     await adminDb.collection('notifications').add({
       targetUserId: uid,
-      targetRole: 'praktikan',
+      targetRole: payload.targetRole || 'praktikan',
       eventType: payload.eventType,
       title: payload.title,
       body: payload.body,
       ...(payload.relatedSessionId ? { relatedSessionId: payload.relatedSessionId } : {}),
+      ...(payload.relatedLeaveId ? { relatedLeaveId: payload.relatedLeaveId } : {}),
       ...(payload.relatedFineId ? { relatedFineId: payload.relatedFineId } : {}),
       ...(payload.relatedPaymentId ? { relatedPaymentId: payload.relatedPaymentId } : {}),
       isRead: false,

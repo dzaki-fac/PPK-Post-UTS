@@ -80,22 +80,22 @@ export default function PraktikanLayout() {
           }}
         />
         <Tabs.Screen
-          name="presensi"
-          options={{
-            title: 'Presensi Praktikum',
-            tabBarLabel: 'Presensi',
-            tabBarIcon: ({ color, focused }) => (
-              <TabCheckinIcon color={color} focused={focused} />
-            ),
-          }}
-        />
-        <Tabs.Screen
           name="peta-lab"
           options={{
             title: 'Peta Laboratorium',
             tabBarLabel: 'Peta Lab',
             tabBarIcon: ({ color, focused }) => (
               <TabMapIcon color={color} focused={focused} />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="presensi"
+          options={{
+            title: 'Presensi Praktikum',
+            tabBarLabel: 'Presensi',
+            tabBarIcon: ({ color, focused }) => (
+              <TabCheckinIcon color={color} focused={focused} />
             ),
           }}
         />

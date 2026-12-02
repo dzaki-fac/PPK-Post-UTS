@@ -80,6 +80,16 @@ export default function AslabLayout() {
           }}
         />
         <Tabs.Screen
+          name="peta-lab"
+          options={{
+            title: 'Peta Laboratorium',
+            tabBarLabel: 'Peta Lab',
+            tabBarIcon: ({ color, focused }) => (
+              <TabMapIcon color={color} focused={focused} />
+            ),
+          }}
+        />
+        <Tabs.Screen
           name="jadwal"
           options={{
             title: 'Jadwal Sesi',
@@ -106,16 +116,6 @@ export default function AslabLayout() {
             tabBarLabel: 'Anggota',
             tabBarIcon: ({ color, focused }) => (
               <TabUsersIcon color={color} focused={focused} />
-            ),
-          }}
-        />
-        <Tabs.Screen
-          name="peta-lab"
-          options={{
-            title: 'Peta Laboratorium',
-            tabBarLabel: 'Peta Lab',
-            tabBarIcon: ({ color, focused }) => (
-              <TabMapIcon color={color} focused={focused} />
             ),
           }}
         />

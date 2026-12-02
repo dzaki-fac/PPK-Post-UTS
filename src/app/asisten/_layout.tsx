@@ -79,22 +79,22 @@ export default function AsistenLayout() {
           }}
         />
         <Tabs.Screen
-          name="mahasiswa"
-          options={{
-            title: 'Kelas Saya',
-            tabBarLabel: 'Kelas',
-            tabBarIcon: ({ color, focused }) => (
-              <TabUsersIcon color={color} focused={focused} />
-            ),
-          }}
-        />
-        <Tabs.Screen
           name="peta-lab"
           options={{
             title: 'Peta Laboratorium',
             tabBarLabel: 'Peta Lab',
             tabBarIcon: ({ color, focused }) => (
               <TabMapIcon color={color} focused={focused} />
+            ),
+          }}
+        />
+        <Tabs.Screen
+          name="mahasiswa"
+          options={{
+            title: 'Kelas Saya',
+            tabBarLabel: 'Kelas',
+            tabBarIcon: ({ color, focused }) => (
+              <TabUsersIcon color={color} focused={focused} />
             ),
           }}
         />

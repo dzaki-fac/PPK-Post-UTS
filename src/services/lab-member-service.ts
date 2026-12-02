@@ -196,13 +196,21 @@ export async function syncSelfRegisteredMemberToLabMembers(params: {
   }
 
   try {
-    const existingSnap = await getDocs(
-      query(
-        collection(db, LAB_MEMBERS_COLLECTION),
-        where('emailLower', '==', emailLower)
-      )
-    );
-    if (!existingSnap.empty) {
+    const [existingByEmail, existingByUid] = await Promise.all([
+      getDocs(
+        query(
+          collection(db, LAB_MEMBERS_COLLECTION),
+          where('emailLower', '==', emailLower)
+        )
+      ),
+      getDocs(
+        query(
+          collection(db, LAB_MEMBERS_COLLECTION),
+          where('uid', '==', params.uid)
+        )
+      ),
+    ]);
+    if (!existingByEmail.empty || !existingByUid.empty) {
       return;
     }
 
@@ -228,10 +236,11 @@ export async function syncSelfRegisteredMemberToLabMembers(params: {
       const targetLabId = params.labId?.trim() || allLabs[0]?.id || 'lab-komputasi-1';
       const labObj = labById.get(targetLabId);
       const courseId = params.courseId ?? labObj?.courseId ?? DEFAULT_COURSE_ID;
-      const memberId = cleanNim
+      const preferredId = cleanNim
         ? buildPraktikanMemberId(courseId, cleanNim)
         : `${sanitizeDocKey(courseId)}_praktikan_${params.uid}`;
-      const payload: LabMemberDocument = {
+      const fallbackUidId = `${sanitizeDocKey(courseId)}_praktikan_${params.uid}`;
+      const buildPayload = (memberId: string): LabMemberDocument => ({
         id: memberId,
         courseId,
         labId: targetLabId,
@@ -246,8 +255,18 @@ export async function syncSelfRegisteredMemberToLabMembers(params: {
         createdBy: params.uid,
         createdAt: now,
         updatedAt: now,
-      };
-      await setDoc(doc(db, LAB_MEMBERS_COLLECTION, memberId), payload);
+      });
+
+      try {
+        await setDoc(doc(db, LAB_MEMBERS_COLLECTION, preferredId), buildPayload(preferredId));
+      } catch {
+        if (fallbackUidId !== preferredId) {
+          await setDoc(
+            doc(db, LAB_MEMBERS_COLLECTION, fallbackUidId),
+            buildPayload(fallbackUidId)
+          );
+        }
+      }
       return;
     }
 
@@ -279,7 +298,15 @@ export async function syncSelfRegisteredMemberToLabMembers(params: {
         createdAt: now,
         updatedAt: now,
       };
-      await setDoc(doc(db, LAB_MEMBERS_COLLECTION, memberId), payload);
+      try {
+        await setDoc(doc(db, LAB_MEMBERS_COLLECTION, memberId), payload);
+      } catch {
+        const uidMemberId = `${sanitizeDocKey(labId)}_asprak_${params.uid}`;
+        await setDoc(doc(db, LAB_MEMBERS_COLLECTION, uidMemberId), {
+          ...payload,
+          id: uidMemberId,
+        });
+      }
     }
   } catch (error) {
     console.warn('Sinkronisasi registrasi mandiri ke /lab_members dilewati:', error);

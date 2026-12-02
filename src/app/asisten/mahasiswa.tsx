@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+// Mengimpor React, utilitas scroll header, dan komponen UI dasar React Native
 
 import { EmptyState } from '@/components/empty-state';
 import { useAuth } from '@/context/auth-context';
@@ -17,6 +18,7 @@ import { normalizeClassCode, subscribePraktikanUsers } from '@/services/attendan
 import { subscribePraktikanMembersByLabIds } from '@/services/lab-member-service';
 import { buildFallbackDefaultLabs, subscribeLabs } from '@/services/lab-service';
 import { LabLocationDocument, LabMemberDocument, UserDocument } from '@/types/praktikum';
+// Mengimpor komponen kosong, konteks autentikasi, layanan praktikan/lab, dan tipe data
 
 interface StudentRow {
   id: string;
@@ -27,64 +29,90 @@ interface StudentRow {
   labName: string;
   kelas?: string;
 }
+// Struktur baris data praktikan yang ditampilkan pada daftar
 
 export default function AsprakKelasSayaScreen() {
+  // Layar daftar praktikan untuk laboratorium yang diampu asisten
   const { userDoc } = useAuth();
+  // Mengambil dokumen pengguna asisten yang sedang login
   const [members, setMembers] = useState<LabMemberDocument[]>([]);
+  // Menyimpan daftar anggota praktikan dari koleksi keanggotaan lab
   const [users, setUsers] = useState<UserDocument[]>([]);
+  // Menyimpan daftar seluruh akun pengguna praktikan dari Firestore
   const [labs, setLabs] = useState<LabLocationDocument[]>([]);
+  // Menyimpan daftar lokasi laboratorium yang tersedia
   const [searchQuery, setSearchQuery] = useState('');
+  // Menyimpan kata kunci pencarian nama, NIM, atau email praktikan
   const [selectedLabId, setSelectedLabId] = useState<string>('semua');
+  // Menyimpan filter laboratorium yang sedang dipilih
   const [selectedClass, setSelectedClass] = useState<'semua' | 'A' | 'B'>('semua');
+  // Menyimpan filter kelas praktikan yang sedang dipilih
 
   const rawLabIds = userDoc?.labIds;
+  // Mengambil array ID laboratorium yang diampu asisten jika tersedia
   const rawLabId = userDoc?.labId;
+  // Mengambil ID laboratorium tunggal sebagai cadangan
   const assignedLabIds = useMemo(() => {
+    // Menentukan daftar ID laboratorium final yang menjadi tanggung jawab asisten
     if (rawLabIds && rawLabIds.length > 0) return rawLabIds;
+    // Menggunakan daftar labIds jika tidak kosong
     if (rawLabId) return [rawLabId];
+    // Menggunakan labId tunggal dalam array jika tersedia
     return [];
+    // Mengembalikan array kosong jika asisten belum memiliki penugasan lab
   }, [rawLabIds, rawLabId]);
 
   useEffect(() => {
+    // Berlangganan pembaruan real-time data praktikan, lab, dan anggota lab
     const unsubUsers = subscribePraktikanUsers((items) => setUsers(items));
+    // Listener real-time untuk seluruh pengguna dengan peran praktikan
     const unsubLabs = subscribeLabs(
       (items) => setLabs(items.length > 0 ? items : buildFallbackDefaultLabs()),
       () => setLabs(buildFallbackDefaultLabs())
     );
+    // Listener real-time untuk data lab dengan fallback default jika kosong/gagal
     const unsubMembers = subscribePraktikanMembersByLabIds(
       assignedLabIds,
       (items) => setMembers(items),
       () => setMembers([])
     );
+    // Listener real-time untuk anggota praktikan berdasarkan lab yang diampu
 
     return () => {
       unsubUsers();
       unsubLabs();
       unsubMembers();
     };
+    // Membersihkan semua listener Firestore saat komponen dilepas atau lab berubah
   }, [assignedLabIds]);
 
   const labMap = useMemo(() => {
+    // Membuat peta pencarian cepat lab berdasarkan ID
     const m = new Map<string, LabLocationDocument>();
     labs.forEach((l) => m.set(l.id, l));
     return m;
   }, [labs]);
 
   const scopedLabs = useMemo(() => {
+    // Menyaring daftar laboratorium agar hanya mencakup lab yang diampu asisten
     if (assignedLabIds.length === 0) return [];
     return labs.filter((l) => assignedLabIds.includes(l.id));
   }, [labs, assignedLabIds]);
 
   const students = useMemo<StudentRow[]>(() => {
+    // Menggabungkan dan mendeduplikasi data praktikan dari koleksi members dan users
     if (assignedLabIds.length === 0) return [];
     const merged = new Map<string, StudentRow>();
+    // Peta hasil gabungan praktikan tanpa duplikasi
     const linkedUids = new Set<string>();
     const linkedEmails = new Set<string>();
     const linkedNims = new Set<string>();
+    // Set penanda UID, email, dan NIM yang sudah tercatat untuk deduplikasi
 
     members
       .filter((m) => assignedLabIds.includes(m.labId))
       .forEach((m) => {
+        // Memasukkan data praktikan dari koleksi keanggotaan lab terlebih dahulu
         const emailLower = (m.emailLower ?? m.email ?? '').trim().toLowerCase();
         const nim = (m.nim ?? '').trim();
         if (m.uid) linkedUids.add(m.uid);
@@ -104,11 +132,13 @@ export default function AsprakKelasSayaScreen() {
     users
       .filter((u) => u.labId && assignedLabIds.includes(u.labId))
       .forEach((u) => {
+        // Menambahkan praktikan dari koleksi users jika belum ada di hasil gabungan
         const emailLower = (u.emailLower ?? u.email ?? '').trim().toLowerCase();
         const nim = (u.nim ?? '').trim();
         if (linkedUids.has(u.uid)) return;
         if (emailLower && linkedEmails.has(emailLower)) return;
         if (nim && linkedNims.has(nim)) return;
+        // Melewati entri jika UID, email, atau NIM sudah terdaftar sebelumnya
         merged.set(u.uid, {
           id: u.uid,
           nama: u.nama,
@@ -121,28 +151,35 @@ export default function AsprakKelasSayaScreen() {
       });
 
     return Array.from(merged.values()).sort((a, b) => a.nama.localeCompare(b.nama));
+    // Mengembalikan daftar praktikan yang sudah diurutkan alfabetis berdasarkan nama
   }, [members, users, assignedLabIds, labMap]);
 
   const filteredStudents = useMemo(() => {
+    // Menyaring daftar praktikan berdasarkan filter lab, kelas, dan kata kunci pencarian
     const q = searchQuery.trim().toLowerCase();
     return students.filter((s) => {
       const matchLab = selectedLabId === 'semua' || s.labId === selectedLabId;
+      // Memeriksa kecocokan filter laboratorium
       const matchClass =
         selectedClass === 'semua' || normalizeClassCode(s.kelas) === selectedClass;
+      // Memeriksa kecocokan filter kelas setelah normalisasi kode kelas
       const matchQuery =
         !q ||
         s.nama.toLowerCase().includes(q) ||
         s.nim.toLowerCase().includes(q) ||
         s.email.toLowerCase().includes(q);
+      // Memeriksa kecocokan kata kunci terhadap nama, NIM, atau email
       return matchLab && matchClass && matchQuery;
     });
   }, [students, selectedLabId, selectedClass, searchQuery]);
 
   const renderHeader = () => (
     <View style={styles.header}>
+      {/* Bagian header daftar praktikan berisi judul, metrik, dan filter */}
       <Text style={styles.screenTitle}>Daftar Praktikan Lab Diampu</Text>
 
       <View style={styles.metricsGrid}>
+        {/* Grid ringkasan jumlah total praktikan dan laboratorium yang diampu */}
         <View style={styles.metricCard}>
           <Text style={[styles.metricVal, { color: '#0D9488' }]}>{students.length}</Text>
           <Text style={styles.metricLbl}>Total Praktikan</Text>
@@ -160,6 +197,7 @@ export default function AsprakKelasSayaScreen() {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterRow}>
+          {/* Baris chip filter horizontal untuk memilih laboratorium tertentu */}
           <Pressable
             onPress={() => setSelectedLabId('semua')}
             style={[
@@ -194,6 +232,7 @@ export default function AsprakKelasSayaScreen() {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filterRow}>
+        {/* Baris chip filter horizontal untuk menyaring praktikan berdasarkan kelas */}
         {(
           [
             { key: 'semua', label: 'Semua Kelas' },
@@ -219,7 +258,9 @@ export default function AsprakKelasSayaScreen() {
 
   return (
     <View style={styles.root}>
+      {/* Kontainer utama layar daftar praktikan */}
       <View style={styles.stickySearchWrap}>
+        {/* Kolom pencarian tetap di bagian atas untuk mencari praktikan */}
         <TextInput
           style={styles.searchInput}
           value={searchQuery}
@@ -241,6 +282,7 @@ export default function AsprakKelasSayaScreen() {
         ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
         renderItem={({ item }) => (
           <View style={styles.card}>
+            {/* Kartu profil ringkas untuk setiap praktikan */}
             <View style={styles.avatar}>
               <Text style={styles.avatarText}>{item.nama.charAt(0).toUpperCase()}</Text>
             </View>
@@ -266,11 +308,13 @@ export default function AsprakKelasSayaScreen() {
           />
         }
       />
+      {/* Daftar gulir praktikan hasil filter beserta tampilan kosong jika tidak ada hasil */}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Definisi gaya visual untuk layar daftar praktikan asisten
   root: {
     flex: 1,
     backgroundColor: '#F8FAFC',

@@ -2,6 +2,7 @@ import { Redirect, Tabs, type Href } from 'expo-router';
 import React from 'react';
 import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+// Mengimpor navigasi Expo Router, komponen dasar React Native, dan safe area insets
 
 import { RoleHeader } from '@/components/role-header';
 import {
@@ -14,14 +15,20 @@ import {
 } from '@/components/tab-icons';
 import { useAuth } from '@/context/auth-context';
 import { getHomeRouteByRole } from '@/utils/role';
+// Mengimpor header peran, ikon tab navigasi, konteks autentikasi, dan utilitas rute beranda
 
 export default function PraktikanLayout() {
+  // Komponen tata letak utama dengan navigasi tab bawah khusus peran praktikan
   const { user, userDoc, loading, role } = useAuth();
+  // Mengambil data autentikasi, profil pengguna, status loading, dan peran dari konteks
   const insets = useSafeAreaInsets();
+  // Mendapatkan ukuran area aman layar perangkat (notch dan bilah navigasi bawah)
 
   if (loading) {
+    // Menampilkan tampilan loading selama verifikasi sesi autentikasi berlangsung
     return (
       <View style={styles.loadingContainer}>
+        {/* Wadah indikator pemuatan verifikasi akses praktikan */}
         <ActivityIndicator size="large" color="#EA580C" />
         <Text style={styles.loadingText}>Memverifikasi akses praktikan...</Text>
       </View>
@@ -29,19 +36,25 @@ export default function PraktikanLayout() {
   }
 
   if (!user || !userDoc) {
+    // Mengarahkan pengguna yang belum login ke halaman login
     return <Redirect href={'/login' as Href} />;
   }
 
   if (role !== 'praktikan') {
+    // Mengarahkan pengguna dengan peran selain praktikan ke halaman beranda masing-masing
     return <Redirect href={getHomeRouteByRole(role)} />;
   }
 
   const bottomPadding = Platform.OS === 'web' ? 8 : Math.max(insets.bottom, 14) + 8;
+  // Menentukan jarak bawah tab bar agar responsif pada web maupun perangkat mobile
   const tabHeight = Platform.OS === 'web' ? 58 : 56 + bottomPadding;
+  // Menghitung total tinggi tab bar berdasarkan platform dan padding bawah
 
   return (
     <View style={styles.container}>
+      {/* Wadah utama halaman praktikan yang membungkus header dan navigator tab */}
       <RoleHeader />
+      {/* Header atas yang menampilkan identitas pengguna dan tombol keluar */}
       <Tabs
         screenOptions={{
           headerShown: false,
@@ -69,6 +82,7 @@ export default function PraktikanLayout() {
             marginBottom: Platform.OS === 'android' ? 2 : 0,
           },
         }}>
+        {/* Konfigurasi tab navigasi utama untuk fitur praktikan */}
         <Tabs.Screen
           name="jadwal"
           options={{
@@ -129,6 +143,7 @@ export default function PraktikanLayout() {
             ),
           }}
         />
+        {/* Daftar rute detail yang disembunyikan dari bilah tab bawah (href: null) */}
         <Tabs.Screen
           name="detail-sesi/[id]"
           options={{
@@ -163,6 +178,7 @@ export default function PraktikanLayout() {
 }
 
 const styles = StyleSheet.create({
+  // Kumpulan gaya tata letak untuk layar loading, wadah utama, dan bilah tab navigasi
   loadingContainer: {
     flex: 1,
     backgroundColor: '#F8FAFC',

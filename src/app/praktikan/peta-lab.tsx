@@ -6,6 +6,7 @@ import {
   Text,
   View,
 } from 'react-native';
+// Mengimpor hook React dan komponen UI dasar React Native
 
 import { DeviceStatusBanner } from '@/components/device-status-banner';
 import { LabActivitySheet } from '@/components/lab-activity-sheet';
@@ -15,49 +16,70 @@ import { useDeviceResilience } from '@/hooks/use-device-resilience';
 import { subscribeLabActivities } from '@/services/lab-activity-service';
 import { calculateDistanceMeters } from '@/services/location-service';
 import { LabWithActivity } from '@/types/praktikum';
+// Mengimpor komponen peta/sheet lab, konteks autentikasi, hook jaringan, layanan lokasi/aktivitas lab, dan tipe data
 
 export default function PraktikanPetaLabScreen() {
+  // Komponen layar peta laboratorium interaktif untuk peran praktikan
   const { userDoc } = useAuth();
+  // Mengambil data dokumen profil praktikan yang sedang masuk
   const device = useDeviceResilience({ checkLocation: false });
+  // Memantau status konektivitas internet perangkat secara real-time
   const [activities, setActivities] = useState<LabWithActivity[]>([]);
+  // State daftar laboratorium beserta aktivitas sesi yang sedang berlangsung
   const [selectedLabId, setSelectedLabId] = useState<string | null>(null);
+  // State ID laboratorium yang sedang dipilih untuk ditampilkan di bottom sheet
   const [loading, setLoading] = useState<boolean>(true);
+  // State indikator pemuatan awal data aktivitas laboratorium
   const [userLocation, setUserLocation] = useState<UserLocationState | null>(null);
+  // State koordinat GPS terkini milik praktikan
 
   // Ref untuk user coords agar callback subscribeLabActivities selalu membaca nilai terbaru
   const userCoordsRef = useRef<UserLocationState | null>(null);
+  // Menyimpan referensi koordinat pengguna agar selalu mutakhir di dalam listener Firestore
 
   const handleUserLocationChange = useCallback((loc: UserLocationState | null) => {
+    // Menangani pembaruan lokasi GPS dari komponen peta
     userCoordsRef.current = loc;
+    // Menyimpan lokasi terbaru ke ref tanpa memicu ulang subscription
     setUserLocation(loc);
+    // Memperbarui state lokasi untuk menghitung ulang jarak ke setiap laboratorium
   }, []);
 
   // Subscribe real-time aktivitas laboratorium dari Firestore
   useEffect(() => {
+    // Mendaftarkan listener real-time aktivitas laboratorium saat layar dimuat
     const unsub = subscribeLabActivities(
       (data) => {
         setActivities(data);
+        // Menyimpan daftar aktivitas laboratorium terbaru ke state
         setLoading(false);
+        // Menghentikan indikator pemuatan setelah data diterima
       },
       () => userCoordsRef.current,
       () => {
         setLoading(false);
+        // Menghentikan indikator pemuatan apabila terjadi kesalahan listener
       }
     );
 
     return () => unsub();
+    // Membersihkan subscription Firestore saat komponen tidak lagi ditampilkan
   }, []);
 
   const handleSelectLab = useCallback((activity: LabWithActivity) => {
+    // Menyimpan ID laboratorium yang dipilih pengguna pada peta
     setSelectedLabId(activity.lab.id);
   }, []);
 
   const handleCloseSheet = useCallback(() => {
+    // Menutup bottom sheet detail aktivitas laboratorium
     setSelectedLabId(null);
   }, []);
 
   const activitiesWithDistance = useMemo(() => {
+    // Menghitung jarak pengguna ke setiap lab dan menentukan status di dalam radius geofencing
     if (!userLocation) return activities;
+    // Mengembalikan data asli jika lokasi GPS pengguna belum tersedia
     return activities.map((item) => {
       const distanceMeters = calculateDistanceMeters(
         userLocation.latitude,
@@ -65,6 +87,7 @@ export default function PraktikanPetaLabScreen() {
         item.lab.latitude,
         item.lab.longitude
       );
+      // Menghitung jarak garis lurus dalam meter antara posisi pengguna dan koordinat lab
       return {
         ...item,
         distanceMeters,
@@ -74,21 +97,29 @@ export default function PraktikanPetaLabScreen() {
   }, [activities, userLocation]);
 
   const selectedActivity = useMemo(() => {
+    // Mencari data aktivitas laboratorium yang sesuai dengan selectedLabId
     return activitiesWithDistance.find((a) => a.lab.id === selectedLabId) || null;
   }, [activitiesWithDistance, selectedLabId]);
 
   // Metrik ringkasan untuk header
   const totalLabs = activitiesWithDistance.length;
+  // Menghitung total laboratorium yang terdaftar pada peta
   const activeSessionsCount = activitiesWithDistance.filter((a) => Boolean(a.ongoingSession)).length;
+  // Menghitung jumlah laboratorium yang sedang memiliki sesi praktikum aktif
   const insideRadiusCount = activitiesWithDistance.filter((a) => Boolean(a.isUserInsideRadius)).length;
+  // Menghitung jumlah laboratorium yang berada di dalam jangkauan radius GPS pengguna
 
   const userClass = userDoc?.kelas;
+  // Mengambil kode kelas terdaftar milik praktikan untuk diteruskan ke detail lab
 
   return (
     <View style={styles.root}>
+      {/* Wadah utama halaman peta laboratorium */}
       <View style={styles.centerContainer}>
+        {/* Kontainer terpusat untuk menjaga lebar maksimum tampilan */}
         {/* Top Breadcrumb & Title */}
         <View style={styles.topHeader}>
+          {/* Bagian header yang menampilkan judul layar dan ringkasan metrik */}
           <View style={styles.headerTitleRow}>
             <View style={styles.headerTitleCol}>
               <Text style={styles.screenTitle}>Peta Laboratorium</Text>
@@ -97,6 +128,7 @@ export default function PraktikanPetaLabScreen() {
 
           {/* Quick Metrics Bar */}
           <View style={styles.metricsBar}>
+            {/* Bilah ringkasan total lab, sesi aktif, jumlah dalam radius, dan status GPS */}
             <View style={styles.metricItem}>
               <Text style={styles.metricValue}>{totalLabs}</Text>
               <Text style={styles.metricLabel}>Total Lab</Text>
@@ -135,13 +167,16 @@ export default function PraktikanPetaLabScreen() {
 
         {/* Map View Area */}
         <View style={styles.mapArea}>
+          {/* Area utama peta interaktif, banner offline, loading, dan bottom sheet detail */}
           {!device.isOnline ? (
             <View style={{ paddingHorizontal: Platform.OS === 'web' ? 20 : 14, paddingTop: 10 }}>
+              {/* Banner peringatan ketika koneksi internet perangkat terputus */}
               <DeviceStatusBanner type="offline" onRetry={device.refresh} />
             </View>
           ) : null}
           {loading ? (
             <View style={styles.loadingContainer}>
+              {/* Tampilan indikator pemuatan saat data peta masih disinkronkan */}
               <ActivityIndicator size="large" color="#EA580C" />
               <Text style={styles.loadingText}>Memuat peta & aktivitas laboratorium...</Text>
             </View>
@@ -158,6 +193,7 @@ export default function PraktikanPetaLabScreen() {
           {/* Bottom Sheet Detail saat sebuah Lab dipilih */}
           {selectedActivity && (
             <View style={styles.sheetOverlay}>
+              {/* Lapisan overlay bottom sheet untuk menampilkan informasi detail lab terpilih */}
               <LabActivitySheet
                 activity={selectedActivity}
                 role="praktikan"
@@ -174,6 +210,7 @@ export default function PraktikanPetaLabScreen() {
 }
 
 const styles = StyleSheet.create({
+  // Kumpulan gaya tata letak untuk header, bilah metrik, area peta, dan overlay bottom sheet
   root: {
     flex: 1,
     backgroundColor: '#F8FAFC',

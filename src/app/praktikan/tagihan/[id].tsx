@@ -11,6 +11,7 @@ import {
   Text,
   View,
 } from 'react-native';
+// Mengimpor Expo WebBrowser, Expo Router, hook React, dan komponen antarmuka React Native.
 
 import { EmptyState } from '@/components/empty-state';
 import { StatusBadge } from '@/components/status-badge';
@@ -32,35 +33,56 @@ import {
 import { formatRupiah } from '@/utils/format';
 import { formatWib } from '@/utils/wib';
 import { doc, onSnapshot } from 'firebase/firestore';
+// Mengimpor komponen status/empty state, layanan lab/pembayaran/sesi, instance Firestore, tipe dokumen, dan utilitas format.
 
 export default function PraktikanTagihanDetailScreen() {
+  // Komponen layar rincian satu tagihan denda beserta tombol pembayaran Midtrans dan riwayat percobaan bayar.
   const params = useLocalSearchParams<{ id?: string }>();
+  // Membaca parameter rute dinamis id tagihan denda.
   const fineId = Array.isArray(params.id) ? params.id[0] : params.id || '';
+  // Menormalkan nilai fineId menjadi string tunggal.
 
   const [fine, setFine] = useState<FineDocument | null>(null);
+  // State untuk menyimpan dokumen detail tagihan denda dari Firestore.
   const [payments, setPayments] = useState<PaymentDocument[]>([]);
+  // State untuk menyimpan daftar percobaan transaksi pembayaran milik tagihan ini.
   const [sessions, setSessions] = useState<SessionDocument[]>([]);
+  // State daftar sesi praktikum untuk melengkapi informasi jadwal dan materi.
   const [labs, setLabs] = useState<LabLocationDocument[]>([]);
+  // State daftar lokasi laboratorium untuk menampilkan nama lab dan gedung.
   const [checkedInWaktu, setCheckedInWaktu] = useState<string>('');
+  // State waktu kehadiran presensi praktikan yang diambil dari dokumen attendances.
   const [loading, setLoading] = useState(Boolean(fineId));
+  // State penanda proses pemuatan awal detail tagihan.
   const [syncingFine, setSyncingFine] = useState(false);
+  // State penanda proses sinkronisasi evaluasi keterlambatan ke server jika denda belum terbentuk.
   const [submitting, setSubmitting] = useState(false);
+  // State penanda proses pembuatan transaksi pembayaran Midtrans sedang berlangsung.
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // State untuk menyimpan pesan galat saat memuat tagihan atau memulai pembayaran.
 
   useEffect(() => {
+    // Efek untuk berlangganan dokumen tagihan, daftar pembayaran, sesi, dan laboratorium secara real-time.
     if (!fineId) return;
+    // Menghentikan efek jika fineId kosong.
 
     let isMounted = true;
+    // Penanda siklus hidup komponen untuk mencegah pembaruan state setelah unmount.
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    // Referensi timer jeda untuk mematikan status sinkronisasi setelah evaluasi server selesai.
     let triggeredSync = false;
+    // Penanda agar permintaan evaluasi keterlambatan server hanya dipicu satu kali.
 
     const triggerLatenessSyncIfMissing = () => {
+      // Helper untuk meminta server mengevaluasi keterlambatan jika dokumen denda belum ditemukan.
       if (triggeredSync || !isMounted) return;
       triggeredSync = true;
       setSyncingFine(true);
+      // Menyalakan indikator sinkronisasi tagihan dari server.
       void requestServerLatenessEvaluation(fineId).finally(() => {
         retryTimer = setTimeout(() => {
           if (isMounted) setSyncingFine(false);
+          // Mematikan status sinkronisasi setelah jeda singkat menunggu snapshot Firestore.
         }, 1800);
       });
     };
@@ -70,12 +92,16 @@ export default function PraktikanTagihanDetailScreen() {
       (item) => {
         if (!isMounted) return;
         setFine(item);
+        // Menyimpan data detail tagihan denda terbaru.
         setLoading(false);
+        // Mematikan indikator pemuatan awal.
         if (item) {
           setSyncingFine(false);
           setErrorMessage(null);
+          // Menghapus status sinkronisasi dan galat begitu dokumen tagihan diterima.
         } else {
           triggerLatenessSyncIfMissing();
+          // Memicu sinkronisasi server jika dokumen tagihan belum ada.
         }
       },
       (err) => {
@@ -83,22 +109,27 @@ export default function PraktikanTagihanDetailScreen() {
         setLoading(false);
         if (err.message?.includes('permission-denied')) {
           triggerLatenessSyncIfMissing();
+          // Mencoba evaluasi server jika akses ditolak karena dokumen belum dibuat.
           return;
         }
         setErrorMessage(err.message || 'Gagal memuat detail tagihan.');
+        // Menampilkan pesan galat kegagalan memuat detail tagihan.
       }
     );
 
     const unsubPayments = subscribePaymentsByFineId(fineId, (items) => {
       if (isMounted) setPayments(items);
+      // Memperbarui daftar riwayat percobaan pembayaran untuk tagihan ini.
     });
 
     const unsubSessions = subscribeSessions((items) => {
       if (isMounted) setSessions(items);
+      // Memperbarui daftar sesi praktikum referensi.
     });
 
     const unsubLabs = subscribeLabs((items) => {
       if (isMounted) setLabs(items);
+      // Memperbarui daftar laboratorium referensi.
     });
 
     return () => {
@@ -108,11 +139,14 @@ export default function PraktikanTagihanDetailScreen() {
       unsubPayments();
       unsubSessions();
       unsubLabs();
+      // Membersihkan timer dan seluruh listener Firestore saat komponen dilepas.
     };
   }, [fineId]);
 
   const attendanceId = fine?.attendanceId || fineId;
+  // Menentukan ID dokumen presensi terkait untuk mengambil waktu check-in.
   useEffect(() => {
+    // Efek untuk berlangganan dokumen presensi agar waktu kehadiran tampil akurat.
     if (!attendanceId) return;
     return onSnapshot(
       doc(db, 'attendances', attendanceId),
@@ -121,6 +155,7 @@ export default function PraktikanTagihanDetailScreen() {
         const data = snap.data() as Record<string, unknown>;
         if (typeof data.waktuKehadiran === 'string') {
           setCheckedInWaktu(data.waktuKehadiran);
+          // Menyimpan teks waktu presensi yang tercatat di dokumen attendances.
         }
       },
       () => {}
@@ -131,32 +166,45 @@ export default function PraktikanTagihanDetailScreen() {
     () => payments.filter((p) => p.fineId === fineId),
     [payments, fineId]
   );
+  // Memastikan hanya percobaan pembayaran milik fineId aktif yang ditampilkan.
 
   const activeFine = fine?.id === fineId ? fine : null;
+  // Memvalidasi bahwa dokumen denda yang dimuat cocok dengan parameter fineId.
   const fineSessionId = activeFine?.sessionId;
+  // Mengambil ID sesi praktikum dari dokumen denda aktif.
   const relatedSession = useMemo(() => {
+    // Mencari detail sesi praktikum terkait berdasarkan fineSessionId.
     if (!fineSessionId) return undefined;
     return sessions.find((s) => s.id === fineSessionId);
   }, [sessions, fineSessionId]);
 
   const fineLabId = activeFine?.labId || relatedSession?.labId;
+  // Menentukan ID laboratorium dari dokumen denda atau sesi terkait.
   const relatedLab = useMemo(() => {
+    // Mencari informasi nama dan gedung laboratorium terkait.
     if (!fineLabId) return undefined;
     return labs.find((l) => l.id === fineLabId);
   }, [labs, fineLabId]);
 
   const handlePayNow = async () => {
+    // Handler asinkron untuk membuat transaksi Midtrans Snap, membuka halaman bayar, dan menuju layar verifikasi hasil.
     if (!fine || fine.status === 'paid' || submitting) return;
+    // Mencegah pemanggilan ganda atau pembayaran pada tagihan yang sudah lunas.
 
     setSubmitting(true);
+    // Mengaktifkan state loading tombol pembayaran.
     setErrorMessage(null);
+    // Menghapus pesan galat sebelumnya.
     try {
       const response = await createPaymentTransaction(fine.id);
+      // Meminta backend membuat transaksi Midtrans dan mengembalikan redirectUrl serta paymentId.
 
       if (Platform.OS === 'web') {
         await Linking.openURL(response.redirectUrl);
+        // Membuka halaman pembayaran Midtrans Snap di tab browser pada platform web.
       } else {
         await WebBrowser.openBrowserAsync(response.redirectUrl);
+        // Membuka halaman pembayaran Midtrans Snap melalui in-app browser pada perangkat mobile.
       }
 
       router.push(
@@ -164,20 +212,24 @@ export default function PraktikanTagihanDetailScreen() {
           fine.id
         )}&paymentId=${encodeURIComponent(response.paymentId)}` as Href
       );
+      // Mengarahkan praktikan ke layar pemantauan hasil dan rekonsiliasi status pembayaran.
     } catch (err) {
       setErrorMessage(
         err instanceof Error
           ? err.message
           : 'Gagal memulai pembayaran melalui Midtrans.'
       );
+      // Menampilkan pesan galat jika pembuatan transaksi pembayaran gagal.
     } finally {
       setSubmitting(false);
+      // Mematikan indikator loading setelah proses selesai.
     }
   };
 
   if (loading || (syncingFine && !fine)) {
     return (
       <View style={styles.loadingWrap}>
+        {/* Tampilan indikator pemuatan saat rincian tagihan sedang dimuat atau disinkronkan. */}
         <ActivityIndicator size="large" color="#EA580C" />
         <Text style={styles.loadingText}>
           {syncingFine
@@ -191,6 +243,7 @@ export default function PraktikanTagihanDetailScreen() {
   if (!fine) {
     return (
       <View style={styles.page}>
+        {/* Tampilan keadaan kosong jika dokumen tagihan denda tidak ditemukan. */}
         <View style={styles.container}>
           <EmptyState
             title="Tagihan Tidak Ditemukan"
@@ -204,11 +257,15 @@ export default function PraktikanTagihanDetailScreen() {
   }
 
   const isPaid = fine.status === 'paid';
+  // Penanda apakah tagihan denda sudah berstatus lunas.
   const isPending = fine.status === 'pending';
+  // Penanda apakah tagihan sedang dalam proses pembayaran menunggu konfirmasi.
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.container}>
+      {/* Kontainer gulir utama layar rincian tagihan denda. */}
       <View style={styles.topActionsRow}>
+        {/* Baris tombol navigasi cepat kembali ke daftar tagihan dan riwayat pembayaran. */}
         <Pressable
           accessibilityRole="button"
           onPress={() => router.replace('/praktikan/tagihan' as Href)}
@@ -224,7 +281,9 @@ export default function PraktikanTagihanDetailScreen() {
       </View>
 
       <View style={styles.card}>
+        {/* Kartu utama informasi invoice, nominal denda, rincian sesi/presensi, dan tombol bayar. */}
         <View style={styles.cardHeader}>
+          {/* Header kartu berisi nomor invoice, judul praktikum, kelas/materi, dan badge status. */}
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={styles.eyebrow}>{fine.invoiceNumber}</Text>
             <Text style={styles.title}>{fine.praktikum}</Text>
@@ -238,11 +297,13 @@ export default function PraktikanTagihanDetailScreen() {
         </View>
 
         <View style={styles.amountBanner}>
+          {/* Banner sorotan nominal total denda yang harus dibayarkan. */}
           <Text style={styles.amountLabel}>Nominal Tagihan Denda</Text>
           <Text style={styles.amountValue}>{formatRupiah(fine.amount)}</Text>
         </View>
 
         <View style={styles.detailGrid}>
+          {/* Daftar baris rincian identitas praktikan, laboratorium, jadwal, keterlambatan, dan waktu tagihan. */}
           <DetailRow label="Nama Praktikan" value={fine.studentName} />
           <DetailRow label="NIM" value={fine.studentNim || '-'} />
           <DetailRow
@@ -273,6 +334,7 @@ export default function PraktikanTagihanDetailScreen() {
         </View>
 
         <View style={styles.infoNote}>
+          {/* Catatan kebijakan bahwa pelunasan denda tidak mengubah status kehadiran Terlambat. */}
           <Text style={styles.infoNoteTitle}>Catatan Status Kehadiran</Text>
           <Text style={styles.infoNoteText}>
             Pelunasan denda hanya menyelesaikan kewajiban administrasi keterlambatan dan
@@ -282,6 +344,7 @@ export default function PraktikanTagihanDetailScreen() {
 
         {errorMessage ? (
           <View style={styles.errorBox}>
+            {/* Kotak pesan galat jika terjadi kesalahan saat memulai pembayaran. */}
             <Text style={styles.errorText}>{errorMessage}</Text>
           </View>
         ) : null}
@@ -296,6 +359,7 @@ export default function PraktikanTagihanDetailScreen() {
               submitting && styles.disabledBtn,
               pressed && styles.pressed,
             ]}>
+            {/* Tombol aksi untuk memulai atau melanjutkan pembayaran melalui Midtrans Snap. */}
             {submitting ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
             ) : (
@@ -306,6 +370,7 @@ export default function PraktikanTagihanDetailScreen() {
           </Pressable>
         ) : (
           <View style={styles.paidBanner}>
+            {/* Banner konfirmasi bahwa tagihan denda telah lunas terverifikasi. */}
             <Text style={styles.paidBannerTitle}>Tagihan Telah Lunas</Text>
             <Text style={styles.paidBannerText}>
               Pembayaran denda ini telah diverifikasi oleh server dan Midtrans.
@@ -315,6 +380,7 @@ export default function PraktikanTagihanDetailScreen() {
       </View>
 
       <View style={styles.card}>
+        {/* Kartu riwayat seluruh percobaan transaksi pembayaran untuk tagihan ini. */}
         <Text style={styles.sectionTitle}>Riwayat Percobaan Pembayaran</Text>
         {finePayments.length === 0 ? (
           <Text style={styles.emptyAttemptText}>
@@ -322,6 +388,7 @@ export default function PraktikanTagihanDetailScreen() {
           </Text>
         ) : (
           <View style={styles.attemptsList}>
+            {/* Daftar kartu tiap percobaan pembayaran yang dapat diklik untuk memantau status transaksi. */}
             {finePayments.map((payment) => (
               <Pressable
                 key={payment.id}
@@ -365,6 +432,7 @@ export default function PraktikanTagihanDetailScreen() {
 }
 
 function DetailRow({ label, value }: { label: string; value: string }) {
+  // Komponen baris pasangan label dan nilai untuk rincian tagihan denda.
   return (
     <View style={styles.detailRow}>
       <Text style={styles.detailLabel}>{label}</Text>
@@ -374,6 +442,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  // Kumpulan gaya tata letak layar rincian tagihan, banner nominal, tombol bayar, dan daftar percobaan transaksi.
   page: {
     flex: 1,
     backgroundColor: '#F8FAFC',

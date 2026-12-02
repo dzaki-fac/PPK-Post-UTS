@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+// Mengimpor router Expo, hook React, dan komponen daftar serta indikator React Native.
 
 import { EmptyState } from '@/components/empty-state';
 import { MetricGridItem, MetricsGrid } from '@/components/metrics-grid';
@@ -19,38 +20,56 @@ import { subscribeStudentPayments } from '@/services/payment-service';
 import { PaymentDocument, PaymentStatus } from '@/types/praktikum';
 import { formatRupiah } from '@/utils/format';
 import { formatWib } from '@/utils/wib';
+// Mengimpor komponen UI, context auth, listener pembayaran praktikan, tipe dokumen, serta utilitas format rupiah dan WIB.
 
 type PaymentFilter = 'semua' | PaymentStatus;
+// Tipe filter status untuk menyaring daftar riwayat transaksi pembayaran.
 
 export default function PraktikanRiwayatPembayaranScreen() {
+  // Komponen layar riwayat pembayaran denda lengkap milik praktikan.
   const { user, userDoc } = useAuth();
+  // Mengambil data akun autentikasi dan profil praktikan dari context auth.
   const studentUid = userDoc?.uid || user?.uid || '';
+  // Menentukan UID praktikan aktif untuk kueri riwayat transaksi.
 
   const [payments, setPayments] = useState<PaymentDocument[]>([]);
+  // State daftar seluruh transaksi pembayaran milik praktikan secara real-time.
   const [loading, setLoading] = useState(Boolean(studentUid));
+  // State penanda proses pemuatan awal daftar transaksi pembayaran.
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // State untuk menyimpan pesan galat jika listener Firestore gagal.
   const [filter, setFilter] = useState<PaymentFilter>('semua');
+  // State filter status transaksi yang sedang aktif.
 
   useEffect(() => {
+    // Efek untuk berlangganan koleksi riwayat pembayaran praktikan di Firestore secara real-time.
     if (!studentUid) return;
+    // Menghentikan efek jika UID praktikan belum tersedia.
 
     const unsub = subscribeStudentPayments(
       studentUid,
       (items) => {
         setPayments(items);
+        // Menyimpan daftar transaksi pembayaran terbaru dari Firestore.
         setLoading(false);
+        // Mematikan indikator pemuatan awal.
         setErrorMessage(null);
+        // Menghapus pesan galat sebelumnya saat data berhasil dimuat.
       },
       (err) => {
         setLoading(false);
+        // Mematikan indikator pemuatan saat terjadi kesalahan.
         setErrorMessage(err.message || 'Gagal memuat riwayat pembayaran.');
+        // Menampilkan pesan galat pemuatan riwayat pembayaran.
       }
     );
 
     return () => unsub();
+    // Menghentikan listener Firestore saat komponen unmount atau studentUid berubah.
   }, [studentUid]);
 
   const metrics = useMemo(() => {
+    // Menghitung ringkasan jumlah transaksi berhasil, menunggu, gagal, dan total nominal yang dibayarkan.
     const successItems = payments.filter((p) => p.status === 'success');
     const pendingItems = payments.filter((p) => p.status === 'pending');
     const failedItems = payments.filter((p) => p.status === 'failed');
@@ -58,6 +77,7 @@ export default function PraktikanRiwayatPembayaranScreen() {
       (sum, item) => sum + (Number(item.amount) || 0),
       0
     );
+    // Menjumlahkan total nominal dari seluruh transaksi yang berstatus berhasil.
 
     return {
       total: payments.length,
@@ -100,15 +120,20 @@ export default function PraktikanRiwayatPembayaranScreen() {
     ],
     [metrics]
   );
+  // Menyusun konfigurasi kartu metrik untuk komponen MetricsGrid.
 
   const filteredPayments = useMemo(() => {
+    // Menyaring daftar transaksi pembayaran berdasarkan chip filter status yang dipilih.
     if (filter === 'semua') return payments;
     return payments.filter((item) => item.status === filter);
   }, [payments, filter]);
 
   const renderHeader = () => (
+    // Fungsi render bagian header FlatList berisi banner judul, pesan galat, grid metrik, dan chip filter.
     <View style={styles.headerBlock}>
+      {/* Kontainer header layar riwayat pembayaran denda. */}
       <View style={styles.bannerCard}>
+        {/* Kartu banner judul halaman beserta tombol kembali ke daftar tagihan. */}
         <View style={styles.bannerLeft}>
           <Text style={styles.bannerEyebrow}>RIWAYAT TRANSAKSI</Text>
           <Text style={styles.bannerTitle}>Riwayat Pembayaran Denda</Text>
@@ -123,6 +148,7 @@ export default function PraktikanRiwayatPembayaranScreen() {
 
       {errorMessage ? (
         <View style={styles.errorBox}>
+          {/* Kotak pesan galat saat data riwayat pembayaran gagal dimuat. */}
           <Text style={styles.errorText}>{errorMessage}</Text>
         </View>
       ) : null}
@@ -133,6 +159,7 @@ export default function PraktikanRiwayatPembayaranScreen() {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filterRow}>
+        {/* Deretan chip filter status pembayaran yang dapat digulir secara horizontal. */}
         <FilterChip
           label="Semua"
           count={metrics.total}
@@ -162,6 +189,7 @@ export default function PraktikanRiwayatPembayaranScreen() {
   );
 
   const renderPaymentItem = ({ item }: { item: PaymentDocument }) => (
+    // Fungsi render kartu untuk setiap item transaksi pembayaran pada FlatList.
     <Pressable
       accessibilityRole="button"
       onPress={() =>
@@ -172,7 +200,9 @@ export default function PraktikanRiwayatPembayaranScreen() {
         )
       }
       style={({ pressed }) => [styles.itemCard, pressed && styles.pressed]}>
+      {/* Kartu transaksi interaktif yang membuka layar hasil & verifikasi pembayaran saat ditekan. */}
       <View style={styles.itemHeader}>
+        {/* Baris nomor invoice, percobaan bayar, nama praktikum, dan badge status transaksi. */}
         <View style={{ flex: 1, gap: 4 }}>
           <Text style={styles.invoiceText}>
             {item.invoiceNumber} • Percobaan #{item.attempt}
@@ -183,6 +213,7 @@ export default function PraktikanRiwayatPembayaranScreen() {
       </View>
 
       <View style={styles.metaGrid}>
+        {/* Grid informasi nominal, metode pembayaran, dan waktu transaksi dibuat. */}
         <View style={styles.metaCell}>
           <Text style={styles.metaLabel}>Nominal</Text>
           <Text style={styles.amountText}>{formatRupiah(item.amount)}</Text>
@@ -200,6 +231,7 @@ export default function PraktikanRiwayatPembayaranScreen() {
       </View>
 
       <View style={styles.itemFooter}>
+        {/* Bagian bawah kartu menampilkan waktu pelunasan, alasan gagal, atau Order ID serta tautan cek status. */}
         <Text style={styles.footerInfo}>
           {item.settledAt
             ? `Selesai pada ${formatWib(item.settledAt)}`
@@ -214,8 +246,10 @@ export default function PraktikanRiwayatPembayaranScreen() {
 
   return (
     <View style={styles.page}>
+      {/* Kontainer utama layar riwayat pembayaran denda. */}
       {loading ? (
         <View style={styles.loadingWrap}>
+          {/* Tampilan indikator pemuatan saat daftar transaksi sedang diambil. */}
           <ActivityIndicator size="large" color="#EA580C" />
           <Text style={styles.loadingText}>Memuat riwayat pembayaran...</Text>
         </View>
@@ -256,6 +290,7 @@ function FilterChip({
   active: boolean;
   onPress: () => void;
 }) {
+  // Komponen chip filter status pembayaran dengan jumlah transaksi.
   return (
     <Pressable
       accessibilityRole="button"
@@ -273,6 +308,7 @@ function FilterChip({
 }
 
 const styles = StyleSheet.create({
+  // Kumpulan gaya tata letak banner riwayat pembayaran, chip filter, dan kartu transaksi.
   page: {
     flex: 1,
     backgroundColor: '#F8FAFC',

@@ -13,6 +13,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+// Mengimpor navigasi Expo Router, hook React, utilitas scroll header, dan komponen UI React Native.
 
 import { AICategoryBadge } from '@/components/ai-category-badge';
 import { useAuth } from '@/context/auth-context';
@@ -25,29 +26,44 @@ import {
 } from '@/services/leave-service';
 import { subscribeSessions } from '@/services/session-service';
 import { SessionDocument } from '@/types/praktikum';
+// Mengimpor komponen badge AI, context autentikasi & praktikum, layanan AI/presensi/izin/sesi, serta tipe sesi.
 
 export default function PengajuanIzinScreen() {
+  // Komponen layar formulir pengajuan izin ketidakhadiran praktikum untuk praktikan.
   const params = useLocalSearchParams<{ sessionId?: string }>();
+  // Membaca parameter URL sessionId jika layar dibuka langsung dari detail sesi.
   const { user, userDoc } = useAuth();
+  // Mengambil data akun autentikasi dan dokumen profil pengguna dari context auth.
   const { currentPraktikan, sesiList: dummySesiList } = usePraktikum();
+  // Mengambil data praktikan fallback dan daftar sesi dummy dari context praktikum.
   const [firestoreSessions, setFirestoreSessions] = useState<SessionDocument[]>([]);
+  // State untuk menyimpan daftar sesi praktikum real-time dari Firestore.
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
+  // State penanda apakah pemuatan awal sesi dari Firestore sudah selesai.
 
   useEffect(() => {
+    // Efek untuk berlangganan pembaruan daftar sesi praktikum secara real-time.
     const unsub = subscribeSessions(
       (items) => {
         setFirestoreSessions(items);
+        // Menyimpan daftar sesi terbaru yang diterima dari Firestore.
         setSessionsLoaded(true);
+        // Menandai bahwa data sesi sudah berhasil dimuat.
       },
       () => {
         setSessionsLoaded(true);
+        // Tetap menandai selesai muat meski terjadi kesalahan listener.
       }
     );
+    // Membuka listener Firestore untuk koleksi sesi praktikum.
     return () => unsub();
+    // Menghentikan listener sesi saat komponen dilepas (unmount).
   }, []);
 
   const sesiList = user || sessionsLoaded ? firestoreSessions : dummySesiList;
+  // Memilih sumber data sesi dari Firestore jika sudah login/dimuat, atau fallback ke data dummy.
   const currentStudent = useMemo(() => {
+    // Menghitung profil praktikan aktif secara ter-memoize dari userDoc, user auth, atau data fallback.
     if (userDoc) {
       return {
         id: userDoc.uid,
@@ -55,6 +71,7 @@ export default function PengajuanIzinScreen() {
         nim: userDoc.nim || '24060122130000',
         kelas: (userDoc.kelas || 'A') as 'A' | 'B',
       };
+      // Mengembalikan identitas praktikan lengkap berdasarkan dokumen profil Firestore.
     }
     if (user) {
       return {
@@ -63,56 +80,82 @@ export default function PengajuanIzinScreen() {
         nim: '24060122130000',
         kelas: 'A' as const,
       };
+      // Menggunakan data dasar dari objek Firebase Auth jika dokumen profil belum tersedia.
     }
     return currentPraktikan;
+    // Fallback ke data praktikan default dari context lokal.
   }, [userDoc, user, currentPraktikan]);
 
   // State Form
   const [selectedSessionId, setSelectedSessionId] = useState<string>(
     params.sessionId || ''
   );
+  // State untuk menyimpan ID sesi praktikum yang dipilih pada formulir.
   const [alasan, setAlasan] = useState<string>('');
+  // State untuk menyimpan teks alasan ketidakhadiran yang diketik praktikan.
   const [lampiranUrl, setLampiranUrl] = useState<string>('');
+  // State untuk menyimpan tautan dokumen pendukung opsional seperti surat dokter.
 
   // Sinkronkan parameter sesi jika diarahkan dari detail sesi praktikum tanpa cascading render
   const [prevParamSessionId, setPrevParamSessionId] = useState(params.sessionId);
+  // State untuk melacak perubahan nilai params.sessionId sebelumnya.
   if (params.sessionId !== prevParamSessionId) {
     setPrevParamSessionId(params.sessionId);
+    // Memperbarui nilai parameter sesi terakhir yang tercatat.
     if (params.sessionId) {
       setSelectedSessionId(params.sessionId);
+      // Menyelaraskan sesi terpilih dengan parameter sessionId baru dari navigasi.
     }
   }
 
   // State Analisis AI Real-Time
   const [aiResult, setAiResult] = useState<AIAnalysisResult | null>(null);
+  // State untuk menyimpan hasil klasifikasi, sentimen, dan ringkasan AI.
   const [isAnalyzing, setIsAnalyzing] = useState<boolean>(false);
+  // State penanda proses analisis alasan oleh model AI sedang berjalan.
 
   // State Status Pengajuan & Validasi Kehadiran
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  // State penanda proses pengiriman pengajuan izin ke Firestore sedang berlangsung.
   const [isDuplicate, setIsDuplicate] = useState<boolean>(false);
+  // State penanda apakah praktikan sudah pernah mengajukan izin untuk sesi terpilih.
   const [isAlreadyAttended, setIsAlreadyAttended] = useState<boolean>(false);
+  // State penanda apakah praktikan sudah tercatat hadir pada sesi terpilih.
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // State untuk menyimpan pesan galat jika pengiriman pengajuan gagal.
 
   // State Modal Sukses & Dropdown Sesi
   const [showSuccessModal, setShowSuccessModal] = useState<boolean>(false);
+  // State untuk mengatur visibilitas modal konfirmasi keberhasilan pengiriman izin.
   const [sessionDropdownOpen, setSessionDropdownOpen] = useState<boolean>(false);
+  // State untuk mengatur buka/tutup menu dropdown pilihan sesi praktikum.
 
   // Sesi yang relevan hanya untuk lab terdaftar dan kelas praktikan (tanpa fallback lintas lab)
   const studentLabId = userDoc?.labId?.trim() || '';
+  // Mengambil ID laboratorium terdaftar milik praktikan dan menghapus spasi berlebih.
   const availableSessions = useMemo(() => {
+    // Menyaring daftar sesi agar hanya menampilkan sesi sesuai lab dan kelas praktikan.
     if (!currentStudent) return [];
+    // Mengembalikan array kosong jika data praktikan tidak tersedia.
     if (user && !studentLabId) return [];
+    // Mencegah tampilan sesi lintas lab jika pengguna login belum memiliki labId.
     const kodeKelas = currentStudent.kelas.replace(/[^A-Za-z]/g, '').slice(-1).toUpperCase();
+    // Mengekstrak huruf kode kelas praktikan (misalnya A atau B) untuk pencocokan.
     return sesiList.filter((s) => {
       const sessionLabId = 'labId' in s && s.labId ? String(s.labId).trim() : '';
+      // Mengambil ID lab milik sesi praktikum saat ini.
       if (studentLabId && sessionLabId !== studentLabId) {
         return false;
+        // Menyaring keluar sesi yang berasal dari laboratorium berbeda.
       }
       const sessionClass = s.kelas.replace(/[^A-Za-z]/g, '').slice(-1).toUpperCase();
+      // Mengekstrak kode huruf kelas dari sesi praktikum.
       if (kodeKelas && sessionClass && sessionClass !== kodeKelas) {
         return false;
+        // Menyaring keluar sesi yang bukan milik kelas praktikan.
       }
       return true;
+      // Menyertakan sesi yang cocok dengan lab dan kelas praktikan.
     });
   }, [sesiList, currentStudent, studentLabId, user]);
 
@@ -121,14 +164,19 @@ export default function PengajuanIzinScreen() {
     selectedSessionId && availableSessions.some((s) => s.id === selectedSessionId)
       ? selectedSessionId
       : '';
+  // Memvalidasi bahwa ID sesi terpilih benar-benar ada di dalam daftar sesi yang tersedia.
   const activeSessionId =
     validSelectedSessionId || (availableSessions.length > 0 ? availableSessions[0].id : '');
+  // Menentukan ID sesi aktif, fallback ke sesi pertama yang tersedia jika belum ada pilihan valid.
 
   // Cek duplikasi izin dan riwayat presensi saat sesi berubah
   useEffect(() => {
+    // Efek asinkron untuk memeriksa duplikasi izin dan status kehadiran pada sesi aktif.
     if (!activeSessionId || !currentStudent) return;
+    // Menghentikan pengecekan jika sesi aktif atau profil praktikan belum tersedia.
 
     let isMounted = true;
+    // Penanda siklus hidup komponen untuk mencegah pembaruan state setelah unmount.
 
     (async () => {
       try {
@@ -136,53 +184,72 @@ export default function PengajuanIzinScreen() {
           checkExistingLeaveRequest(activeSessionId, currentStudent.id),
           checkStudentSessionAttendanceExists(activeSessionId, currentStudent.id),
         ]);
+        // Memeriksa secara paralel apakah izin sudah pernah diajukan dan apakah presensi sudah tercatat.
         if (isMounted) {
           setIsDuplicate(exists);
+          // Memperbarui status duplikasi pengajuan izin.
           setIsAlreadyAttended(attended);
+          // Memperbarui status apakah praktikan sudah hadir pada sesi tersebut.
         }
       } catch {
         if (isMounted) {
           setIsDuplicate(false);
+          // Mereset flag duplikasi jika pengecekan mengalami galat.
           setIsAlreadyAttended(false);
+          // Mereset flag kehadiran jika pengecekan mengalami galat.
         }
       }
     })();
 
     return () => {
       isMounted = false;
+      // Menonaktifkan pembaruan state saat efek dibersihkan.
     };
   }, [activeSessionId, currentStudent]);
 
   // Inferensi AI on-device saat teks alasan berubah
   useEffect(() => {
+    // Efek dengan debounce untuk menganalisis teks alasan izin menggunakan AI secara real-time.
     const text = alasan.trim();
+    // Menghapus spasi di awal dan akhir teks alasan sebelum dianalisis.
     let isMounted = true;
+    // Penanda agar hasil analisis tidak diterapkan jika komponen sudah unmount.
 
     const timer = setTimeout(async () => {
       if (text.length >= 5) {
         setIsAnalyzing(true);
+        // Mengaktifkan indikator proses analisis AI.
         try {
           const result = await analyzeLeaveReason(text);
+          // Menjalankan inferensi klasifikasi kategori dan sentimen pada teks alasan.
           if (isMounted) {
             setAiResult(result);
+            // Menyimpan hasil analisis AI untuk ditampilkan pada pratinjau.
             setIsAnalyzing(false);
+            // Mematikan indikator proses analisis AI.
           }
         } catch {
           if (isMounted) {
             setIsAnalyzing(false);
+            // Mematikan indikator analisis jika terjadi kegagalan inferensi.
           }
         }
       } else {
         if (isMounted) {
           setAiResult(null);
+          // Menghapus hasil analisis jika panjang teks alasan kurang dari 5 karakter.
           setIsAnalyzing(false);
+          // Memastikan indikator analisis dalam keadaan mati.
         }
       }
     }, 150); // Debounce halus, eksekusi < 20ms
+    // Menunda eksekusi analisis selama 150 ms agar tidak berjalan di setiap ketukan tombol.
 
     return () => {
       isMounted = false;
+      // Mencegah pembaruan state dari promise yang masih tertunda.
       clearTimeout(timer);
+      // Membatalkan timer debounce sebelumnya saat teks alasan berubah.
     };
   }, [alasan]);
 
@@ -190,6 +257,7 @@ export default function PengajuanIzinScreen() {
     () => availableSessions.find((s) => s.id === activeSessionId),
     [availableSessions, activeSessionId]
   );
+  // Mencari objek detail sesi praktikum yang sesuai dengan activeSessionId.
 
   const isFormValid =
     alasan.trim().length >= 10 &&
@@ -197,12 +265,17 @@ export default function PengajuanIzinScreen() {
     !isDuplicate &&
     !isAlreadyAttended &&
     !isSubmitting;
+  // Memvalidasi seluruh syarat formulir agar tombol kirim hanya aktif jika data valid dan tidak duplikat.
 
   const handleSubmit = async () => {
+    // Handler asinkron untuk mengirim dokumen pengajuan izin ke Cloud Firestore.
     if (!isFormValid || !currentStudent || !selectedSession) return;
+    // Mencegah pengiriman jika formulir belum valid atau data sesi/praktikan kosong.
 
     setErrorMessage(null);
+    // Menghapus pesan galat sebelumnya sebelum memulai pengiriman.
     setIsSubmitting(true);
+    // Mengaktifkan state loading pada tombol kirim.
 
     try {
       await createLeaveRequest({
@@ -216,13 +289,19 @@ export default function PengajuanIzinScreen() {
         alasan: alasan.trim(),
         lampiranUrl: lampiranUrl.trim() || undefined,
       });
+      // Menyimpan pengajuan izin beserta metadata praktikan, sesi, alasan, dan lampiran ke Firestore.
 
       setIsSubmitting(false);
+      // Mematikan state loading setelah penyimpanan berhasil.
       setShowSuccessModal(true);
+      // Menampilkan modal konfirmasi bahwa pengajuan izin berhasil dikirim.
     } catch (err: unknown) {
       setIsSubmitting(false);
+      // Mematikan state loading saat terjadi kegagalan pengiriman.
       const msg = err instanceof Error ? err.message : 'Gagal mengirim pengajuan izin.';
+      // Mengambil pesan galat dari objek Error atau menggunakan pesan default.
       setErrorMessage(msg);
+      // Menampilkan pesan galat kepada pengguna di formulir.
     }
   };
 
@@ -230,20 +309,25 @@ export default function PengajuanIzinScreen() {
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       style={styles.keyboardContainer}>
+      {/* Pembungkus utama yang menghindari keyboard menutupi kolom input pada iOS. */}
       <ScrollView
         style={styles.screen}
         contentContainerStyle={styles.scrollContent}
         onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}
         showsVerticalScrollIndicator={false}>
+        {/* Kontainer gulir halaman yang sekaligus melaporkan posisi scroll ke header navigasi. */}
         <View style={styles.container}>
+          {/* Kontainer responsif pemusat konten halaman pengajuan izin. */}
           {/* Header Layar */}
           <View style={styles.header}>
+            {/* Bagian judul utama layar pengajuan izin. */}
             <Text style={styles.title}>Pengajuan Izin Praktikum</Text>
           </View>
 
           {/* 3. Kartu Identitas Praktikan */}
           <View style={styles.identityCard}>
+            {/* Kartu ringkasan identitas praktikan (avatar inisial, nama, kelas, dan NIM). */}
             <View style={styles.avatarCircle}>
               <Text style={styles.avatarText}>
                 {currentStudent?.nama?.charAt(0).toUpperCase() || 'M'}
@@ -262,9 +346,11 @@ export default function PengajuanIzinScreen() {
 
           {/* 4. Formulir Masukan */}
           <View style={styles.formCard}>
+            {/* Kartu utama formulir pengajuan izin meliputi pilihan sesi, alasan, pratinjau AI, lampiran, dan tombol kirim. */}
             {/* Pilihan Sesi Praktikum: Langsung ke sesi terkait jika dibuka dari detail sesi */}
             {params.sessionId && selectedSession ? (
               <View style={styles.inputGroup}>
+                {/* Tampilan kartu sesi terkunci ketika pengguna datang langsung dari halaman detail sesi. */}
                 <View style={styles.labelRow}>
                   <Text style={styles.inputLabel}>
                     Sesi Praktikum yang Diajukan Izin <Text style={styles.required}>*</Text>
@@ -301,6 +387,7 @@ export default function PengajuanIzinScreen() {
               </View>
             ) : (
               <View style={styles.inputGroup}>
+                {/* Dropdown interaktif untuk memilih sesi praktikum yang tersedia bagi praktikan. */}
                 <View style={styles.labelRow}>
                   <Text style={styles.inputLabel}>
                     Pilih Sesi Praktikum <Text style={styles.required}>*</Text>
@@ -338,12 +425,14 @@ export default function PengajuanIzinScreen() {
 
                 {sessionDropdownOpen && availableSessions.length > 0 ? (
                   <View style={styles.dropdownMenu}>
+                    {/* Daftar opsi sesi praktikum yang dapat digulir saat dropdown dibuka. */}
                     <ScrollView
                       nestedScrollEnabled
                       showsVerticalScrollIndicator
                       style={styles.dropdownScroll}>
                       {availableSessions.map((sesi, index) => {
                         const isSelected = sesi.id === activeSessionId;
+                        // Menandai opsi sesi yang sedang terpilih.
                         return (
                           <Pressable
                             key={sesi.id}
@@ -386,6 +475,7 @@ export default function PengajuanIzinScreen() {
             {/* Peringatan jika sudah pernah mengajukan */}
             {isDuplicate ? (
               <View style={styles.warningBox}>
+                {/* Kotak peringatan bahwa izin untuk sesi ini sudah pernah diajukan. */}
                 <Text style={styles.warningTitle}>Pengajuan Sudah Pernah Dilakukan</Text>
                 <Text style={styles.warningText}>
                   Anda sudah pernah mengajukan permohonan izin untuk sesi praktikum ini.
@@ -397,6 +487,7 @@ export default function PengajuanIzinScreen() {
             {/* Peringatan jika mahasiswa sudah presensi (Issue 4) */}
             {isAlreadyAttended ? (
               <View style={[styles.warningBox, { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5' }]}>
+                {/* Kotak peringatan bahwa praktikan sudah tercatat hadir sehingga tidak bisa mengajukan izin. */}
                 <Text style={[styles.warningTitle, { color: '#B91C1C' }]}>Presensi Telah Tercatat</Text>
                 <Text style={[styles.warningText, { color: '#991B1B' }]}>
                   Anda sudah tercatat hadir pada sesi praktikum ini. Pengajuan izin ketidakhadiran tidak dapat dilakukan untuk sesi yang telah dihadiri.
@@ -406,6 +497,7 @@ export default function PengajuanIzinScreen() {
 
             {/* Input Alasan */}
             <View style={styles.inputGroup}>
+              {/* Kolom input teks multiline untuk menuliskan alasan ketidakhadiran minimal 10 karakter. */}
               <View style={styles.labelRow}>
                 <Text style={styles.inputLabel}>
                   Alasan Berhalangan Hadir <Text style={styles.required}>*</Text>
@@ -431,6 +523,7 @@ export default function PengajuanIzinScreen() {
 
             {/* Live Preview Analisis AI On-Device */}
             <View style={styles.aiPreviewBox}>
+              {/* Kotak pratinjau hasil klasifikasi kategori, ringkasan, dan sentimen dari analisis AI. */}
               <View style={styles.aiPreviewHeader}>
                 <Text style={styles.aiPreviewTitle}>Pratinjau Klasifikasi AI</Text>
                 {isAnalyzing ? (
@@ -463,6 +556,7 @@ export default function PengajuanIzinScreen() {
 
             {/* Input Tautan Bukti / Lampiran (Opsional) */}
             <View style={styles.inputGroup}>
+              {/* Kolom input opsional untuk melampirkan tautan berkas pendukung seperti surat dokter. */}
               <Text style={styles.inputLabel}>
                 Tautan Berkas / Dokumen Pendukung <Text style={styles.optional}>(Opsional)</Text>
               </Text>
@@ -482,6 +576,7 @@ export default function PengajuanIzinScreen() {
 
             {errorMessage ? (
               <View style={styles.errorBox}>
+                {/* Kotak pesan galat saat proses pengiriman formulir gagal. */}
                 <Text style={styles.errorText}>{errorMessage}</Text>
               </View>
             ) : null}
@@ -497,6 +592,7 @@ export default function PengajuanIzinScreen() {
                 !isFormValid && styles.submitButtonDisabled,
                 pressed && isFormValid && styles.pressed,
               ]}>
+              {/* Tombol aksi utama untuk mengirimkan formulir pengajuan izin. */}
               {isSubmitting ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
@@ -509,6 +605,7 @@ export default function PengajuanIzinScreen() {
 
       {/* Modal Dialog Konfirmasi Sukses */}
       <Modal visible={showSuccessModal} transparent animationType="fade">
+        {/* Modal konfirmasi yang tampil setelah pengajuan izin berhasil disimpan ke Firestore. */}
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalIconCircle}>
@@ -549,6 +646,7 @@ export default function PengajuanIzinScreen() {
 }
 
 const styles = StyleSheet.create({
+  // Kumpulan gaya tata letak kartu identitas, formulir pengajuan izin, dropdown sesi, pratinjau AI, dan modal sukses.
   keyboardContainer: {
     flex: 1,
     backgroundColor: '#F8FAFC',

@@ -12,6 +12,7 @@ import {
   Text,
   View,
 } from 'react-native';
+// Mengimpor Expo WebBrowser, Expo Router, hook React, AppState, dan komponen UI React Native.
 
 import { EmptyState } from '@/components/empty-state';
 import { StatusBadge } from '@/components/status-badge';
@@ -24,46 +25,68 @@ import {
 import { FineDocument, PaymentDocument } from '@/types/praktikum';
 import { formatRupiah } from '@/utils/format';
 import { formatWib } from '@/utils/wib';
+// Mengimpor komponen status/empty state, layanan pembayaran & rekonsiliasi Midtrans, tipe dokumen, serta utilitas format.
 
 export default function PraktikanPembayaranHasilScreen() {
+  // Komponen layar pemantauan dan verifikasi hasil transaksi pembayaran Midtrans untuk praktikan.
   const params = useLocalSearchParams<{ fineId?: string; paymentId?: string }>();
+  // Membaca parameter query fineId dan paymentId dari navigasi.
   const fineId = Array.isArray(params.fineId) ? params.fineId[0] : params.fineId || '';
+  // Menormalkan parameter fineId menjadi string tunggal.
   const paymentId = Array.isArray(params.paymentId)
     ? params.paymentId[0]
     : params.paymentId || '';
+  // Menormalkan parameter paymentId menjadi string tunggal.
 
   const [payment, setPayment] = useState<PaymentDocument | null>(null);
+  // State untuk menyimpan dokumen transaksi pembayaran secara real-time.
   const [fine, setFine] = useState<FineDocument | null>(null);
+  // State untuk menyimpan dokumen tagihan denda terkait secara real-time.
   const [loading, setLoading] = useState(Boolean(paymentId || fineId));
+  // State penanda proses pemuatan awal status transaksi dari Firestore.
   const [checking, setChecking] = useState(false);
+  // State penanda proses pengecekan/rekonsiliasi status transaksi ke server.
   const [retrying, setRetrying] = useState(false);
+  // State penanda proses pembuatan ulang transaksi pembayaran sedang berlangsung.
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // State untuk menyimpan pesan galat jika listener atau aksi pembayaran gagal.
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
+  // State timestamp saat ini (ms) untuk mengecek apakah tautan redirect Snap sudah kedaluwarsa.
 
   const effectiveFineId = fineId || payment?.fineId || '';
+  // Menentukan ID tagihan aktif dari parameter URL atau fallback dari dokumen transaksi.
 
   const triggerReconcile = useCallback(async () => {
+    // Fungsi ter-memoize untuk meminta server menyinkronkan status pembayaran terbaru dari Midtrans Status API.
     if (!paymentId) return;
     setChecking(true);
+    // Menyalakan indikator loading pada tombol periksa status.
     try {
       await reconcilePaymentStatus(paymentId);
+      // Memanggil endpoint rekonsiliasi status transaksi di backend.
     } finally {
       setNowMs(Date.now());
+      // Memperbarui waktu referensi saat ini setelah pengecekan selesai.
       setChecking(false);
+      // Mematikan indikator loading pengecekan status.
     }
   }, [paymentId]);
 
   useEffect(() => {
+    // Efek untuk berlangganan dokumen transaksi pembayaran dan dokumen tagihan denda secara real-time.
     const unsubPayment = paymentId
       ? subscribePaymentById(
           paymentId,
           (doc) => {
             setPayment(doc);
+            // Menyimpan pembaruan dokumen transaksi pembayaran.
             setLoading(false);
+            // Mematikan indikator pemuatan awal.
           },
           (err) => {
             setLoading(false);
             setErrorMessage(err.message || 'Gagal memuat status pembayaran.');
+            // Menampilkan pesan galat jika gagal membaca dokumen transaksi.
           }
         )
       : () => {};
@@ -71,47 +94,62 @@ export default function PraktikanPembayaranHasilScreen() {
     const unsubFine = effectiveFineId
       ? subscribeFineById(effectiveFineId, (doc) => {
           setFine(doc);
+          // Menyimpan pembaruan dokumen tagihan denda terkait.
           if (!paymentId) setLoading(false);
+          // Mematikan loading jika layar hanya dibuka menggunakan fineId tanpa paymentId.
         })
       : () => {};
 
     return () => {
       unsubPayment();
       unsubFine();
+      // Menghentikan kedua listener Firestore saat komponen unmount atau ID berubah.
     };
   }, [paymentId, effectiveFineId]);
 
   useEffect(() => {
+    // Efek untuk menjalankan rekonsiliasi awal dan memicu ulang saat aplikasi kembali aktif dari browser.
     if (!paymentId) return;
     void reconcilePaymentStatus(paymentId).finally(() => {
       setNowMs(Date.now());
+      // Memperbarui timestamp setelah sinkronisasi awal selesai.
     });
 
     const subscription = AppState.addEventListener('change', (nextState) => {
       if (nextState === 'active') {
         void triggerReconcile();
+        // Memicu rekonsiliasi otomatis ketika pengguna kembali ke aplikasi.
       }
     });
 
     return () => subscription.remove();
+    // Melepas listener AppState saat komponen dibersihkan.
   }, [paymentId, triggerReconcile]);
 
   const handleOpenPendingSnap = async () => {
+    // Handler untuk membuka kembali tautan Midtrans Snap yang masih aktif pada transaksi pending.
     if (!payment?.redirectUrl) return;
     if (Platform.OS === 'web') {
       await Linking.openURL(payment.redirectUrl);
+      // Membuka tautan Snap pada tab browser di platform web.
     } else {
       await WebBrowser.openBrowserAsync(payment.redirectUrl);
+      // Membuka tautan Snap melalui in-app browser di perangkat mobile.
     }
     triggerReconcile();
+    // Memeriksa ulang status pembayaran segera setelah pengguna menutup browser.
   };
 
   const handleRetryPayment = async () => {
+    // Handler untuk membuat transaksi pembayaran baru jika percobaan sebelumnya gagal atau kedaluwarsa.
     if (!effectiveFineId || retrying) return;
     setRetrying(true);
+    // Mengaktifkan indikator loading pada tombol coba lagi.
     setErrorMessage(null);
+    // Menghapus pesan galat sebelumnya.
     try {
       const response = await createPaymentTransaction(effectiveFineId);
+      // Membuat transaksi Midtrans baru untuk tagihan denda yang sama.
       if (Platform.OS === 'web') {
         await Linking.openURL(response.redirectUrl);
       } else {
@@ -122,18 +160,22 @@ export default function PraktikanPembayaranHasilScreen() {
           effectiveFineId
         )}&paymentId=${encodeURIComponent(response.paymentId)}` as Href
       );
+      // Mengganti rute saat ini agar memantau paymentId transaksi yang baru dibuat.
     } catch (err) {
       setErrorMessage(
         err instanceof Error ? err.message : 'Gagal membuat ulang transaksi pembayaran.'
       );
+      // Menampilkan pesan galat jika pembuatan ulang transaksi gagal.
     } finally {
       setRetrying(false);
+      // Mematikan indikator loading setelah proses selesai.
     }
   };
 
   if (loading) {
     return (
       <View style={styles.loadingWrap}>
+        {/* Tampilan indikator pemuatan saat status transaksi sedang diperiksa di server. */}
         <ActivityIndicator size="large" color="#EA580C" />
         <Text style={styles.loadingText}>Memeriksa status transaksi di server...</Text>
       </View>
@@ -143,6 +185,7 @@ export default function PraktikanPembayaranHasilScreen() {
   if (!payment && !fine) {
     return (
       <View style={styles.page}>
+        {/* Tampilan keadaan kosong jika dokumen transaksi maupun tagihan tidak ditemukan. */}
         <View style={styles.container}>
           <EmptyState
             title="Data Transaksi Tidak Ditemukan"
@@ -161,15 +204,20 @@ export default function PraktikanPembayaranHasilScreen() {
       : payment?.status === 'failed'
       ? 'failed'
       : 'pending';
+  // Menentukan status akhir tampilan berdasarkan status transaksi pembayaran dan status pelunasan tagihan.
 
   const isExpiredRedirect =
     Boolean(payment?.expiresAt) &&
     new Date(payment!.expiresAt).getTime() <= nowMs;
+  // Memeriksa apakah batas waktu halaman pembayaran Midtrans Snap telah terlewati.
 
   return (
     <ScrollView style={styles.page} contentContainerStyle={styles.container}>
+      {/* Kontainer gulir utama layar verifikasi hasil pembayaran. */}
       <View style={styles.card}>
+        {/* Kartu utama status pembayaran, detail transaksi, dan tombol tindakan lanjutan. */}
         <View style={styles.headerRow}>
+          {/* Header kartu berisi nomor invoice, judul status pembayaran, dan badge status. */}
           <View style={{ flex: 1, gap: 4 }}>
             <Text style={styles.eyebrow}>
               {payment?.invoiceNumber || fine?.invoiceNumber || 'VERIFIKASI PEMBAYARAN'}
@@ -194,6 +242,7 @@ export default function PraktikanPembayaranHasilScreen() {
               ? styles.bannerFailed
               : styles.bannerPending,
           ]}>
+          {/* Banner penjelasan status transaksi yang terverifikasi dari webhook dan Status API Midtrans. */}
           <Text style={styles.bannerTitle}>
             {resolvedStatus === 'success'
               ? 'Tagihan denda telah lunas dan diverifikasi oleh server.'
@@ -209,6 +258,7 @@ export default function PraktikanPembayaranHasilScreen() {
         </View>
 
         <View style={styles.detailGrid}>
+          {/* Rincian informasi transaksi: praktikum, Order ID, nominal, metode, waktu lunas/batas Snap, dan status kehadiran. */}
           <Row
             label="Praktikum"
             value={payment?.praktikum || fine?.praktikum || '-'}
@@ -232,11 +282,13 @@ export default function PraktikanPembayaranHasilScreen() {
 
         {errorMessage ? (
           <View style={styles.errorBox}>
+            {/* Kotak pesan galat jika rekonsiliasi atau pembuatan ulang transaksi gagal. */}
             <Text style={styles.errorText}>{errorMessage}</Text>
           </View>
         ) : null}
 
         <View style={styles.actionsCol}>
+          {/* Kumpulan tombol aksi kontekstual sesuai status pembayaran (cek status, lanjutkan Snap, coba lagi, dan navigasi). */}
           {resolvedStatus === 'pending' ? (
             <>
               <Pressable
@@ -310,6 +362,7 @@ export default function PraktikanPembayaranHasilScreen() {
 }
 
 function Row({ label, value }: { label: string; value: string }) {
+  // Komponen baris pasangan label dan nilai pada ringkasan detail transaksi pembayaran.
   return (
     <View style={styles.detailRow}>
       <Text style={styles.detailLabel}>{label}</Text>
@@ -319,6 +372,7 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
+  // Kumpulan gaya tata letak kartu hasil pembayaran, banner status, rincian transaksi, dan tombol aksi.
   page: {
     flex: 1,
     backgroundColor: '#F8FAFC',

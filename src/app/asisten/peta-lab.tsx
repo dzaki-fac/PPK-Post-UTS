@@ -7,6 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
+// Mengimpor hook React dan komponen UI dasar React Native
 
 import { DeviceStatusBanner } from '@/components/device-status-banner';
 import { LabActivitySheet } from '@/components/lab-activity-sheet';
@@ -16,33 +17,48 @@ import { useDeviceResilience } from '@/hooks/use-device-resilience';
 import { subscribeLabActivities } from '@/services/lab-activity-service';
 import { calculateDistanceMeters } from '@/services/location-service';
 import { LabWithActivity } from '@/types/praktikum';
+// Mengimpor komponen peta/sheet, konteks autentikasi, hook jaringan, layanan aktivitas lab & lokasi, serta tipe data
 
 export default function AsistenPetaLabScreen() {
+  // Layar pemantauan peta lokasi dan aktivitas laboratorium untuk asisten
   const { userDoc } = useAuth();
+  // Mengambil data dokumen pengguna asisten yang sedang login
   const device = useDeviceResilience({ checkLocation: false });
+  // Memantau status konektivitas perangkat tanpa memeriksa izin lokasi di hook ini
   const [activities, setActivities] = useState<LabWithActivity[]>([]);
+  // Menyimpan daftar laboratorium beserta informasi aktivitas sesi real-time
   const [selectedLabId, setSelectedLabId] = useState<string | null>(null);
+  // Menyimpan ID laboratorium yang sedang dipilih untuk ditampilkan pada bottom sheet
   const [loading, setLoading] = useState<boolean>(true);
+  // Menandai status pemuatan awal data spasial laboratorium
   const [userLocation, setUserLocation] = useState<UserLocationState | null>(null);
+  // Menyimpan koordinat GPS terkini pengguna dari komponen peta
   const [scopeFilter, setScopeFilter] = useState<'diampu' | 'semua'>('diampu');
+  // Menyimpan filter cakupan peta antara lab yang diampu atau seluruh lab
 
   const rawLabIds = userDoc?.labIds;
+  // Mengambil array ID laboratorium yang diampu asisten jika tersedia
   const rawLabId = userDoc?.labId;
+  // Mengambil ID laboratorium tunggal sebagai cadangan
   const assignedLabIds = useMemo(() => {
+    // Menentukan daftar ID laboratorium final yang menjadi tanggung jawab asisten
     if (rawLabIds && rawLabIds.length > 0) return rawLabIds;
     if (rawLabId) return [rawLabId];
     return [];
   }, [rawLabIds, rawLabId]);
 
   const userCoordsRef = useRef<UserLocationState | null>(null);
+  // Menyimpan referensi koordinat pengguna terbaru agar dapat dibaca listener tanpa re-subscribe
 
   const handleUserLocationChange = useCallback((loc: UserLocationState | null) => {
+    // Memperbarui referensi dan state lokasi pengguna saat GPS peta berubah
     userCoordsRef.current = loc;
     setUserLocation(loc);
   }, []);
 
   // Subscribe real-time aktivitas laboratorium dari Firestore
   useEffect(() => {
+    // Berlangganan pembaruan real-time aktivitas seluruh laboratorium
     const unsub = subscribeLabActivities(
       (data) => {
         setActivities(data);
@@ -53,19 +69,24 @@ export default function AsistenPetaLabScreen() {
         setLoading(false);
       }
     );
+    // Listener Firestore untuk data lab dan sesi aktif sekaligus mematikan indikator muat
 
     return () => unsub();
+    // Membersihkan listener aktivitas lab saat komponen dilepas
   }, []);
 
   const handleSelectLab = useCallback((activity: LabWithActivity) => {
+    // Menetapkan laboratorium terpilih ketika pin atau kartu lab ditekan
     setSelectedLabId(activity.lab.id);
   }, []);
 
   const handleCloseSheet = useCallback(() => {
+    // Menutup bottom sheet detail aktivitas laboratorium
     setSelectedLabId(null);
   }, []);
 
   const activitiesWithDistance = useMemo(() => {
+    // Menghitung jarak pengguna ke setiap laboratorium dan status berada dalam radius
     if (!userLocation) return activities;
     return activities.map((item) => {
       const distanceMeters = calculateDistanceMeters(
@@ -74,38 +95,49 @@ export default function AsistenPetaLabScreen() {
         item.lab.latitude,
         item.lab.longitude
       );
+      // Menghitung jarak dalam meter antara posisi pengguna dan koordinat lab
       return {
         ...item,
         distanceMeters,
         isUserInsideRadius: distanceMeters <= item.lab.radiusMeter,
       };
+      // Menyertakan jarak dan status apakah pengguna berada di dalam radius presensi lab
     });
   }, [activities, userLocation]);
 
   const scopedActivities = useMemo(() => {
+    // Menyaring aktivitas laboratorium sesuai filter cakupan (Lab Saya atau Semua)
     if (scopeFilter === 'semua') return activitiesWithDistance;
     return activitiesWithDistance.filter((a) => assignedLabIds.includes(a.lab.id));
   }, [activitiesWithDistance, scopeFilter, assignedLabIds]);
 
   const selectedActivity = useMemo(() => {
+    // Mencari objek aktivitas laboratorium yang sesuai dengan selectedLabId aktif
     return scopedActivities.find((a) => a.lab.id === selectedLabId) || null;
   }, [scopedActivities, selectedLabId]);
 
   // Metrik ringkasan untuk asisten
   const totalLabs = scopedActivities.length;
+  // Jumlah total laboratorium pada cakupan filter yang aktif
   const activeSessionsCount = scopedActivities.filter((a) => Boolean(a.ongoingSession)).length;
+  // Jumlah laboratorium yang sedang menjalankan sesi praktikum aktif
   const idleLabsCount = totalLabs - activeSessionsCount;
+  // Jumlah laboratorium yang sedang tidak memiliki sesi aktif (idle)
 
   return (
     <View style={styles.root}>
+      {/* Kontainer utama layar pemantauan peta laboratorium */}
       <View style={styles.centerContainer}>
+        {/* Pembungkus konten terpusat agar rapi di layar lebar maupun ponsel */}
         {/* Top Header */}
         <View style={styles.topHeader}>
+          {/* Header atas berisi judul layar, pemilih cakupan lab, dan ringkasan metrik */}
           <View style={styles.headerTitleRow}>
             <View style={styles.headerTitleCol}>
               <Text style={styles.screenTitle}>Monitoring Peta Laboratorium</Text>
             </View>
             <View style={styles.scopeChipGroup}>
+              {/* Grup tombol filter cakupan antara Lab Saya dan Semua Lab */}
               <Pressable
                 onPress={() => setScopeFilter('diampu')}
                 style={[styles.scopeChip, scopeFilter === 'diampu' && styles.scopeChipActive]}>
@@ -133,6 +165,7 @@ export default function AsistenPetaLabScreen() {
 
           {/* Metrics Overview Bar */}
           <View style={styles.metricsBar}>
+            {/* Bar ringkasan metrik jumlah lab, praktikum aktif, lab idle, dan status GPS */}
             <View style={styles.metricItem}>
               <Text style={styles.metricValue}>{totalLabs}</Text>
               <Text style={styles.metricLabel}>Total Lab</Text>
@@ -167,13 +200,16 @@ export default function AsistenPetaLabScreen() {
 
         {/* Map Area */}
         <View style={styles.mapArea}>
+          {/* Area utama tampilan peta interaktif, banner offline, dan sheet detail */}
           {!device.isOnline ? (
             <View style={{ paddingHorizontal: Platform.OS === 'web' ? 20 : 14, paddingTop: 10 }}>
+              {/* Banner peringatan ketika perangkat sedang offline */}
               <DeviceStatusBanner type="offline" onRetry={device.refresh} />
             </View>
           ) : null}
           {loading ? (
             <View style={styles.loadingContainer}>
+              {/* Indikator pemuatan saat menghubungkan data spasial laboratorium */}
               <ActivityIndicator size="large" color="#0D9488" />
               <Text style={styles.loadingText}>Menghubungkan ke data spasial laboratorium...</Text>
             </View>
@@ -190,6 +226,7 @@ export default function AsistenPetaLabScreen() {
           {/* Bottom Sheet Detail */}
           {selectedActivity && (
             <View style={styles.sheetOverlay}>
+              {/* Overlay bottom sheet yang menampilkan detail aktivitas lab terpilih */}
               <LabActivitySheet
                 activity={selectedActivity}
                 role="asprak"
@@ -205,6 +242,7 @@ export default function AsistenPetaLabScreen() {
 }
 
 const styles = StyleSheet.create({
+  // Definisi gaya visual untuk layar monitoring peta laboratorium asisten
   root: {
     flex: 1,
     backgroundColor: '#F8FAFC',

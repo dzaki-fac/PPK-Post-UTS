@@ -11,14 +11,26 @@ interface LabStatusCardProps {
 }
 
 export function LabStatusCard({ item }: LabStatusCardProps) {
-  const { lab, state, praktikanCount, asprakCount, activeSession, nextSession, attendanceProgress } =
-    item;
+  const {
+    lab,
+    state,
+    praktikanCount,
+    asprakCount,
+    periodSessionCount,
+    periodLabel,
+    activeSession,
+    nextSession,
+    lastClosedSession,
+    attendanceProgress,
+  } = item;
 
   const badgeStyle =
     state === 'berlangsung'
       ? { bg: '#DCFCE7', border: '#86EFAC', dot: '#16A34A', text: '#15803D', label: 'Berlangsung' }
       : state === 'terjadwal'
       ? { bg: '#DBEAFE', border: '#93C5FD', dot: '#2563EB', text: '#1D4ED8', label: 'Terjadwal' }
+      : state === 'selesai'
+      ? { bg: '#F3E8FF', border: '#D8B4FE', dot: '#7E22CE', text: '#6B21A8', label: 'Selesai' }
       : {
           bg: '#F1F5F9',
           border: '#CBD5E1',
@@ -27,13 +39,18 @@ export function LabStatusCard({ item }: LabStatusCardProps) {
           label: 'Tidak Ada Kegiatan',
         };
 
-  const featuredSession = activeSession ?? nextSession;
+  const featuredSession = activeSession ?? nextSession ?? lastClosedSession;
 
   return (
     <View style={styles.card}>
       <View style={styles.headerMetaRow}>
-        <View style={styles.codeChip}>
-          <Text style={styles.codeText}>{lab.kode}</Text>
+        <View style={styles.codeRow}>
+          <View style={styles.codeChip}>
+            <Text style={styles.codeText}>{lab.kode}</Text>
+          </View>
+          <View style={styles.periodCountChip}>
+            <Text style={styles.periodCountText}>{periodSessionCount} Sesi</Text>
+          </View>
         </View>
         <View
           style={[
@@ -74,10 +91,18 @@ export function LabStatusCard({ item }: LabStatusCardProps) {
         <View
           style={[
             styles.sessionBox,
-            state === 'berlangsung' ? styles.sessionBoxActive : styles.sessionBoxNext,
+            state === 'berlangsung'
+              ? styles.sessionBoxActive
+              : state === 'selesai'
+              ? styles.sessionBoxClosed
+              : styles.sessionBoxNext,
           ]}>
           <Text style={styles.sessionBoxTag}>
-            {state === 'berlangsung' ? 'SESI SEDANG BERLANGSUNG' : 'JADWAL BERIKUTNYA'}
+            {state === 'berlangsung'
+              ? 'SESI SEDANG BERLANGSUNG'
+              : state === 'selesai'
+              ? 'SESI SELESAI PADA PERIODE INI'
+              : 'JADWAL PADA PERIODE INI'}
           </Text>
           <Text style={styles.sessionTitle} numberOfLines={1}>
             {featuredSession.praktikum} • {featuredSession.kelas}
@@ -94,7 +119,9 @@ export function LabStatusCard({ item }: LabStatusCardProps) {
           {attendanceProgress ? (
             <View style={styles.progressWrap}>
               <View style={styles.progressLabelRow}>
-                <Text style={styles.progressLabel}>Kehadiran Sesi Berjalan</Text>
+                <Text style={styles.progressLabel}>
+                  {state === 'selesai' ? 'Rekap Kehadiran Sesi' : 'Kehadiran Sesi Berjalan'}
+                </Text>
                 <Text style={styles.progressValue}>
                   {attendanceProgress.presentCount}/{attendanceProgress.totalCount} ({attendanceProgress.percent}%)
                 </Text>
@@ -113,7 +140,7 @@ export function LabStatusCard({ item }: LabStatusCardProps) {
       ) : (
         <View style={styles.idleBox}>
           <Text style={styles.idleText}>
-            Belum ada sesi berlangsung atau terjadwal pada laboratorium ini. Denda keterlambatan:{' '}
+            Tidak ada kegiatan praktikum pada periode {periodLabel}. Denda keterlambatan:{' '}
             {formatRupiah(lab.fineAmount ?? DEFAULT_FINE_AMOUNT)}.
           </Text>
         </View>
@@ -144,6 +171,11 @@ const styles = StyleSheet.create({
     color: '#0F172A',
     lineHeight: 22,
   },
+  codeRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
   codeChip: {
     backgroundColor: Colors.aslabTint,
     borderColor: Colors.aslabBorder,
@@ -151,6 +183,19 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     paddingVertical: 2,
     borderRadius: 6,
+  },
+  periodCountChip: {
+    backgroundColor: '#F1F5F9',
+    borderColor: '#E2E8F0',
+    borderWidth: 1,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  periodCountText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#475569',
   },
   codeText: {
     fontSize: 10.5,
@@ -217,6 +262,10 @@ const styles = StyleSheet.create({
   sessionBoxNext: {
     backgroundColor: '#EFF6FF',
     borderColor: '#2563EB',
+  },
+  sessionBoxClosed: {
+    backgroundColor: '#FAF5FF',
+    borderColor: '#9333EA',
   },
   sessionBoxTag: {
     fontSize: 10,

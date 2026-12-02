@@ -10,6 +10,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+// Mengimpor React, utilitas scroll header, dan komponen UI dasar React Native
 
 import { ConfirmationModal } from '@/components/confirmation-modal';
 import { EmptyState } from '@/components/empty-state';
@@ -26,28 +27,46 @@ import {
 } from '@/services/leave-service';
 import { subscribeSessionsByLabIds } from '@/services/session-service';
 import type { LabLocationDocument, SessionDocument } from '@/types/praktikum';
+// Mengimpor komponen modal/kartu izin, konteks, layanan moderasi izin/sesi/lab, dan tipe data
 
 type FilterType = 'semua' | LeaveStatus;
+// Tipe filter status permohonan izin yang tersedia di layar moderasi
 
 export default function ModerasiIzinScreen() {
+  // Layar moderasi pengajuan izin praktikum oleh asisten
   const { userDoc } = useAuth();
+  // Mengambil data dokumen pengguna asisten yang sedang login
   const { currentAsisten } = usePraktikum();
+  // Mengambil data profil asisten aktif dari konteks praktikum sebagai cadangan
 
   const reviewerUid = userDoc?.uid || currentAsisten?.id || 'asisten-lab';
+  // Menentukan UID peninjau izin dari akun aktif atau nilai cadangan
   const reviewerName = userDoc?.nama || currentAsisten?.nama || 'Asisten Praktikum';
+  // Menentukan nama peninjau izin yang akan dicatat pada keputusan
 
   const [requests, setRequests] = useState<LeaveRequestDocument[]>([]);
+  // Menyimpan seluruh daftar permohonan izin dari Firestore
   const [sessions, setSessions] = useState<SessionDocument[]>([]);
+  // Menyimpan daftar sesi praktikum milik laboratorium yang diampu
   const [labs, setLabs] = useState<LabLocationDocument[]>([]);
+  // Menyimpan daftar laboratorium yang tersedia
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
+  // Menandai apakah data sesi awal sudah selesai dimuat
   const [activeFilter, setActiveFilter] = useState<FilterType>('semua');
+  // Menyimpan tab filter status izin yang sedang aktif
   const [classFilter, setClassFilter] = useState<'semua' | 'A' | 'B'>('semua');
+  // Menyimpan filter kelas praktikan yang sedang dipilih
   const [labFilter, setLabFilter] = useState<string>('semua');
+  // Menyimpan filter laboratorium yang sedang dipilih
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
+  // Menandai proses penyimpanan persetujuan/penolakan izin sedang berjalan
 
   const rawLabIds = userDoc?.labIds;
+  // Mengambil array ID laboratorium yang diampu asisten
   const rawLabId = userDoc?.labId;
+  // Mengambil ID laboratorium tunggal sebagai cadangan
   const assignedLabIds = useMemo(() => {
+    // Menentukan daftar ID laboratorium final yang menjadi cakupan asisten
     if (rawLabIds && rawLabIds.length > 0) return rawLabIds;
     if (rawLabId) return [rawLabId];
     return [];
@@ -55,18 +74,25 @@ export default function ModerasiIzinScreen() {
 
   // State Modal Konfirmasi Persetujuan & Error
   const [approveTarget, setApproveTarget] = useState<LeaveRequestDocument | null>(null);
+  // Menyimpan permohonan izin yang sedang dikonfirmasi untuk disetujui
   const [actionError, setActionError] = useState<string | null>(null);
+  // Menyimpan pesan galat umum saat memproses persetujuan izin
 
   // State Modal Konfirmasi Penolakan
   const [rejectTarget, setRejectTarget] = useState<LeaveRequestDocument | null>(null);
+  // Menyimpan permohonan izin yang sedang dikonfirmasi untuk ditolak
   const [rejectNotes, setRejectNotes] = useState<string>('');
+  // Menyimpan catatan alasan penolakan yang diisi oleh asisten
   const [rejectError, setRejectError] = useState<string | null>(null);
+  // Menyimpan pesan galat validasi atau penyimpanan pada modal penolakan
 
   // Subscribe ke antrean Firestore /leave_requests dan sesi lab yang diampu Asprak secara real-time
   useEffect(() => {
+    // Berlangganan pembaruan real-time permohonan izin, sesi, dan laboratorium
     const unsubscribe = subscribeLeaveRequests((data) => {
       setRequests(data);
     });
+    // Listener real-time untuk seluruh antrean pengajuan izin
 
     const unsubSessions = subscribeSessionsByLabIds(
       assignedLabIds,
@@ -76,30 +102,36 @@ export default function ModerasiIzinScreen() {
       },
       () => setSessionsLoaded(true)
     );
+    // Listener real-time untuk sesi praktikum berdasarkan lab yang diampu
 
     const unsubLabs = subscribeLabs(
       (items) => setLabs(items.length > 0 ? items : buildFallbackDefaultLabs()),
       () => setLabs(buildFallbackDefaultLabs())
     );
+    // Listener real-time untuk data lab dengan fallback default
 
     return () => {
       unsubscribe();
       unsubSessions();
       unsubLabs();
     };
+    // Membersihkan semua listener Firestore saat komponen dilepas atau lab berubah
   }, [assignedLabIds]);
 
   const scopedLabs = useMemo(
     () => labs.filter((l) => assignedLabIds.includes(l.id)),
     [labs, assignedLabIds]
   );
+  // Menyaring daftar lab agar hanya menampilkan lab yang diampu asisten
 
   const sessionById = useMemo(
     () => new Map(sessions.map((s) => [s.id, s])),
     [sessions]
   );
+  // Membuat peta pencarian cepat sesi praktikum berdasarkan ID sesi
 
   const scopedRequests = useMemo(() => {
+    // Menyaring permohonan izin agar hanya mencakup sesi pada lab yang diampu
     if (assignedLabIds.length === 0) return [];
     if (!sessionsLoaded) return [];
     return requests.filter((r) => sessionById.has(r.sessionId));
@@ -107,20 +139,25 @@ export default function ModerasiIzinScreen() {
 
   // Filter permohonan sesuai tab status, kelas, dan lab
   const filteredRequests = useMemo(() => {
+    // Menerapkan filter status, laboratorium, dan kelas pada permohonan izin
     return scopedRequests.filter((r) => {
       if (activeFilter !== 'semua' && r.status !== activeFilter) return false;
+      // Menyaring berdasarkan status permohonan izin
       const sess = sessionById.get(r.sessionId);
       if (labFilter !== 'semua' && sess?.labId !== labFilter) return false;
+      // Menyaring berdasarkan laboratorium asal sesi
       if (classFilter !== 'semua') {
         const cls = normalizeClassCode(r.studentClass || sess?.kelas);
         if (cls !== classFilter) return false;
       }
+      // Menyaring berdasarkan kelas mahasiswa atau kelas sesi
       return true;
     });
   }, [scopedRequests, activeFilter, labFilter, classFilter, sessionById]);
 
   // Statistik Ringkasan Metrik
   const stats = useMemo(() => {
+    // Menghitung jumlah total, menunggu, disetujui, dan ditolak untuk kartu metrik
     const total = scopedRequests.length;
     const menunggu = scopedRequests.filter((r) => r.status === 'menunggu').length;
     const disetujui = scopedRequests.filter((r) => r.status === 'disetujui').length;
@@ -130,10 +167,12 @@ export default function ModerasiIzinScreen() {
 
   // Handler Persetujuan
   const handleConfirmApprove = async () => {
+    // Memproses persetujuan permohonan izin ke Firestore
     if (!approveTarget) return;
 
     setIsProcessing(true);
     setActionError(null);
+    // Mengaktifkan indikator proses dan mereset pesan galat sebelumnya
     try {
       await reviewLeaveRequest(
         approveTarget.id,
@@ -142,28 +181,35 @@ export default function ModerasiIzinScreen() {
         reviewerUid,
         reviewerName
       );
+      // Menyimpan keputusan persetujuan izin beserta identitas peninjau
       setApproveTarget(null);
+      // Menutup modal konfirmasi setelah berhasil
     } catch (err) {
       setApproveTarget(null);
       setActionError(
         err instanceof Error ? err.message : 'Gagal menyetujui pengajuan izin.'
       );
+      // Menampilkan pesan galat jika proses persetujuan gagal
     } finally {
       setIsProcessing(false);
+      // Menghentikan indikator proses setelah selesai
     }
   };
 
   // Handler Penolakan
   const handleConfirmReject = async () => {
+    // Memvalidasi alasan lalu menyimpan keputusan penolakan izin ke Firestore
     if (!rejectTarget) return;
 
     if (!rejectNotes.trim()) {
       setRejectError('Mohon isi catatan atau alasan penolakan izin.');
       return;
     }
+    // Memastikan asisten mengisi catatan alasan penolakan sebelum mengirim
 
     setIsProcessing(true);
     setRejectError(null);
+    // Mengaktifkan indikator proses dan menghapus pesan galat sebelumnya
 
     try {
       await reviewLeaveRequest(
@@ -173,28 +219,35 @@ export default function ModerasiIzinScreen() {
         reviewerUid,
         reviewerName
       );
+      // Menyimpan keputusan penolakan beserta catatan evaluasi ke Firestore
       setRejectTarget(null);
       setRejectNotes('');
+      // Menutup modal dan mengosongkan input catatan setelah berhasil
     } catch (err) {
       setRejectError(
         err instanceof Error ? err.message : 'Gagal menyimpan keputusan penolakan izin.'
       );
+      // Menampilkan pesan galat di dalam modal jika penyimpanan gagal
     } finally {
       setIsProcessing(false);
+      // Menghentikan indikator proses setelah selesai
     }
   };
 
   const renderHeader = () => (
     <View style={styles.header}>
+      {/* Bagian header layar moderasi berisi judul, info, metrik, dan filter */}
       <Text style={styles.headerTitle}>Moderasi Izin Praktikum</Text>
 
       {actionError ? (
         <View style={{ backgroundColor: '#FEE2E2', borderColor: '#FECACA', borderWidth: 1, borderRadius: 12, padding: 12 }}>
+          {/* Banner pesan galat ketika aksi persetujuan izin gagal */}
           <Text style={{ fontSize: 12.5, fontWeight: '700', color: '#B91C1C' }}>{actionError}</Text>
         </View>
       ) : null}
 
       <View style={styles.hitlBanner}>
+        {/* Banner informasi kebijakan dampak izin yang disetujui pada rekap */}
         <View style={styles.hitlTextWrap}>
           <Text style={styles.hitlDesc}>
             Izin yang disetujui dicatat sebagai tidak hadir dengan izin dan bebas denda keterlambatan.
@@ -204,6 +257,7 @@ export default function ModerasiIzinScreen() {
 
       {/* Grid Metrik Ringkasan */}
       <View style={styles.metricsGrid}>
+        {/* Kartu ringkasan jumlah total, menunggu, disetujui, dan ditolak */}
         <View style={styles.metricCard}>
           <Text style={styles.metricVal}>{stats.total}</Text>
           <Text style={styles.metricLbl}>Total Permohonan</Text>
@@ -244,6 +298,7 @@ export default function ModerasiIzinScreen() {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filterRow}>
+        {/* Baris chip filter horizontal untuk status permohonan izin */}
         {(
           [
             { key: 'semua', label: `Semua (${stats.total})` },
@@ -278,6 +333,7 @@ export default function ModerasiIzinScreen() {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filterRow}>
+        {/* Baris chip filter horizontal untuk memilih kelas praktikan */}
         {(
           [
             { key: 'semua', label: 'Semua Kelas' },
@@ -305,6 +361,7 @@ export default function ModerasiIzinScreen() {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterRow}>
+          {/* Baris chip filter horizontal untuk memilih laboratorium yang diampu */}
           <Pressable
             accessibilityRole="button"
             onPress={() => setLabFilter('semua')}
@@ -342,6 +399,7 @@ export default function ModerasiIzinScreen() {
 
   return (
     <View style={styles.container}>
+      {/* Kontainer utama layar moderasi izin */}
       <FlatList
         data={filteredRequests}
         extraData={`${activeFilter}:${classFilter}:${labFilter}`}
@@ -374,6 +432,7 @@ export default function ModerasiIzinScreen() {
           />
         }
       />
+      {/* Daftar kartu permohonan izin beserta tombol aksi setujui atau tolak */}
 
       {/* Modal Dialog Konfirmasi Persetujuan */}
       <ConfirmationModal
@@ -387,6 +446,7 @@ export default function ModerasiIzinScreen() {
         onConfirm={handleConfirmApprove}
         onCancel={() => setApproveTarget(null)}
       />
+      {/* Modal konfirmasi sebelum menyetujui permohonan izin praktikan */}
 
       {/* Modal Dialog Konfirmasi Penolakan dengan Input Catatan */}
       <ConfirmationModal
@@ -402,7 +462,9 @@ export default function ModerasiIzinScreen() {
           setRejectTarget(null);
           setRejectError(null);
         }}>
+        {/* Modal konfirmasi penolakan izin disertai kolom alasan */}
         <View style={styles.modalInputGroup}>
+          {/* Grup input teks alasan penolakan dan pesan validasi */}
           <TextInput
             multiline
             numberOfLines={3}
@@ -425,6 +487,7 @@ export default function ModerasiIzinScreen() {
 }
 
 const styles = StyleSheet.create({
+  // Definisi gaya visual untuk layar moderasi izin praktikum
   container: {
     flex: 1,
     backgroundColor: '#F8FAFC',

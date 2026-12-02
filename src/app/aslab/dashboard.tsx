@@ -129,6 +129,46 @@ export default function AslabDashboardScreen() {
           onResetToday={() => setAnchorDate(new Date())}
         />
 
+        {/* Ringkasan Aktivitas Sesuai Periode Terpilih */}
+        {!loading ? (
+          <View style={styles.periodSummaryCard}>
+            <View style={styles.periodSummaryHeader}>
+              <Text style={styles.periodSummaryTitle}>Ringkasan Periode</Text>
+              <View style={styles.periodSummaryPill}>
+                <Text style={styles.periodSummaryPillText}>{snapshot.range.label}</Text>
+              </View>
+            </View>
+            <View style={styles.periodSummaryGrid}>
+              <View style={styles.periodStatItem}>
+                <Text style={[styles.periodStatVal, { color: Colors.aslabPrimary }]}>
+                  {snapshot.periodSummary.totalSessions}
+                </Text>
+                <Text style={styles.periodStatLbl}>Total Sesi</Text>
+              </View>
+              <View style={styles.periodStatItem}>
+                <Text style={[styles.periodStatVal, { color: '#16A34A' }]}>
+                  {snapshot.periodSummary.completedCount}
+                </Text>
+                <Text style={styles.periodStatLbl}>Selesai</Text>
+              </View>
+              <View style={styles.periodStatItem}>
+                <Text style={[styles.periodStatVal, { color: '#0F172A' }]}>
+                  {snapshot.periodSummary.presentCount}
+                </Text>
+                <Text style={styles.periodStatLbl}>Presensi Hadir</Text>
+              </View>
+              <View style={styles.periodStatItem}>
+                <Text
+                  style={[styles.periodStatVal, { color: '#15803D', fontSize: 14 }]}
+                  numberOfLines={1}>
+                  {formatRupiah(snapshot.financeSummary.paidAmount)}
+                </Text>
+                <Text style={styles.periodStatLbl}>Denda Lunas</Text>
+              </View>
+            </View>
+          </View>
+        ) : null}
+
         {/* Skeleton saat pemuatan awal */}
         {loading ? (
           <View style={styles.skeletonGroup}>
@@ -141,7 +181,9 @@ export default function AslabDashboardScreen() {
             <View style={styles.sectionBlock}>
               <View style={styles.sectionHeader}>
                 <Text style={styles.sectionTitle}>Status Kegiatan per Laboratorium</Text>
-                <Text style={styles.sectionCount}>{snapshot.labStatuses.length} Lab</Text>
+                <Text style={styles.sectionCount}>
+                  {snapshot.labStatuses.filter((l) => l.periodSessionCount > 0).length}/{snapshot.labStatuses.length} Lab Aktif
+                </Text>
               </View>
               {snapshot.labStatuses.length === 0 ? (
                 <EmptyState
@@ -160,7 +202,7 @@ export default function AslabDashboardScreen() {
             {/* Bagian 2: Jadwal Berlangsung & Akan Datang */}
             <View style={styles.sectionBlock}>
               <View style={styles.sectionHeader}>
-                <Text style={styles.sectionTitle}>Jadwal Berlangsung & Akan Datang</Text>
+                <Text style={styles.sectionTitle}>Jadwal pada {snapshot.range.label}</Text>
                 <Pressable
                   accessibilityRole="button"
                   onPress={() => router.push('/aslab/jadwal' as Href)}
@@ -173,8 +215,8 @@ export default function AslabDashboardScreen() {
               <Text style={styles.subSectionLabel}>Sedang Berlangsung ({snapshot.ongoingSessions.length})</Text>
               {snapshot.ongoingSessions.length === 0 ? (
                 <EmptyState
-                  title="Tidak Ada Sesi Sedang Berlangsung"
-                  message="Belum ada sesi berstatus dibuka saat ini."
+                  title="Tidak Ada Sesi Berlangsung pada Periode Ini"
+                  message={`Belum ada sesi berstatus dibuka pada rentang ${snapshot.range.label}.`}
                 />
               ) : (
                 <View style={styles.cardList}>
@@ -201,12 +243,12 @@ export default function AslabDashboardScreen() {
 
               {/* Akan Datang */}
               <Text style={[styles.subSectionLabel, { marginTop: 8 }]}>
-                Akan Datang ({snapshot.upcomingSessions.length})
+                Terjadwal / Belum Dibuka ({snapshot.upcomingSessions.length})
               </Text>
               {snapshot.upcomingSessions.length === 0 ? (
                 <EmptyState
-                  title="Tidak Ada Jadwal Akan Datang"
-                  message="Tambahkan jadwal sesi praktikum baru pada menu Jadwal."
+                  title="Tidak Ada Jadwal Terjadwal pada Periode Ini"
+                  message={`Tidak ada sesi terjadwal (belum dibuka) pada rentang ${snapshot.range.label}.`}
                 />
               ) : (
                 <View style={styles.cardList}>
@@ -489,6 +531,65 @@ const styles = StyleSheet.create({
   },
   skeletonGroup: {
     gap: 12,
+  },
+  periodSummaryCard: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: Colors.aslabBorder,
+    padding: 14,
+    gap: 10,
+  },
+  periodSummaryHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  periodSummaryTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  periodSummaryPill: {
+    backgroundColor: Colors.aslabTint,
+    borderColor: Colors.aslabBorder,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 20,
+  },
+  periodSummaryPillText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: Colors.aslabPrimary,
+  },
+  periodSummaryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  periodStatItem: {
+    flex: 1,
+    minWidth: 74,
+    backgroundColor: '#F8FAFC',
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingVertical: 8,
+    paddingHorizontal: 10,
+    gap: 2,
+  },
+  periodStatVal: {
+    fontSize: 16,
+    fontWeight: '900',
+    color: '#0F172A',
+  },
+  periodStatLbl: {
+    fontSize: 10.5,
+    fontWeight: '600',
+    color: '#64748B',
   },
   skeletonCard: {
     height: 120,

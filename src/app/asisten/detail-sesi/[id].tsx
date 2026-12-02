@@ -10,6 +10,7 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+// Mengimpor navigasi Expo Router, hooks React, komponen UI React Native, dan safe area insets
 
 import {
   AttendanceRoster,
@@ -39,30 +40,49 @@ import {
 } from '@/types/praktikum';
 import { buildSessionQrPayload } from '@/utils/qr-payload';
 import { formatWib } from '@/utils/wib';
+// Mengimpor komponen roster/QR/modal, konteks autentikasi, layanan Firestore, tipe data, serta utilitas QR dan waktu WIB
 
 type ModalAction = 'buka' | 'tutup' | 'buka-kembali';
+// Tipe aksi konfirmasi status sesi pada modal (buka, tutup, atau buka kembali)
 
 export default function DetailSesiAsprakScreen() {
+  // Mendeklarasikan layar detail pelaksanaan sesi praktikum dan roster presensi untuk Asprak
   const insets = useSafeAreaInsets();
+  // Mengambil jarak safe area layar untuk padding bagian atas
   const { userDoc } = useAuth();
+  // Mengambil data profil Asprak yang sedang login
   const { id } = useLocalSearchParams<{ id: string }>();
+  // Mengambil parameter dinamis ID sesi dari URL rute
   const sessionId = Array.isArray(id) ? id[0] : id;
+  // Menormalkan ID sesi agar selalu berbentuk string tunggal
 
   const [sesi, setSesi] = useState<SessionDocument | null>(null);
+  // Menyimpan dokumen detail sesi praktikum yang sedang dibuka
   const [labs, setLabs] = useState<LabLocationDocument[]>([]);
+  // Menyimpan daftar laboratorium untuk mencocokkan informasi ruang dan radius
   const [loadingSession, setLoadingSession] = useState(Boolean(sessionId));
+  // Menandakan status pemuatan awal detail sesi dari Firestore
   const [presensiSesi, setPresensiSesi] = useState<AttendanceDocument[]>([]);
+  // Menyimpan daftar presensi mahasiswa khusus pada sesi ini
   const [praktikanUsers, setPraktikanUsers] = useState<UserDocument[]>([]);
+  // Menyimpan daftar akun pengguna praktikan terdaftar dari koleksi users
   const [labMembers, setLabMembers] = useState<LabMemberDocument[]>([]);
+  // Menyimpan daftar anggota lab hasil impor dari koleksi lab_members
   const [sessionLeaves, setSessionLeaves] = useState<LeaveRequestDocument[]>([]);
+  // Menyimpan daftar pengajuan izin yang terkait dengan sesi ini
   const [showQrCode, setShowQrCode] = useState(false);
+  // Mengontrol tampilan tampil/sembunyi QR Code presensi sesi
 
   const [modalAction, setModalAction] = useState<ModalAction | null>(null);
+  // Menyimpan jenis aksi sesi yang sedang menunggu konfirmasi pada modal
   const [actionLoading, setActionLoading] = useState(false);
+  // Menandakan apakah proses pembaruan status sesi sedang berjalan
   const [feedbackMessage, setFeedbackMessage] = useState<string | null>(null);
+  // Menyimpan pesan umpan balik hasil aksi (buka/tutup sesi atau presensi manual)
 
   useEffect(() => {
     if (!sessionId) return;
+    // Menghentikan inisialisasi listener jika ID sesi tidak tersedia
 
     const unsubSession = subscribeSessionById(
       sessionId,
@@ -72,23 +92,28 @@ export default function DetailSesiAsprakScreen() {
       },
       () => setLoadingSession(false)
     );
+    // Berlangganan real-time perubahan dokumen sesi berdasarkan sessionId
 
     const unsubLabs = subscribeLabs(
       (items) => setLabs(items.length > 0 ? items : buildFallbackDefaultLabs()),
       () => setLabs(buildFallbackDefaultLabs())
     );
+    // Berlangganan real-time data laboratorium dengan fallback default bila kosong
 
     const unsubAttendances = subscribeSessionAttendances(sessionId, (items) => {
       setPresensiSesi(items);
     });
+    // Berlangganan real-time catatan presensi mahasiswa untuk sesi ini
 
     const unsubStudents = subscribePraktikanUsers((students) => {
       setPraktikanUsers(students);
     });
+    // Berlangganan real-time daftar akun praktikan aktif
 
     const unsubLeaves = subscribeLeaveRequests((leaves) => {
       setSessionLeaves(leaves.filter((l) => l.sessionId === sessionId));
     });
+    // Berlangganan real-time pengajuan izin dan menyaringnya khusus untuk sesi ini
 
     return () => {
       unsubSession();
@@ -97,15 +122,18 @@ export default function DetailSesiAsprakScreen() {
       unsubStudents();
       unsubLeaves();
     };
+    // Membersihkan semua listener Firestore saat komponen dibongkar atau sessionId berubah
   }, [sessionId]);
 
   const rawLabIds = userDoc?.labIds;
   const rawLabId = userDoc?.labId;
+  // Mengambil daftar ID lab yang ditugaskan kepada Asprak
   const assignedLabIds = useMemo(() => {
     if (rawLabIds && rawLabIds.length > 0) return rawLabIds;
     if (rawLabId) return [rawLabId];
     return [];
   }, [rawLabIds, rawLabId]);
+  // Menormalkan daftar ID laboratorium Asprak menjadi array
 
   useEffect(() => {
     return subscribePraktikanMembersByLabIds(
@@ -113,6 +141,7 @@ export default function DetailSesiAsprakScreen() {
       (items) => setLabMembers(items),
       () => setLabMembers([])
     );
+    // Berlangganan real-time data anggota lab praktikan berdasarkan lab yang diampu
   }, [assignedLabIds]);
 
   const isOutOfScope = useMemo(() => {
@@ -121,16 +150,19 @@ export default function DetailSesiAsprakScreen() {
     if (sesi.labId && !assignedLabIds.includes(sesi.labId)) return true;
     return false;
   }, [sesi, assignedLabIds]);
+  // Memeriksa apakah sesi ini berada di luar cakupan laboratorium yang diampu Asprak
 
   const mahasiswaKelas = useMemo(() => {
     if (!sesi) return [];
     const kodeKelas = normalizeClassCode(sesi.kelas);
+    // Menormalkan kode kelas sesi agar pencocokan kelas konsisten
 
     // Gabungkan /users dan /lab_members agar praktikan hasil impor yang belum login tetap masuk roster
     const mergedByKey = new Map<
       string,
       { uid: string; nama: string; nim: string; kelas: string; labId?: string; emailLower: string }
     >();
+    // Peta deduplikasi untuk menggabungkan data praktikan dari akun terdaftar dan anggota lab
 
     praktikanUsers.forEach((p) => {
       if (sesi.labId && p.labId !== sesi.labId) return;
@@ -145,6 +177,7 @@ export default function DetailSesiAsprakScreen() {
         emailLower,
       });
     });
+    // Memasukkan praktikan terdaftar yang cocok dengan lab dan kelas sesi ke dalam peta roster
 
     const linkedEmails = new Set<string>();
     const linkedNims = new Set<string>();
@@ -152,6 +185,7 @@ export default function DetailSesiAsprakScreen() {
       if (entry.emailLower) linkedEmails.add(entry.emailLower);
       if (entry.nim && entry.nim !== '-') linkedNims.add(entry.nim);
     });
+    // Mencatat email dan NIM yang sudah masuk agar tidak terjadi duplikasi saat menggabungkan labMembers
 
     labMembers.forEach((m) => {
       if (sesi.labId && m.labId !== sesi.labId) return;
@@ -173,8 +207,10 @@ export default function DetailSesiAsprakScreen() {
         emailLower,
       });
     });
+    // Menambahkan praktikan dari lab_members yang belum terhubung ke akun users
 
     return Array.from(mergedByKey.values()).sort((a, b) => a.nama.localeCompare(b.nama));
+    // Mengembalikan daftar mahasiswa gabungan yang diurutkan berdasarkan nama secara alfabetis
   }, [sesi, praktikanUsers, labMembers]);
 
   const rosterRows = useMemo<AttendanceRosterRow[]>(() => {
@@ -182,11 +218,13 @@ export default function DetailSesiAsprakScreen() {
     presensiSesi.forEach((rec) => {
       attendanceMap.set(rec.studentId, rec);
     });
+    // Memetakan catatan presensi berdasarkan studentId untuk pencocokan cepat
 
     const leaveMap = new Map<string, LeaveRequestDocument>();
     sessionLeaves.forEach((l) => {
       leaveMap.set(l.studentId, l);
     });
+    // Memetakan pengajuan izin berdasarkan studentId
 
     const rows: AttendanceRosterRow[] = mahasiswaKelas.map((p) => {
       const record = attendanceMap.get(p.uid);
@@ -199,6 +237,7 @@ export default function DetailSesiAsprakScreen() {
         : leave?.status === 'disetujui'
         ? 'izin'
         : undefined;
+      // Menentukan status kehadiran efektif berdasarkan catatan presensi atau izin yang disetujui
 
       return {
         id: p.uid,
@@ -214,6 +253,7 @@ export default function DetailSesiAsprakScreen() {
         aiCategory: leave?.aiClassification?.category,
       };
     });
+    // Menyusun baris roster kehadiran untuk setiap mahasiswa di kelas
 
     attendanceMap.forEach((rec) => {
       const leave = leaveMap.get(rec.studentId);
@@ -231,6 +271,7 @@ export default function DetailSesiAsprakScreen() {
         aiCategory: leave?.aiClassification?.category,
       });
     });
+    // Menambahkan presensi yang tidak terdaftar di roster kelas ke bagian atas daftar agar tetap terlihat
 
     return rows;
   }, [mahasiswaKelas, presensiSesi, sessionLeaves]);
@@ -239,10 +280,14 @@ export default function DetailSesiAsprakScreen() {
   const totalPresent = rosterRows.filter(
     (r) => r.attendanceStatus === 'hadir' || r.attendanceStatus === 'terlambat'
   ).length;
+  // Menghitung jumlah mahasiswa dengan status hadir atau terlambat
   const totalIzinMenunggu = sessionLeaves.filter((l) => l.status === 'menunggu').length;
+  // Menghitung jumlah pengajuan izin yang masih menunggu persetujuan pada sesi ini
   const totalMahasiswa = rosterRows.length;
+  // Menghitung total mahasiswa dalam roster sesi
   const persentaseHadir =
     totalMahasiswa > 0 ? Math.round((totalPresent / totalMahasiswa) * 100) : 0;
+  // Menghitung persentase tingkat kehadiran mahasiswa pada sesi ini
 
   const linkedLab = useMemo(() => {
     if (!sesi) return null;
@@ -259,6 +304,7 @@ export default function DetailSesiAsprakScreen() {
       ) ?? null
     );
   }, [sesi, labs]);
+  // Mencari dokumen laboratorium yang terhubung dengan sesi berdasarkan ID, nama, atau kode ruang
 
   const handleBack = () => {
     if (router.canGoBack()) {
@@ -266,6 +312,7 @@ export default function DetailSesiAsprakScreen() {
     } else {
       router.replace('/asisten/jadwal');
     }
+    // Kembali ke halaman sebelumnya atau langsung ke daftar jadwal Asprak jika riwayat kosong
   };
 
   const handleManualAttend = async (row: AttendanceRosterRow, note: string) => {
@@ -279,28 +326,34 @@ export default function DetailSesiAsprakScreen() {
       asprakUid: userDoc.uid,
       note,
     });
+    // Mencatat presensi manual mahasiswa ke Firestore oleh Asprak beserta catatannya
     setFeedbackMessage(`Presensi manual untuk ${row.nama} berhasil dicatat sebagai Hadir.`);
+    // Menampilkan notifikasi keberhasilan pencatatan presensi manual
   };
 
   const handleEksekusiAksi = async () => {
     if (!modalAction || !sesi) return;
 
     setActionLoading(true);
+    // Mengaktifkan status loading selama permintaan perubahan status sesi diproses
     try {
       if (modalAction === 'buka') {
         await updateSessionStatus(sesi.id, 'dibuka');
+        // Memperbarui status sesi menjadi dibuka di Firestore
         setModalAction(null);
         setFeedbackMessage(
           'Sesi berhasil dibuka. Praktikan kini dapat melakukan presensi kehadiran.'
         );
       } else if (modalAction === 'tutup') {
         await updateSessionStatus(sesi.id, 'ditutup');
+        // Memperbarui status sesi menjadi ditutup di Firestore
         setModalAction(null);
         setFeedbackMessage(
           'Sesi berhasil ditutup. Pencatatan presensi praktikan resmi diakhiri.'
         );
       } else if (modalAction === 'buka-kembali') {
         await updateSessionStatus(sesi.id, 'dibuka');
+        // Membuka kembali sesi yang sebelumnya ditutup untuk presensi susulan
         setModalAction(null);
         setFeedbackMessage(
           'Sesi berhasil dibuka kembali. Waktu mulai pertama sesi tetap dipertahankan.'
@@ -311,14 +364,18 @@ export default function DetailSesiAsprakScreen() {
       setFeedbackMessage(
         err instanceof Error ? err.message : 'Gagal memproses aksi sesi di Firestore.'
       );
+      // Menangkap kesalahan pembaruan Firestore dan menampilkannya pada modal umpan balik
     } finally {
       setActionLoading(false);
+      // Mematikan status loading setelah proses aksi selesai
     }
   };
 
   if (loadingSession) {
+    // Menampilkan layar loading saat detail sesi dan roster masih dimuat
     return (
       <View style={styles.loadingScreen}>
+        {/* Wadah utama layar loading detail sesi */}
         <ActivityIndicator size="large" color="#0D9488" />
         <Text style={styles.loadingText}>Memuat detail sesi & roster real-time...</Text>
       </View>
@@ -326,9 +383,12 @@ export default function DetailSesiAsprakScreen() {
   }
 
   if (!sesi) {
+    // Menampilkan tampilan kosong apabila dokumen sesi tidak ditemukan di Firestore
     return (
       <View style={styles.container}>
+        {/* Wadah layar ketika sesi tidak ditemukan */}
         <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 12) }]}>
+          {/* Bar atas berisi tombol kembali ke jadwal */}
           <Pressable
             style={styles.backButton}
             onPress={handleBack}
@@ -345,14 +405,18 @@ export default function DetailSesiAsprakScreen() {
           onAction={handleBack}
           accentColor="#0D9488"
         />
+        {/* Komponen status kosong dengan tombol kembali ke halaman jadwal */}
       </View>
     );
   }
 
   if (isOutOfScope) {
+    // Menampilkan pembatasan akses jika sesi bukan milik laboratorium yang diampu Asprak
     return (
       <View style={styles.container}>
+        {/* Wadah layar pembatasan akses laboratorium */}
         <View style={[styles.topBar, { paddingTop: Math.max(insets.top, 12) }]}>
+          {/* Bar atas berisi tombol kembali ke jadwal */}
           <Pressable
             style={styles.backButton}
             onPress={handleBack}
@@ -369,24 +433,30 @@ export default function DetailSesiAsprakScreen() {
           onAction={() => router.replace('/asisten/jadwal')}
           accentColor="#0D9488"
         />
+        {/* Komponen informasi pembatasan akses lab dengan tombol kembali */}
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
+      {/* Wadah utama halaman detail sesi praktikum Asprak */}
       <ScrollView contentContainerStyle={styles.scrollContent}>
+        {/* Kontainer gulir utama untuk seluruh informasi sesi, kontrol, dan roster */}
         <View style={styles.contentWrap}>
+          {/* Pembungkus konten dengan lebar maksimal agar rapi di layar besar */}
           <Pressable
             style={styles.backButton}
             onPress={handleBack}
             hitSlop={8}
             accessibilityRole="button"
             accessibilityLabel="Kembali ke Jadwal Praktikum">
+            {/* Tombol navigasi kembali ke daftar jadwal praktikum */}
             <Text style={styles.backButtonText}>← Kembali ke Jadwal Praktikum</Text>
           </Pressable>
 
           <View style={styles.pageHeader}>
+            {/* Header judul dan deskripsi singkat halaman pelaksanaan sesi */}
             <Text style={styles.pageTitle}>Pelaksanaan Sesi Praktikum</Text>
             <Text style={styles.pageSubtitle}>
               Buka sesi saat praktikum dimulai, pantau presensi mahasiswa real-time, dan tutup sesi setelah selesai.
@@ -394,7 +464,9 @@ export default function DetailSesiAsprakScreen() {
           </View>
 
           <View style={styles.card}>
+            {/* Kartu informasi utama sesi praktikum, jadwal, ruang, dan progres kehadiran */}
             <View style={styles.cardHeader}>
+              {/* Bagian atas kartu berisi nama praktikum, chip kelas, dan lencana status */}
               <View style={styles.cardTitleWrap}>
                 <Text style={styles.praktikumTitle}>{sesi.praktikum}</Text>
                 <View style={styles.kelasChip}>
@@ -406,6 +478,7 @@ export default function DetailSesiAsprakScreen() {
 
             {sesi.materi ? (
               <View style={styles.materiBox}>
+                {/* Kotak tampilan materi praktikum bila tersedia */}
                 <Text style={styles.materiLabel}>Materi Praktikum:</Text>
                 <Text style={styles.materiContent}>{sesi.materi}</Text>
               </View>
@@ -414,6 +487,7 @@ export default function DetailSesiAsprakScreen() {
             <View style={styles.divider} />
 
             <View style={styles.grid}>
+              {/* Grid rincian tanggal, waktu, ruang geofencing, kehadiran, dan waktu dibuka */}
               <View style={styles.gridItem}>
                 <Text style={styles.gridLabel}>Tanggal</Text>
                 <Text style={styles.gridValue}>{sesi.tanggal}</Text>
@@ -454,6 +528,7 @@ export default function DetailSesiAsprakScreen() {
             </View>
 
             <View style={styles.progressContainer}>
+              {/* Bilah progres visual persentase kehadiran mahasiswa */}
               <View style={styles.progressBarBackground}>
                 <View
                   style={[
@@ -467,6 +542,7 @@ export default function DetailSesiAsprakScreen() {
 
           {sesi.kodeSesi && sesi.status === 'dibuka' ? (
             <View style={styles.codeCard}>
+              {/* Kartu 4 digit kode presensi dan QR Code yang tampil saat sesi dibuka */}
               <View style={styles.codeHeaderRow}>
                 <View style={styles.codeBadge}>
                   <Text style={styles.codeBadgeText}>KODE & QR PRESENSI SESI</Text>
@@ -476,6 +552,7 @@ export default function DetailSesiAsprakScreen() {
                 </Text>
               </View>
               <View style={styles.codeBoxRow}>
+                {/* Baris kotak digit kode presensi sesi */}
                 {sesi.kodeSesi.split('').map((char, index) => (
                   <View key={index} style={styles.codeCell}>
                     <Text style={styles.codeDigit}>{char}</Text>
@@ -490,6 +567,7 @@ export default function DetailSesiAsprakScreen() {
                   styles.qrToggleBtn,
                   pressed && styles.buttonPressed,
                 ]}>
+                {/* Tombol untuk menampilkan atau menyembunyikan QR Code presensi */}
                 <Text style={styles.qrToggleBtnText}>
                   {showQrCode ? 'Sembunyikan QR Code Sesi' : 'Tampilkan QR Code Presensi'}
                 </Text>
@@ -497,6 +575,7 @@ export default function DetailSesiAsprakScreen() {
 
               {showQrCode ? (
                 <View style={styles.qrDisplayWrap}>
+                  {/* Wadah tampilan QR Code sesi yang dapat dipindai praktikan */}
                   <SessionQRCode
                     value={sesi.qrPayload || buildSessionQrPayload(sesi.id, sesi.kodeSesi)}
                     size={184}
@@ -511,10 +590,12 @@ export default function DetailSesiAsprakScreen() {
 
           {/* Kontrol Buka / Tutup Sesi Asprak */}
           <View style={styles.card}>
+            {/* Kartu panel kontrol untuk membuka, menutup, atau membuka kembali sesi */}
             <Text style={styles.sectionHeader}>Kontrol Sesi Praktikum</Text>
 
             {sesi.status === 'belum-dibuka' ? (
               <View style={styles.actionNoticeBox}>
+                {/* Tampilan aksi saat sesi belum dibuka */}
                 <View style={styles.actionNoticeInfo}>
                   <Text style={styles.actionNoticeTitle}>Sesi Belum Dimulai</Text>
                   <Text style={styles.actionNoticeSubtitle}>
@@ -533,6 +614,7 @@ export default function DetailSesiAsprakScreen() {
               </View>
             ) : sesi.status === 'dibuka' ? (
               <View style={styles.actionNoticeBox}>
+                {/* Tampilan aksi saat sesi sedang berlangsung */}
                 <View style={styles.actionNoticeInfo}>
                   <Text style={[styles.actionNoticeTitle, { color: '#15803D' }]}>
                     Sesi Sedang Berlangsung
@@ -553,6 +635,7 @@ export default function DetailSesiAsprakScreen() {
               </View>
             ) : (
               <View style={styles.actionNoticeBox}>
+                {/* Tampilan aksi saat sesi sudah ditutup dengan opsi buka kembali */}
                 <View style={styles.closedNoticeBox}>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.closedNoticeTitle}>Sesi Praktikum Telah Ditutup</Text>
@@ -580,6 +663,7 @@ export default function DetailSesiAsprakScreen() {
             totalIzinMenunggu={totalIzinMenunggu}
             onManualAttend={handleManualAttend}
           />
+          {/* Komponen daftar kehadiran praktikan lengkap dengan fitur presensi manual */}
         </View>
       </ScrollView>
 
@@ -612,6 +696,7 @@ export default function DetailSesiAsprakScreen() {
         onConfirm={handleEksekusiAksi}
         onCancel={() => !actionLoading && setModalAction(null)}
       />
+      {/* Modal konfirmasi sebelum membuka, menutup, atau membuka kembali sesi */}
 
       <ConfirmationModal
         visible={feedbackMessage !== null}
@@ -623,11 +708,13 @@ export default function DetailSesiAsprakScreen() {
         onConfirm={() => setFeedbackMessage(null)}
         onCancel={() => setFeedbackMessage(null)}
       />
+      {/* Modal informasi umpan balik hasil eksekusi aksi sesi atau presensi manual */}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Definisi gaya tampilan untuk detail sesi, kartu info, progres kehadiran, kode/QR, dan tombol kontrol
   loadingScreen: {
     flex: 1,
     backgroundColor: '#F8FAFC',

@@ -24,6 +24,7 @@ import {
   WibPeriodRange,
   getWibPeriodRange,
   parseWibDateTime,
+  toWibDateString,
 } from '@/utils/wib';
 import { clampRadiusMeter } from './lab-service';
 import { mapSessionSnapshot } from './session-service';
@@ -38,15 +39,18 @@ export interface DashboardRawData {
   payments: PaymentDocument[];
 }
 
-export type LabActivityState = 'berlangsung' | 'terjadwal' | 'idle';
+export type LabActivityState = 'berlangsung' | 'terjadwal' | 'selesai' | 'idle';
 
 export interface LabStatusCardItem {
   lab: LabLocationDocument;
   state: LabActivityState;
   praktikanCount: number;
   asprakCount: number;
+  periodSessionCount: number;
+  periodLabel: string;
   activeSession: SessionDocument | null;
   nextSession: SessionDocument | null;
+  lastClosedSession: SessionDocument | null;
   attendanceProgress?: {
     presentCount: number;
     totalCount: number;
@@ -81,6 +85,15 @@ export interface DashboardComputedSnapshot {
     totalPraktikan: number;
     totalAsprak: number;
     ongoingSessionsCount: number;
+  };
+  periodSummary: {
+    totalSessions: number;
+    ongoingCount: number;
+    upcomingCount: number;
+    completedCount: number;
+    presentCount: number;
+    lateCount: number;
+    excusedCount: number;
   };
   labStatuses: LabStatusCardItem[];
   ongoingSessions: SessionDocument[];
@@ -258,6 +271,20 @@ function getIsoMs(iso?: string): number | null {
   if (!iso) return null;
   const t = new Date(iso).getTime();
   return Number.isNaN(t) ? null : t;
+}
+
+function isSessionInRange(session: SessionDocument, range: WibPeriodRange): boolean {
+  const sessionDateStr = session.tanggal ? toWibDateString(session.tanggal) : '';
+  if (sessionDateStr) {
+    return sessionDateStr >= range.startDateStr && sessionDateStr <= range.endDateStr;
+  }
+  const refMs =
+    getSessionStartMs(session) ??
+    getIsoMs(session.openedAt) ??
+    getIsoMs(session.closedAt) ??
+    getIsoMs(session.createdAt);
+  if (refMs === null) return false;
+  return refMs >= range.startMs && refMs <= range.endMs;
 }
 
 function matchSessionToLab(session: SessionDocument, lab: LabLocationDocument): boolean {
@@ -442,7 +469,6 @@ export function buildDashboardSnapshot(
   anchorDate: Date
 ): DashboardComputedSnapshot {
   const range = getWibPeriodRange(period, anchorDate);
-  const nowMs = Date.now();
 
   const activeLabs = raw.labs.filter((l) => l.isActive);
   const activeLabIds = new Set(activeLabs.map((l) => l.id));
@@ -453,6 +479,9 @@ export function buildDashboardSnapshot(
       ? raw.sessions.filter((s) => !s.labId || activeLabIds.has(s.labId) || activeLabs.some((l) => matchSessionToLab(s, l)))
       : raw.sessions;
   const scopedSessionIds = new Set(scopedSessions.map((s) => s.id));
+
+  // Filter sesi yang berada dalam rentang periode terpilih (Hari / Minggu / Bulan)
+  const periodSessions = scopedSessions.filter((s) => isSessionInRange(s, range));
 
   // Hitung jumlah praktikan & asprak (prioritas /lab_members, fallback /users bila /lab_members belum diimpor)
   const scopedMembers =
@@ -490,15 +519,24 @@ export function buildDashboardSnapshot(
     attBySession.set(a.sessionId, list);
   });
 
-  // Status per laboratorium
+  // Status per laboratorium pada periode terpilih
   const labStatuses: LabStatusCardItem[] = activeLabs.map((lab) => {
-    const labSessions = scopedSessions.filter((s) => matchSessionToLab(s, lab));
-    const activeSession = labSessions.find((s) => s.status === 'dibuka') ?? null;
+    const labPeriodSessions = periodSessions.filter((s) => matchSessionToLab(s, lab));
+    const activeSession = labPeriodSessions.find((s) => s.status === 'dibuka') ?? null;
 
-    const scheduledSessions = labSessions
+    const scheduledSessions = labPeriodSessions
       .filter((s) => s.status === 'belum-dibuka')
       .sort((a, b) => (getSessionStartMs(a) ?? Number.MAX_SAFE_INTEGER) - (getSessionStartMs(b) ?? Number.MAX_SAFE_INTEGER));
     const nextSession = scheduledSessions[0] ?? null;
+
+    const closedSessions = labPeriodSessions
+      .filter((s) => s.status === 'ditutup')
+      .sort(
+        (a, b) =>
+          (getIsoMs(b.closedAt) ?? getSessionStartMs(b) ?? 0) -
+          (getIsoMs(a.closedAt) ?? getSessionStartMs(a) ?? 0)
+      );
+    const lastClosedSession = closedSessions[0] ?? null;
 
     const labPraktikanCount =
       memberPraktikan.length > 0
@@ -519,8 +557,9 @@ export function buildDashboardSnapshot(
         : userAsprak.filter((u) => u.labIds?.includes(lab.id)).length;
 
     let attendanceProgress: LabStatusCardItem['attendanceProgress'];
-    if (activeSession) {
-      const sessionAtts = attBySession.get(activeSession.id) ?? [];
+    const sessionForProgress = activeSession ?? (!nextSession ? lastClosedSession : null);
+    if (sessionForProgress) {
+      const sessionAtts = attBySession.get(sessionForProgress.id) ?? [];
       const presentCount = sessionAtts.filter(
         (a) => a.attendanceStatus !== 'izin'
       ).length;
@@ -536,6 +575,8 @@ export function buildDashboardSnapshot(
       ? 'berlangsung'
       : nextSession
       ? 'terjadwal'
+      : lastClosedSession
+      ? 'selesai'
       : 'idle';
 
     return {
@@ -543,36 +584,49 @@ export function buildDashboardSnapshot(
       state,
       praktikanCount: labPraktikanCount,
       asprakCount: labAsprakCount,
+      periodSessionCount: labPeriodSessions.length,
+      periodLabel: range.label,
       activeSession,
       nextSession,
+      lastClosedSession,
       attendanceProgress,
     };
   });
 
-  // Sesi berlangsung & akan datang
-  const ongoingSessions = scopedSessions
+  // Sesi berlangsung & akan datang pada periode terpilih
+  const allOngoingSessions = scopedSessions.filter((s) => s.status === 'dibuka');
+  const ongoingSessions = periodSessions
     .filter((s) => s.status === 'dibuka')
     .sort((a, b) => (getSessionStartMs(a) ?? 0) - (getSessionStartMs(b) ?? 0));
 
-  const allUpcoming = scopedSessions
+  const upcomingSessions = periodSessions
     .filter((s) => s.status === 'belum-dibuka')
     .sort((a, b) => (getSessionStartMs(a) ?? Number.MAX_SAFE_INTEGER) - (getSessionStartMs(b) ?? Number.MAX_SAFE_INTEGER));
-
-  const upcomingInPeriod = allUpcoming.filter((s) => {
-    const startMs = getSessionStartMs(s);
-    if (startMs === null) return false;
-    return startMs >= range.startMs && startMs <= range.endMs && startMs >= nowMs - 3600000;
-  });
-
-  const upcomingSessions =
-    upcomingInPeriod.length > 0 ? upcomingInPeriod : allUpcoming.slice(0, 5);
 
   // Riwayat kegiatan laboratorium (sesi ditutup pada periode terpilih)
   const closedInPeriod = scopedSessions.filter((s) => {
     if (s.status !== 'ditutup') return false;
-    const refMs = getIsoMs(s.closedAt) ?? getSessionStartMs(s) ?? getIsoMs(s.updatedAt);
-    if (refMs === null) return false;
-    return refMs >= range.startMs && refMs <= range.endMs;
+    if (isSessionInRange(s, range)) return true;
+    const closedMs = getIsoMs(s.closedAt);
+    return closedMs !== null && closedMs >= range.startMs && closedMs <= range.endMs;
+  });
+
+  // Ringkasan agregat kehadiran untuk seluruh sesi pada periode terpilih
+  let periodPresentCount = 0;
+  let periodLateCount = 0;
+  let periodExcusedCount = 0;
+  periodSessions.forEach((s) => {
+    const sessionAtts = attBySession.get(s.id) ?? [];
+    sessionAtts.forEach((a) => {
+      if (a.attendanceStatus === 'izin') {
+        periodExcusedCount += 1;
+      } else if (a.attendanceStatus === 'terlambat') {
+        periodPresentCount += 1;
+        periodLateCount += 1;
+      } else {
+        periodPresentCount += 1;
+      }
+    });
   });
 
   const activityHistory: SessionActivityHistoryItem[] = closedInPeriod
@@ -651,7 +705,16 @@ export function buildDashboardSnapshot(
       totalLabs: activeLabs.length,
       totalPraktikan: uniquePraktikanKeys.size,
       totalAsprak: uniqueAsprakKeys.size,
-      ongoingSessionsCount: ongoingSessions.length,
+      ongoingSessionsCount: allOngoingSessions.length,
+    },
+    periodSummary: {
+      totalSessions: periodSessions.length,
+      ongoingCount: ongoingSessions.length,
+      upcomingCount: upcomingSessions.length,
+      completedCount: closedInPeriod.length,
+      presentCount: periodPresentCount,
+      lateCount: periodLateCount,
+      excusedCount: periodExcusedCount,
     },
     labStatuses,
     ongoingSessions,

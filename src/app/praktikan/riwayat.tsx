@@ -12,6 +12,7 @@ import {
   Text,
   View,
 } from 'react-native';
+// Mengimpor router Expo, hook React, utilitas scroll header, serta komponen daftar, modal, dan tautan React Native.
 
 import { AICategoryBadge } from '@/components/ai-category-badge';
 import { EmptyState } from '@/components/empty-state';
@@ -25,40 +26,58 @@ import {
 } from '@/services/leave-service';
 import { subscribeSessions } from '@/services/session-service';
 import { AttendanceDocument, RiwayatItem, SessionDocument } from '@/types/praktikum';
+// Mengimpor komponen badge/empty state, context auth & praktikum, listener Firestore presensi/izin/sesi, dan tipe data.
 
 type ActiveTab = 'presensi' | 'izin';
+// Tipe tab aktif antara riwayat presensi dan daftar permohonan izin.
 
 export default function PraktikanRiwayatScreen() {
+  // Komponen layar riwayat kehadiran presensi dan status permohonan izin milik praktikan.
   const { user, userDoc } = useAuth();
+  // Mengambil data akun autentikasi dan dokumen profil praktikan aktif.
   const { currentPraktikan, getRiwayatPraktikan, sesiList: dummySesi } = usePraktikum();
+  // Mengambil data praktikan lokal, helper riwayat fallback, dan daftar sesi dummy.
 
   const studentId = userDoc?.uid || user?.uid || currentPraktikan?.id;
+  // Menentukan ID praktikan aktif dari Firestore, Firebase Auth, atau fallback lokal.
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('presensi');
+  // State untuk menyimpan tab aktif yang sedang ditampilkan ('presensi' atau 'izin').
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequestDocument[]>([]);
+  // State daftar permohonan izin milik praktikan secara real-time.
   const [firestoreAttendances, setFirestoreAttendances] = useState<AttendanceDocument[]>([]);
+  // State daftar catatan presensi milik praktikan dari Firestore.
   const [firestoreSessions, setFirestoreSessions] = useState<SessionDocument[]>([]);
+  // State daftar seluruh sesi praktikum dari Firestore untuk pencocokan jadwal.
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
+  // State penanda apakah listener sesi Firestore sudah selesai memuat data awal.
 
   // State Modal Detail Pop-up
   const [selectedLeaveModal, setSelectedLeaveModal] = useState<LeaveRequestDocument | null>(null);
+  // State untuk menyimpan item permohonan izin yang sedang dibuka pada modal detail.
   const [selectedPresensiModal, setSelectedPresensiModal] = useState<RiwayatItem | null>(null);
+  // State untuk menyimpan item riwayat presensi yang sedang dibuka pada modal detail.
 
   // Subscribe ke pengajuan izin praktikan, riwayat presensi, dan data sesi secara real-time
   useEffect(() => {
+    // Efek untuk berlangganan koleksi sesi, permohonan izin, dan presensi praktikan di Firestore.
     const unsubSessions = subscribeSessions(
       (items) => {
         setFirestoreSessions(items);
+        // Menyimpan daftar sesi praktikum terbaru.
         setSessionsLoaded(true);
+        // Menandai pemuatan data sesi selesai.
       },
       () => {
         setSessionsLoaded(true);
+        // Tetap menandai selesai muat jika listener sesi mengalami galat.
       }
     );
 
     if (!studentId) {
       return () => {
         unsubSessions();
+        // Menghentikan listener sesi jika studentId belum tersedia.
       };
     }
 
@@ -66,6 +85,7 @@ export default function PraktikanRiwayatScreen() {
       studentId,
       (data) => {
         setLeaveRequests(data);
+        // Memperbarui daftar permohonan izin praktikan secara real-time.
       },
       userDoc?.nim
     );
@@ -74,6 +94,7 @@ export default function PraktikanRiwayatScreen() {
       studentId,
       (items) => {
         setFirestoreAttendances(items);
+        // Memperbarui daftar kehadiran presensi praktikan secara real-time.
       }
     );
 
@@ -81,6 +102,7 @@ export default function PraktikanRiwayatScreen() {
       unsubSessions();
       unsubLeaves();
       unsubAttendances();
+      // Membersihkan seluruh listener Firestore saat komponen unmount atau dependensi berubah.
     };
   }, [studentId, userDoc?.nim]);
 
@@ -88,28 +110,40 @@ export default function PraktikanRiwayatScreen() {
     () => (user || sessionsLoaded ? firestoreSessions : dummySesi),
     [firestoreSessions, dummySesi, user, sessionsLoaded]
   );
+  // Menentukan daftar sesi utama dari Firestore atau fallback ke data dummy.
 
   const studentLabId = userDoc?.labId?.trim() || '';
+  // Mengambil ID laboratorium milik praktikan.
   const studentClassUpper = (userDoc?.kelas ?? '')
     .replace(/[^A-Za-z]/g, '')
     .slice(-1)
     .toUpperCase();
+  // Mengekstrak huruf kode kelas praktikan dalam huruf kapital untuk penyaringan sesi.
 
   const effectiveSessions = useMemo(() => {
+    // Menyaring sesi praktikum agar sesuai dengan lab dan kelas praktikan.
     if (userDoc && !studentLabId) return [];
+    // Mengembalikan kosong jika pengguna terdaftar belum memiliki labId.
     return allSessions.filter((s) => {
       const sLabId = 'labId' in s && s.labId ? String(s.labId).trim() : '';
+      // Mengambil ID lab milik sesi saat ini.
       if (studentLabId && sLabId !== studentLabId) return false;
+      // Menyaring keluar sesi dari lab yang berbeda.
       const sClass = s.kelas.replace(/[^A-Za-z]/g, '').slice(-1).toUpperCase();
+      // Mengekstrak kode kelas sesi.
       if (studentClassUpper && sClass && sClass !== studentClassUpper) return false;
+      // Menyaring keluar sesi dari kelas yang berbeda.
       return true;
+      // Menyertakan sesi yang sesuai cakupan praktikan.
     });
   }, [allSessions, studentLabId, studentClassUpper, userDoc]);
 
   const riwayatList: RiwayatItem[] = useMemo(() => {
+    // Menggabungkan data presensi Firestore dengan metadata sesi menjadi daftar RiwayatItem.
     if (user || firestoreAttendances.length > 0) {
       return firestoreAttendances.map((att) => {
         const sesi = allSessions.find((s) => s.id === att.sessionId);
+        // Mencari detail sesi praktikum yang berpasangan dengan catatan presensi.
         return {
           id: att.id,
           sesiId: att.sessionId,
@@ -120,34 +154,45 @@ export default function PraktikanRiwayatScreen() {
           fineId: att.fineId,
           sesi: sesi,
         } as RiwayatItem;
+        // Membentuk objek riwayat presensi terstruktur untuk dirender di daftar.
       });
     }
     if (currentPraktikan) {
       return getRiwayatPraktikan(currentPraktikan.id);
+      // Menggunakan data riwayat lokal jika pengguna tidak login dengan Firebase.
     }
     return [];
+    // Mengembalikan daftar kosong jika tidak ada sumber data presensi.
   }, [user, firestoreAttendances, allSessions, currentPraktikan, getRiwayatPraktikan]);
 
   const scopedSessions = effectiveSessions;
+  // Alias daftar sesi yang sudah tersaring untuk perhitungan statistik kehadiran.
 
   const totalHadir = riwayatList.filter((r) => r.attendanceStatus !== 'izin').length;
+  // Menghitung jumlah sesi yang benar-benar dihadiri (tidak termasuk status izin).
   const totalSesiTersedia = Math.max(scopedSessions.length, totalHadir);
+  // Menentukan pembagi total sesi agar tidak lebih kecil dari jumlah hadir.
   const persentase =
     totalSesiTersedia > 0
       ? Math.min(100, Math.round((totalHadir / totalSesiTersedia) * 100))
       : 0;
+  // Menghitung persentase keaktifan kehadiran praktikan dibatasi maksimal 100%.
 
   // Statistik Izin
   const leaveStats = useMemo(() => {
+    // Menghitung ringkasan jumlah permohonan izin berdasarkan status verifikasi.
     const total = leaveRequests.length;
     const menunggu = leaveRequests.filter((r) => r.status === 'menunggu').length;
     const disetujui = leaveRequests.filter((r) => r.status === 'disetujui').length;
     const ditolak = leaveRequests.filter((r) => r.status === 'ditolak').length;
     return { total, menunggu, disetujui, ditolak };
+    // Mengembalikan objek metrik total, menunggu, disetujui, dan ditolak.
   }, [leaveRequests]);
 
   const formatDate = (isoString?: string) => {
+    // Helper untuk memformat timestamp ISO menjadi format tanggal dan waktu lokal Indonesia.
     if (!isoString) return '-';
+    // Mengembalikan tanda strip jika string tanggal kosong.
     try {
       const d = new Date(isoString);
       return d.toLocaleDateString('id-ID', {
@@ -157,20 +202,25 @@ export default function PraktikanRiwayatScreen() {
         hour: '2-digit',
         minute: '2-digit',
       });
+      // Memformat objek Date ke format ringkas berbahasa Indonesia.
     } catch {
       return isoString;
+      // Mengembalikan string asli jika proses parsing tanggal gagal.
     }
   };
 
   // Render Kartu Presensi
   const renderPresensiItem = ({ item }: { item: RiwayatItem }) => {
+    // Fungsi render kartu untuk setiap item riwayat kehadiran presensi pada FlatList.
     return (
       <Pressable
         style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
         onPress={() => setSelectedPresensiModal(item)}
         accessibilityRole="button"
         accessibilityLabel={`Riwayat presensi ${item.sesi?.praktikum ?? 'Praktikum'}`}>
+        {/* Kartu interaktif yang membuka modal bukti kehadiran presensi saat ditekan. */}
         <View style={styles.cardHeader}>
+          {/* Baris judul praktikum, chip kelas, dan badge status kehadiran. */}
           <View style={styles.titleWrap}>
             <Text style={styles.praktikumTitle}>
               {item.sesi?.praktikum ?? 'Praktikum'}
@@ -193,6 +243,7 @@ export default function PraktikanRiwayatScreen() {
         <View style={styles.divider} />
 
         <View style={styles.detailsRow}>
+          {/* Baris informasi jadwal sesi praktikum. */}
           <View style={styles.detailItem}>
             <Text style={styles.detailLabel}>Jadwal Sesi:</Text>
             <Text style={styles.detailValue}>
@@ -209,6 +260,7 @@ export default function PraktikanRiwayatScreen() {
             item.attendanceStatus === 'izin' && styles.timestampContainerIzin,
             item.attendanceStatus === 'terlambat' && styles.timestampContainerLate,
           ]}>
+          {/* Kotak sorotan waktu presensi tercatat atau keterangan izin disetujui. */}
           <View style={{ flex: 1 }}>
             <Text
               style={[
@@ -238,9 +290,13 @@ export default function PraktikanRiwayatScreen() {
 
   // Render Kartu Permohonan Izin
   const renderLeaveItem = ({ item }: { item: LeaveRequestDocument }) => {
+    // Fungsi render kartu untuk setiap item permohonan izin pada FlatList.
     const isPending = item.status === 'menunggu';
+    // Penanda status permohonan izin masih menunggu verifikasi.
     const isApproved = item.status === 'disetujui';
+    // Penanda status permohonan izin telah disetujui.
     const isRejected = item.status === 'ditolak';
+    // Penanda status permohonan izin ditolak.
 
     return (
       <Pressable
@@ -248,7 +304,9 @@ export default function PraktikanRiwayatScreen() {
         onPress={() => setSelectedLeaveModal(item)}
         accessibilityRole="button"
         accessibilityLabel={`Buka detail pengajuan izin ${item.sessionName}`}>
+        {/* Kartu interaktif yang membuka modal detail permohonan izin saat ditekan. */}
         <View style={styles.cardHeader}>
+          {/* Baris judul sesi, kelas praktikan, dan pil status verifikasi izin. */}
           <View style={styles.titleWrap}>
             <Text style={styles.praktikumTitle} numberOfLines={2}>
               {item.sessionName}
@@ -282,6 +340,7 @@ export default function PraktikanRiwayatScreen() {
 
         {/* Alasan Tertulis */}
         <View style={styles.leaveReasonBox}>
+          {/* Kotak teks alasan pengajuan beserta tautan berkas pendukung jika tersedia. */}
           <Text style={styles.leaveReasonLabel}>Alasan Pengajuan:</Text>
           <Text style={styles.leaveReasonText}>{item.alasan}</Text>
 
@@ -301,6 +360,7 @@ export default function PraktikanRiwayatScreen() {
 
         {/* Badge Rekomendasi AI */}
         <View style={styles.aiBadgeRow}>
+          {/* Baris tampilan hasil kategori dan tingkat keyakinan klasifikasi AI. */}
           <Text style={styles.aiBadgeTitle}>Klasifikasi AI:</Text>
           <AICategoryBadge
             category={item.aiClassification.category}
@@ -320,6 +380,7 @@ export default function PraktikanRiwayatScreen() {
               styles.decisionBox,
               isApproved ? styles.decisionBoxApproved : styles.decisionBoxRejected,
             ]}>
+            {/* Kotak hasil keputusan dan catatan peninjauan dari asisten praktikum. */}
             <Text
               style={[
                 styles.decisionTitle,
@@ -352,11 +413,14 @@ export default function PraktikanRiwayatScreen() {
   };
 
   const renderHeader = () => (
+    // Fungsi render header FlatList berisi judul, tab switcher, dan kartu metrik ringkasan.
     <View style={styles.header}>
+      {/* Bagian header layar riwayat & izin praktikum. */}
       <Text style={styles.headerTitle}>Riwayat & Izin Praktikum</Text>
 
       {/* Segmented Switcher Navigasi: Presensi vs Permohonan Izin */}
       <View style={styles.segmentedContainer}>
+        {/* Tombol tab tersegmentasi untuk berpindah antara daftar presensi dan permohonan izin. */}
         <Pressable
           accessibilityRole="tab"
           onPress={() => setActiveTab('presensi')}
@@ -393,6 +457,7 @@ export default function PraktikanRiwayatScreen() {
       {/* Overview Cards sesuai Tab */}
       {activeTab === 'presensi' ? (
         <View style={styles.metricsGrid}>
+          {/* Grid metrik ringkasan kehadiran: sesi dihadiri, total sesi, dan persentase keaktifan. */}
           <View style={styles.metricCard}>
             <Text style={[styles.metricVal, { color: '#EA580C' }]}>{totalHadir}</Text>
             <Text style={styles.metricLbl}>Sesi Dihadiri</Text>
@@ -413,6 +478,7 @@ export default function PraktikanRiwayatScreen() {
         </View>
       ) : (
         <View style={styles.leaveSectionWrap}>
+          {/* Bagian ringkasan statistik permohonan izin dan tombol pintasan ajukan izin baru. */}
           <View style={styles.metricsGrid}>
             <View style={styles.metricCard}>
               <Text style={styles.metricVal}>{leaveStats.total}</Text>
@@ -468,6 +534,7 @@ export default function PraktikanRiwayatScreen() {
 
   return (
     <View style={styles.container}>
+      {/* Kontainer utama layar riwayat praktikan. */}
       {activeTab === 'presensi' ? (
         <FlatList
           data={riwayatList}
@@ -514,6 +581,7 @@ export default function PraktikanRiwayatScreen() {
         transparent
         animationType="fade"
         onRequestClose={() => setSelectedLeaveModal(null)}>
+        {/* Modal detail lengkap permohonan izin mencakup status, alasan, analisis AI, keputusan asprak, dan lampiran. */}
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeaderRow}>
@@ -537,6 +605,7 @@ export default function PraktikanRiwayatScreen() {
             </View>
 
             <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+              {/* Konten detail permohonan izin yang dapat digulir di dalam modal. */}
               {/* Status Badge Box */}
               <View style={styles.modalStatusBox}>
                 <Text style={styles.modalSectionLabel}>Status Pengajuan:</Text>
@@ -653,6 +722,7 @@ export default function PraktikanRiwayatScreen() {
         transparent
         animationType="fade"
         onRequestClose={() => setSelectedPresensiModal(null)}>
+        {/* Modal bukti kehadiran presensi yang menampilkan status, waktu tercatat, materi, jadwal, dan tombol ke detail sesi. */}
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
             <View style={styles.modalHeaderRow}>
@@ -676,6 +746,7 @@ export default function PraktikanRiwayatScreen() {
             </View>
 
             <ScrollView style={styles.modalBody} showsVerticalScrollIndicator={false}>
+              {/* Konten informasi bukti kehadiran presensi di dalam modal. */}
               <View style={styles.modalStatusBox}>
                 <Text style={styles.modalSectionLabel}>Status Presensi:</Text>
                 <StatusBadge
@@ -743,6 +814,7 @@ export default function PraktikanRiwayatScreen() {
 }
 
 const styles = StyleSheet.create({
+  // Kumpulan gaya tata letak daftar riwayat presensi, tab switcher, kartu metrik, kartu izin, dan modal detail.
   container: {
     flex: 1,
     backgroundColor: '#F8FAFC',

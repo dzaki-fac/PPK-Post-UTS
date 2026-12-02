@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+// Mengimpor router Expo, hook React, dan komponen daftar serta indikator React Native.
 
 import { EmptyState } from '@/components/empty-state';
 import { MetricGridItem, MetricsGrid } from '@/components/metrics-grid';
@@ -29,39 +30,62 @@ import {
 import { formatRupiah } from '@/utils/format';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import { formatWib } from '@/utils/wib';
+// Mengimpor komponen UI, context auth, layanan pembayaran/denda, tipe dokumen, dan utilitas format rupiah/WIB/scroll.
 
 type ActiveSubTab = 'tagihan' | 'riwayat';
+// Tipe sub-tab aktif antara daftar tagihan denda dan riwayat pembayaran.
 type FineFilter = 'semua' | FineStatus;
+// Tipe filter status untuk daftar tagihan denda.
 type PaymentFilter = 'semua' | PaymentStatus;
+// Tipe filter status untuk daftar riwayat transaksi pembayaran.
 
 export default function PraktikanTagihanScreen() {
+  // Komponen layar daftar tagihan denda keterlambatan dan ringkasan riwayat pembayaran praktikan.
   const { user, userDoc } = useAuth();
+  // Mengambil informasi akun pengguna dan dokumen profil dari context auth.
   const studentUid = userDoc?.uid || user?.uid || '';
+  // Menentukan UID praktikan aktif untuk kueri tagihan dan transaksi.
 
   const [activeTab, setActiveTab] = useState<ActiveSubTab>('tagihan');
+  // State untuk memilih sub-tab aktif ('tagihan' atau 'riwayat').
   const [fines, setFines] = useState<FineDocument[]>([]);
+  // State daftar tagihan denda keterlambatan milik praktikan.
   const [payments, setPayments] = useState<PaymentDocument[]>([]);
+  // State daftar riwayat transaksi pembayaran milik praktikan.
   const [loadingFines, setLoadingFines] = useState(Boolean(studentUid));
+  // State penanda proses pemuatan awal daftar tagihan denda.
   const [loadingPayments, setLoadingPayments] = useState(Boolean(studentUid));
+  // State penanda proses pemuatan awal daftar riwayat pembayaran.
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // State untuk menyimpan pesan galat jika listener Firestore gagal.
   const [fineFilter, setFineFilter] = useState<FineFilter>('semua');
+  // State filter status aktif pada daftar tagihan denda.
   const [paymentFilter, setPaymentFilter] = useState<PaymentFilter>('semua');
+  // State filter status aktif pada daftar riwayat pembayaran.
 
   useEffect(() => {
+    // Efek untuk menyinkronkan keterlambatan tertunda dan berlangganan data denda serta pembayaran real-time.
     if (!studentUid) return;
+    // Menghentikan efek jika UID praktikan belum tersedia.
 
     void syncPendingStudentLateness();
+    // Memicu sinkronisasi evaluasi keterlambatan di server agar tagihan terbaru muncul.
 
     const unsubFines = subscribeStudentFines(
       studentUid,
       (items) => {
         setFines(items);
+        // Menyimpan daftar tagihan denda terbaru dari Firestore.
         setLoadingFines(false);
+        // Mematikan indikator pemuatan tagihan.
         setErrorMessage(null);
+        // Menghapus pesan galat sebelumnya saat data berhasil diterima.
       },
       (err) => {
         setLoadingFines(false);
+        // Mematikan indikator pemuatan tagihan saat terjadi galat.
         setErrorMessage(err.message || 'Gagal memuat daftar tagihan denda.');
+        // Menampilkan pesan galat pemuatan tagihan.
       }
     );
 
@@ -69,21 +93,27 @@ export default function PraktikanTagihanScreen() {
       studentUid,
       (items) => {
         setPayments(items);
+        // Menyimpan daftar riwayat transaksi pembayaran terbaru.
         setLoadingPayments(false);
+        // Mematikan indikator pemuatan riwayat pembayaran.
       },
       (err) => {
         setLoadingPayments(false);
+        // Mematikan indikator pemuatan riwayat saat terjadi galat.
         setErrorMessage((prev) => prev || err.message || 'Gagal memuat riwayat pembayaran.');
+        // Menyimpan pesan galat pembayaran tanpa menimpa pesan galat yang sudah ada.
       }
     );
 
     return () => {
       unsubFines();
       unsubPayments();
+      // Menghentikan kedua listener Firestore saat komponen dilepas atau UID berubah.
     };
   }, [studentUid]);
 
   const fineMetrics = useMemo(() => {
+    // Menghitung metrik agregat tagihan denda (jumlah per status dan total nominal).
     const unpaid = fines.filter((f) => f.status === 'unpaid');
     const pending = fines.filter((f) => f.status === 'pending');
     const paid = fines.filter((f) => f.status === 'paid');
@@ -91,10 +121,13 @@ export default function PraktikanTagihanScreen() {
       (acc, item) => acc + (Number(item.amount) || 0),
       0
     );
+    // Menjumlahkan total nominal denda yang berstatus belum dibayar.
     const paidAmount = paid.reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
+    // Menjumlahkan total nominal denda yang sudah lunas.
     const outstandingAmount = fines
       .filter((f) => f.status !== 'paid')
       .reduce((acc, item) => acc + (Number(item.amount) || 0), 0);
+    // Menjumlahkan total tunggakan dari semua denda yang belum lunas.
 
     return {
       total: fines.length,
@@ -139,8 +172,10 @@ export default function PraktikanTagihanScreen() {
     ],
     [fineMetrics]
   );
+  // Menyusun konfigurasi kartu metrik untuk komponen MetricsGrid pada tab tagihan.
 
   const paymentMetrics = useMemo(() => {
+    // Menghitung metrik agregat transaksi pembayaran (berhasil, menunggu, gagal, dan total dibayarkan).
     const successItems = payments.filter((p) => p.status === 'success');
     const pendingItems = payments.filter((p) => p.status === 'pending');
     const failedItems = payments.filter((p) => p.status === 'failed');
@@ -148,6 +183,7 @@ export default function PraktikanTagihanScreen() {
       (sum, item) => sum + (Number(item.amount) || 0),
       0
     );
+    // Menjumlahkan nominal dari seluruh transaksi yang berhasil dilunasi.
 
     return {
       total: payments.length,
@@ -190,20 +226,26 @@ export default function PraktikanTagihanScreen() {
     ],
     [paymentMetrics]
   );
+  // Menyusun konfigurasi kartu metrik untuk komponen MetricsGrid pada tab riwayat pembayaran.
 
   const filteredFines = useMemo(() => {
+    // Menyaring daftar tagihan denda sesuai filter status yang dipilih.
     if (fineFilter === 'semua') return fines;
     return fines.filter((item) => item.status === fineFilter);
   }, [fines, fineFilter]);
 
   const filteredPayments = useMemo(() => {
+    // Menyaring daftar transaksi pembayaran sesuai filter status yang dipilih.
     if (paymentFilter === 'semua') return payments;
     return payments.filter((item) => item.status === paymentFilter);
   }, [payments, paymentFilter]);
 
   const renderHeader = () => (
+    // Fungsi render bagian atas FlatList berisi judul, tombol riwayat lengkap, tab switcher, metrik, dan chip filter.
     <View style={styles.headerBlock}>
+      {/* Kontainer header daftar tagihan & pembayaran. */}
       <View style={styles.headerTopRow}>
+        {/* Baris judul halaman dan tombol pintasan ke halaman riwayat pembayaran lengkap. */}
         <Text style={styles.headerTitle}>Tagihan & Pembayaran</Text>
         <Pressable
           accessibilityRole="button"
@@ -215,6 +257,7 @@ export default function PraktikanTagihanScreen() {
       </View>
 
       <View style={styles.segmentedContainer}>
+        {/* Tab tersegmentasi untuk beralih antara daftar tagihan denda dan riwayat pembayaran. */}
         <Pressable
           accessibilityRole="tab"
           accessibilityState={{ selected: activeTab === 'tagihan' }}
@@ -252,6 +295,7 @@ export default function PraktikanTagihanScreen() {
 
       {errorMessage ? (
         <View style={styles.errorBox}>
+          {/* Kotak tampilan pesan galat saat gagal memuat data dari Firestore. */}
           <Text style={styles.errorText}>{errorMessage}</Text>
         </View>
       ) : null}
@@ -264,6 +308,7 @@ export default function PraktikanTagihanScreen() {
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.filterRow}>
+            {/* Deretan chip filter status tagihan denda yang dapat digulir horizontal. */}
             <FilterChip
               label="Semua"
               count={fineMetrics.total}
@@ -298,6 +343,7 @@ export default function PraktikanTagihanScreen() {
             horizontal
             showsHorizontalScrollIndicator={false}
             contentContainerStyle={styles.filterRow}>
+            {/* Deretan chip filter status transaksi pembayaran yang dapat digulir horizontal. */}
             <FilterChip
               label="Semua"
               count={paymentMetrics.total}
@@ -329,7 +375,9 @@ export default function PraktikanTagihanScreen() {
   );
 
   const renderFineCard = ({ item }: { item: FineDocument }) => {
+    // Fungsi render kartu untuk setiap item tagihan denda keterlambatan.
     const canPay = item.status !== 'paid';
+    // Menentukan apakah tagihan masih dapat dibayarkan (belum lunas).
 
     return (
       <Pressable
@@ -337,7 +385,9 @@ export default function PraktikanTagihanScreen() {
         accessibilityLabel={`Lihat detail tagihan ${item.invoiceNumber}`}
         onPress={() => router.push(`/praktikan/tagihan/${item.id}` as Href)}
         style={({ pressed }) => [styles.fineCard, pressed && styles.pressed]}>
+        {/* Kartu tagihan interaktif yang menavigasi ke halaman detail tagihan saat ditekan. */}
         <View style={styles.cardTopRow}>
+          {/* Baris nomor invoice, nama praktikum, dan badge status tagihan. */}
           <View style={styles.invoiceWrap}>
             <Text style={styles.invoiceLabel}>{item.invoiceNumber}</Text>
             <Text style={styles.praktikumTitle} numberOfLines={2}>
@@ -348,6 +398,7 @@ export default function PraktikanTagihanScreen() {
         </View>
 
         <View style={styles.metaGrid}>
+          {/* Grid detail ringkas: tanggal sesi, durasi keterlambatan, dan nominal denda. */}
           <View style={styles.metaItem}>
             <Text style={styles.metaLabel}>Tanggal Sesi</Text>
             <Text style={styles.metaValue}>{item.sessionDate || '-'}</Text>
@@ -365,6 +416,7 @@ export default function PraktikanTagihanScreen() {
         </View>
 
         <View style={styles.cardFooter}>
+          {/* Bagian bawah kartu berisi waktu penerbitan/pelunasan dan label tombol aksi. */}
           <Text style={styles.timestampText}>
             {item.paidAt
               ? `Lunas pada ${formatWib(item.paidAt)}`
@@ -393,6 +445,7 @@ export default function PraktikanTagihanScreen() {
   };
 
   const renderPaymentCard = ({ item }: { item: PaymentDocument }) => (
+    // Fungsi render kartu untuk setiap item riwayat transaksi pembayaran Midtrans.
     <Pressable
       accessibilityRole="button"
       onPress={() =>
@@ -403,7 +456,9 @@ export default function PraktikanTagihanScreen() {
         )
       }
       style={({ pressed }) => [styles.fineCard, pressed && styles.pressed]}>
+      {/* Kartu transaksi yang membuka halaman verifikasi hasil pembayaran saat ditekan. */}
       <View style={styles.cardTopRow}>
+        {/* Baris nomor invoice, nomor percobaan, nama praktikum, dan badge status transaksi. */}
         <View style={styles.invoiceWrap}>
           <Text style={styles.invoiceLabel}>
             {item.invoiceNumber} • Percobaan #{item.attempt}
@@ -416,6 +471,7 @@ export default function PraktikanTagihanScreen() {
       </View>
 
       <View style={styles.metaGrid}>
+        {/* Grid informasi nominal, metode pembayaran, dan waktu transaksi dibuat. */}
         <View style={styles.metaItem}>
           <Text style={styles.metaLabel}>Nominal</Text>
           <Text style={styles.amountText}>{formatRupiah(item.amount)}</Text>
@@ -433,6 +489,7 @@ export default function PraktikanTagihanScreen() {
       </View>
 
       <View style={styles.cardFooter}>
+        {/* Bagian bawah kartu berisi waktu selesai, alasan gagal, atau Order ID beserta tautan cek status. */}
         <Text style={styles.timestampText}>
           {item.settledAt
             ? `Selesai pada ${formatWib(item.settledAt)}`
@@ -446,11 +503,14 @@ export default function PraktikanTagihanScreen() {
   );
 
   const isLoading = activeTab === 'tagihan' ? loadingFines : loadingPayments;
+  // Menentukan status pemuatan berdasarkan sub-tab yang sedang aktif.
 
   return (
     <View style={styles.page}>
+      {/* Kontainer utama halaman tagihan dan pembayaran. */}
       {isLoading ? (
         <View style={styles.loadingWrap}>
+          {/* Tampilan indikator pemuatan saat data awal sedang diambil dari Firestore. */}
           <ActivityIndicator size="large" color="#EA580C" />
           <Text style={styles.loadingText}>
             {activeTab === 'tagihan'
@@ -526,6 +586,7 @@ function FilterChip({
   active: boolean;
   onPress: () => void;
 }) {
+  // Komponen tombol chip filter status dengan jumlah item di dalam tanda kurung.
   return (
     <Pressable
       accessibilityRole="button"
@@ -543,6 +604,7 @@ function FilterChip({
 }
 
 const styles = StyleSheet.create({
+  // Kumpulan gaya tata letak halaman tagihan, tab switcher, chip filter, dan kartu denda/pembayaran.
   page: {
     flex: 1,
     backgroundColor: '#F8FAFC',

@@ -10,6 +10,7 @@ import {
   Text,
   View,
 } from 'react-native';
+// Mengimpor router Expo, hook React, utilitas scroll header, dan komponen UI React Native
 
 import { EmptyState } from '@/components/empty-state';
 import { StatusBadge } from '@/components/status-badge';
@@ -35,6 +36,7 @@ import {
   SessionDocument,
   UserDocument,
 } from '@/types/praktikum';
+// Mengimpor komponen lokal, konteks autentikasi/praktikum, layanan Firestore, dan tipe data
 
 type RekapSesiItem = {
   sesi: Sesi | SessionDocument;
@@ -53,31 +55,50 @@ type RekapSesiItem = {
     alasanIzin?: string;
   }[];
 };
+// Struktur data rekapitulasi kehadiran per sesi beserta roster status tiap mahasiswa
 
 export default function RekapAsistenScreen() {
+  // Layar rekapitulasi presensi praktikum untuk asisten
   const { userDoc } = useAuth();
+  // Mengambil dokumen pengguna asisten yang sedang login
   const { sesiList: dummySesi, presensiList: dummyPresensi, daftarPraktikan: dummyStudents } = usePraktikum();
+  // Mengambil data cadangan lokal dari konteks praktikum jika belum terhubung Firestore
   const [expandedSesiId, setExpandedSesiId] = useState<string | null>(null);
+  // Menyimpan ID sesi yang kartu roster mahasiswanya sedang dibuka
   const [statusFilter, setStatusFilter] = useState<'semua' | 'dibuka' | 'ditutup'>('semua');
+  // Menyimpan filter status sesi (semua, dibuka, atau ditutup)
   const [classFilter, setClassFilter] = useState<'semua' | 'A' | 'B'>('semua');
+  // Menyimpan filter kelas praktikan yang sedang dipilih
   const [labFilter, setLabFilter] = useState<string>('semua');
+  // Menyimpan filter laboratorium yang sedang dipilih
   const [approvedLeaves, setApprovedLeaves] = useState<LeaveRequestDocument[]>([]);
+  // Menyimpan daftar pengajuan izin yang telah disetujui
   const [firestoreSessions, setFirestoreSessions] = useState<SessionDocument[]>([]);
+  // Menyimpan daftar sesi praktikum dari Firestore untuk lab yang diampu
   const [sessionsLoaded, setSessionsLoaded] = useState(false);
+  // Menandai apakah data sesi awal dari Firestore sudah selesai dimuat
   const [labs, setLabs] = useState<LabLocationDocument[]>([]);
+  // Menyimpan daftar lokasi laboratorium dari Firestore
   const [firestoreAttendances, setFirestoreAttendances] = useState<AttendanceDocument[]>([]);
+  // Menyimpan seluruh catatan presensi mahasiswa dari Firestore
   const [firestoreStudents, setFirestoreStudents] = useState<UserDocument[]>([]);
+  // Menyimpan seluruh data akun pengguna praktikan dari Firestore
   const [labMembers, setLabMembers] = useState<LabMemberDocument[]>([]);
+  // Menyimpan data anggota praktikan per laboratorium yang diampu
 
   const rawLabIds = userDoc?.labIds;
+  // Mengambil array ID laboratorium yang diampu asisten
   const rawLabId = userDoc?.labId;
+  // Mengambil ID laboratorium tunggal sebagai cadangan
   const assignedLabIds = useMemo(() => {
+    // Menentukan daftar ID laboratorium final yang menjadi cakupan asisten
     if (rawLabIds && rawLabIds.length > 0) return rawLabIds;
     if (rawLabId) return [rawLabId];
     return [];
   }, [rawLabIds, rawLabId]);
 
   useEffect(() => {
+    // Berlangganan pembaruan real-time sesi, lab, presensi, praktikan, anggota lab, dan izin disetujui
     const unsubSessions = subscribeSessionsByLabIds(
       assignedLabIds,
       (items) => {
@@ -86,29 +107,35 @@ export default function RekapAsistenScreen() {
       },
       () => setSessionsLoaded(true)
     );
+    // Listener real-time sesi praktikum berdasarkan lab yang diampu
 
     const unsubLabs = subscribeLabs(
       (items) => setLabs(items.length > 0 ? items : buildFallbackDefaultLabs()),
       () => setLabs(buildFallbackDefaultLabs())
     );
+    // Listener real-time daftar laboratorium dengan fallback default
 
     const unsubAttendances = subscribeAllAttendances((items) => {
       setFirestoreAttendances(items);
     });
+    // Listener real-time seluruh data presensi mahasiswa
 
     const unsubStudents = subscribePraktikanUsers((items) => {
       setFirestoreStudents(items);
     });
+    // Listener real-time seluruh akun pengguna praktikan
 
     const unsubMembers = subscribePraktikanMembersByLabIds(
       assignedLabIds,
       (items) => setLabMembers(items),
       () => setLabMembers([])
     );
+    // Listener real-time keanggotaan praktikan pada lab yang diampu
 
     const unsubLeaves = subscribeLeaveRequests((data) => {
       setApprovedLeaves(data.filter((r) => r.status === 'disetujui'));
     }, 'disetujui');
+    // Listener real-time khusus permohonan izin berstatus disetujui
 
     return () => {
       unsubSessions();
@@ -118,15 +145,19 @@ export default function RekapAsistenScreen() {
       unsubMembers();
       unsubLeaves();
     };
+    // Membersihkan seluruh listener Firestore saat komponen dilepas atau lab berubah
   }, [assignedLabIds]);
 
   const scopedLabs = useMemo(
     () => labs.filter((l) => assignedLabIds.includes(l.id)),
     [labs, assignedLabIds]
   );
+  // Menyaring daftar lab agar hanya menampilkan lab yang diampu asisten
 
   const sesiList = userDoc || sessionsLoaded ? firestoreSessions : dummySesi;
+  // Memilih sumber daftar sesi dari Firestore atau data cadangan lokal
   const daftarMahasiswaMaster = useMemo(() => {
+    // Menyusun daftar master praktikan gabungan tanpa duplikasi dari users dan labMembers
     if (userDoc || firestoreStudents.length > 0 || labMembers.length > 0) {
       const merged = new Map<
         string,
@@ -134,6 +165,7 @@ export default function RekapAsistenScreen() {
       >();
 
       firestoreStudents.forEach((s) => {
+        // Memasukkan data praktikan dari koleksi users sebagai prioritas utama
         merged.set(s.uid, {
           id: s.uid,
           nama: s.nama,
@@ -146,12 +178,14 @@ export default function RekapAsistenScreen() {
 
       const linkedEmails = new Set<string>();
       const linkedNims = new Set<string>();
+      // Set penanda email dan NIM untuk mencegah duplikasi saat menggabungkan labMembers
       merged.forEach((entry) => {
         if (entry.emailLower) linkedEmails.add(entry.emailLower);
         if (entry.nim && entry.nim !== '-') linkedNims.add(entry.nim);
       });
 
       labMembers.forEach((m) => {
+        // Menambahkan praktikan dari labMembers jika belum tercatat berdasarkan UID, email, atau NIM
         const emailLower = (m.emailLower ?? m.email ?? '').trim().toLowerCase();
         const nim = (m.nim ?? '').trim();
         if (m.uid && merged.has(m.uid)) return;
@@ -178,12 +212,15 @@ export default function RekapAsistenScreen() {
       labId: undefined as string | undefined,
       emailLower: '',
     }));
+    // Menggunakan daftar praktikan dummy jika data Firestore belum tersedia
   }, [userDoc, firestoreStudents, labMembers, dummyStudents]);
 
   // Bangun rekap data untuk setiap sesi (dibuka dan ditutup diutamakan) sesuai filter aktif
   const rekapData: RekapSesiItem[] = useMemo(() => {
+    // Menyusun rekapitulasi kehadiran per sesi sesuai filter status, kelas, dan lab
     return sesiList
       .filter((s) => {
+        // Menyaring sesi agar hanya berstatus dibuka/ditutup dan cocok dengan filter aktif
         if (s.status !== 'dibuka' && s.status !== 'ditutup') return false;
         if (statusFilter !== 'semua' && s.status !== statusFilter) return false;
         if (classFilter !== 'semua' && normalizeClassCode(s.kelas) !== classFilter) return false;
@@ -192,6 +229,7 @@ export default function RekapAsistenScreen() {
         return true;
       })
       .map((sesi) => {
+        // Memetakan tiap sesi menjadi ringkasan statistik dan roster status mahasiswa
         const kodeKelas = normalizeClassCode(sesi.kelas);
         const sessionLabId = 'labId' in sesi ? sesi.labId : undefined;
         const labAndClassMahasiswa = daftarMahasiswaMaster.filter((p) => {
@@ -200,30 +238,36 @@ export default function RekapAsistenScreen() {
           if (sessionLabId) return p.labId === sessionLabId;
           return true;
         });
+        // Menyaring mahasiswa yang terdaftar pada kelas dan laboratorium sesi terkait
         const mahasiswaFinal = labAndClassMahasiswa;
 
         const attendancesForSession =
           userDoc || firestoreAttendances.length > 0
             ? firestoreAttendances.filter((a) => a.sessionId === sesi.id)
             : dummyPresensi.filter((p) => p.sesiId === sesi.id);
+        // Mengambil seluruh catatan presensi yang terkait dengan sesi ini
 
         const daftar = mahasiswaFinal.map((m) => {
+          // Mencocokkan tiap mahasiswa dengan catatan presensi dan izin yang disetujui
           const record = attendancesForSession.find(
             (pres) =>
               ('studentId' in pres ? pres.studentId : pres.praktikanId) === m.id ||
               ('studentNim' in pres && m.nim && m.nim !== '-' && pres.studentNim === m.nim)
           );
+          // Mencari catatan kehadiran mahasiswa berdasarkan ID atau NIM
           const leave = approvedLeaves.find(
             (l) =>
               l.sessionId === sesi.id &&
               (l.studentId === m.id || (m.nim && m.nim !== '-' && l.studentNim === m.nim))
           );
+          // Mencari pengajuan izin disetujui untuk mahasiswa pada sesi ini
           const isExcusedDoc =
             record && 'attendanceStatus' in record && record.attendanceStatus === 'izin';
           const isLateDoc =
             record && 'attendanceStatus' in record && record.attendanceStatus === 'terlambat';
           const lateMinutes =
             record && 'lateness' in record ? record.lateness?.minutesAfterStart : undefined;
+          // Mengekstrak status izin, terlambat, dan durasi keterlambatan dari dokumen presensi
           return {
             praktikan: m,
             hadir: Boolean(record) && !isExcusedDoc,
@@ -241,6 +285,7 @@ export default function RekapAsistenScreen() {
         const totalKelas = mahasiswaFinal.length;
         const persentase =
           totalKelas > 0 ? Math.round((totalHadir / totalKelas) * 100) : 0;
+        // Menghitung total hadir, terlambat, izin, jumlah peserta, dan persentase kehadiran
 
         return {
           sesi,
@@ -265,7 +310,9 @@ export default function RekapAsistenScreen() {
   ]);
 
   const scopedSessionIds = useMemo(() => new Set(sesiList.map((s) => s.id)), [sesiList]);
+  // Set ID sesi yang berada dalam cakupan lab asisten
   const totalSesiDiproses = rekapData.length;
+  // Jumlah total sesi yang tampil pada rekap saat ini
   const totalPresensiMasuk = useMemo(
     () =>
       userDoc || firestoreAttendances.length > 0
@@ -275,24 +322,31 @@ export default function RekapAsistenScreen() {
         : dummyPresensi.length,
     [userDoc, firestoreAttendances, scopedSessionIds, dummyPresensi]
   );
+  // Menghitung total presensi hadir yang masuk pada seluruh sesi lab diampu
   const rataRataKehadiran = useMemo(() => {
+    // Menghitung rata-rata persentase kehadiran dari seluruh sesi yang direkap
     if (rekapData.length === 0) return 0;
     const totalPersen = rekapData.reduce((acc, curr) => acc + curr.persentase, 0);
     return Math.round(totalPersen / rekapData.length);
   }, [rekapData]);
 
   const toggleExpand = (id: string) => {
+    // Membuka atau menutup detail roster mahasiswa pada kartu sesi yang ditekan
     setExpandedSesiId((prev) => (prev === id ? null : id));
   };
 
   const renderRekapCard = ({ item }: { item: RekapSesiItem }) => {
+    // Merender kartu rekap satu sesi praktikum beserta roster mahasiswa yang dapat diperluas
     const isExpanded = expandedSesiId === item.sesi.id;
+    // Menentukan apakah kartu sesi ini sedang dalam kondisi terbuka
 
     return (
       <View style={styles.card}>
+        {/* Kartu rekapitulasi kehadiran untuk satu sesi praktikum */}
         <Pressable
           style={styles.cardHeaderPressable}
           onPress={() => toggleExpand(item.sesi.id)}>
+          {/* Header kartu yang dapat ditekan untuk menampilkan/menyembunyikan roster */}
           <View style={styles.cardHeaderTop}>
             <View style={styles.titleWrap}>
               <Text style={styles.praktikumTitle}>{item.sesi.praktikum}</Text>
@@ -311,6 +365,7 @@ export default function RekapAsistenScreen() {
 
           {/* Quick Stats Row */}
           <View style={styles.quickStatsRow}>
+            {/* Baris statistik ringkas jumlah kehadiran, izin, dan persentase */}
             <View style={styles.quickStatItem}>
               <Text style={styles.quickStatLabel}>Kehadiran:</Text>
               <Text style={styles.quickStatValue}>
@@ -331,6 +386,7 @@ export default function RekapAsistenScreen() {
 
           {/* Progress Bar */}
           <View style={styles.progressContainer}>
+            {/* Bilah progres visual persentase kehadiran sesi */}
             <View style={styles.progressBarBackground}>
               <View
                 style={[
@@ -351,12 +407,14 @@ export default function RekapAsistenScreen() {
         {/* Collapsible Student Roster List */}
         {isExpanded ? (
           <View style={styles.rosterContainer}>
+            {/* Daftar detail status kehadiran tiap mahasiswa saat kartu diperluas */}
             <View style={styles.rosterDivider} />
             <Text style={styles.rosterSectionTitle}>
               Roster Mahasiswa ({item.daftarMahasiswa.length})
             </Text>
 
             <View style={styles.studentList}>
+              {/* Daftar baris mahasiswa beserta badge hadir, terlambat, izin, atau belum hadir */}
               {item.daftarMahasiswa.map(({ praktikan, hadir, terlambat, lateMinutes, izin, waktuHadir }) => (
                 <View key={praktikan.id} style={styles.studentRow}>
                   <View style={styles.studentAvatar}>
@@ -416,6 +474,7 @@ export default function RekapAsistenScreen() {
 
   const renderHeader = () => (
     <View style={styles.header}>
+      {/* Bagian header layar rekap berisi judul, pintasan moderasi izin, metrik, dan filter */}
       <Text style={styles.headerTitle}>Rekapitulasi Presensi</Text>
 
       {/* Banner Menuju Panel Moderasi Izin */}
@@ -424,6 +483,7 @@ export default function RekapAsistenScreen() {
         accessibilityLabel="Buka Panel Moderasi Izin Asprak"
         onPress={() => router.push('/asisten/moderasi-izin')}
         style={({ pressed }) => [styles.moderasiBanner, pressed && styles.cardPressed]}>
+        {/* Tombol banner navigasi cepat menuju halaman moderasi izin praktikum */}
         <View style={styles.moderasiBannerLeft}>
           <Text style={styles.moderasiBannerTitle}>Panel Moderasi Izin Praktikum</Text>
           <Text style={styles.moderasiBannerSub}>
@@ -437,6 +497,7 @@ export default function RekapAsistenScreen() {
 
       {/* Aggregate Stats Banner */}
       <View style={styles.metricsGrid}>
+        {/* Grid kartu statistik agregat sesi berjalan, presensi masuk, dan rata-rata hadir */}
         <View style={styles.metricCard}>
           <Text style={styles.metricVal}>{totalSesiDiproses}</Text>
           <Text style={styles.metricLbl}>Sesi Berjalan</Text>
@@ -460,6 +521,7 @@ export default function RekapAsistenScreen() {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filterRow}>
+        {/* Baris chip filter horizontal untuk status sesi praktikum */}
         {(
           [
             { key: 'semua', label: 'Semua Status' },
@@ -485,6 +547,7 @@ export default function RekapAsistenScreen() {
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.filterRow}>
+        {/* Baris chip filter horizontal untuk memilih kelas praktikum */}
         {(
           [
             { key: 'semua', label: 'Semua Kelas' },
@@ -511,6 +574,7 @@ export default function RekapAsistenScreen() {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterRow}>
+          {/* Baris chip filter horizontal untuk memilih laboratorium yang diampu */}
           <Pressable
             onPress={() => setLabFilter('semua')}
             style={[styles.filterChip, labFilter === 'semua' && styles.filterChipActive]}>
@@ -538,6 +602,7 @@ export default function RekapAsistenScreen() {
 
   return (
     <View style={styles.container}>
+      {/* Kontainer utama layar rekapitulasi presensi */}
       <FlatList
         data={rekapData}
         extraData={`${statusFilter}:${classFilter}:${labFilter}`}
@@ -557,11 +622,13 @@ export default function RekapAsistenScreen() {
           />
         }
       />
+      {/* Daftar gulir kartu rekap sesi presensi beserta tampilan kosong */}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Definisi gaya visual untuk layar rekapitulasi presensi asisten
   container: {
     flex: 1,
     backgroundColor: '#F8FAFC',

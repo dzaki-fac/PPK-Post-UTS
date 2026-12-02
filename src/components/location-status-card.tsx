@@ -232,12 +232,14 @@ const styles = StyleSheet.create({
   },
   headerRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    gap: 10,
+    gap: 8,
   },
   headerLeft: {
     flex: 1,
+    minWidth: 140,
     gap: 2,
   },
   eyebrow: {

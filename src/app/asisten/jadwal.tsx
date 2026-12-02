@@ -11,6 +11,7 @@ import {
   Text,
   View,
 } from 'react-native';
+// Mengimpor navigasi Expo Router, hooks React, utilitas scroll header, dan komponen UI React Native
 
 import { EmptyState } from '@/components/empty-state';
 import { SesiCard } from '@/components/sesi-card';
@@ -29,28 +30,43 @@ import {
   SessionDocument,
   SessionStatus,
 } from '@/types/praktikum';
+// Mengimpor komponen lokal, konteks autentikasi, layanan Firestore (presensi, lab, izin, sesi), dan tipe data praktikum
 
 type FilterType = 'semua' | SessionStatus;
+// Tipe filter status sesi praktikum (semua atau status tertentu)
 type ClassFilterType = 'semua' | 'A' | 'B';
+// Tipe filter kelas praktikum (semua, Kelas A, atau Kelas B)
 
 export default function JadwalAsprakScreen() {
+  // Mendeklarasikan layar utama jadwal dan pelaksanaan sesi praktikum untuk Asprak
   const { userDoc } = useAuth();
+  // Mengambil dokumen profil pengguna Asprak yang sedang login
   const [sesiList, setSesiList] = useState<SessionDocument[]>([]);
+  // Menyimpan daftar sesi praktikum pada laboratorium yang diampu
   const [labs, setLabs] = useState<LabLocationDocument[]>([]);
+  // Menyimpan daftar data lokasi laboratorium dari Firestore
   const [attendances, setAttendances] = useState<AttendanceDocument[]>([]);
+  // Menyimpan daftar seluruh catatan presensi mahasiswa
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequestDocument[]>([]);
+  // Menyimpan daftar pengajuan izin praktikan
   const [loadingSessions, setLoadingSessions] = useState(true);
+  // Menandakan apakah data sesi praktikum masih dalam proses pemuatan awal
   const [filter, setFilter] = useState<FilterType>('semua');
+  // Menyimpan pilihan filter status sesi yang sedang aktif
   const [classFilter, setClassFilter] = useState<ClassFilterType>('semua');
+  // Menyimpan pilihan filter kelas yang sedang aktif
   const [labFilter, setLabFilter] = useState<string>('semua');
+  // Menyimpan pilihan filter laboratorium yang sedang aktif
 
   const rawLabIds = userDoc?.labIds;
   const rawLabId = userDoc?.labId;
+  // Mengambil daftar ID lab (jamak atau tunggal) yang ditugaskan ke akun Asprak
   const assignedLabIds = useMemo(() => {
     if (rawLabIds && rawLabIds.length > 0) return rawLabIds;
     if (rawLabId) return [rawLabId];
     return [];
   }, [rawLabIds, rawLabId]);
+  // Menormalkan daftar ID laboratorium yang diampu menjadi array string
 
   useEffect(() => {
     const unsubSessions = subscribeSessionsByLabIds(
@@ -62,19 +78,23 @@ export default function JadwalAsprakScreen() {
       () => setLoadingSessions(false),
       { autoCloseExpired: true }
     );
+    // Berlangganan real-time daftar sesi sesuai lab yang diampu dengan penutupan otomatis sesi kedaluwarsa
 
     const unsubLabs = subscribeLabs(
       (items) => setLabs(items.length > 0 ? items : buildFallbackDefaultLabs()),
       () => setLabs(buildFallbackDefaultLabs())
     );
+    // Berlangganan real-time data laboratorium dengan fallback default bila kosong/gagal
 
     const unsubAttendances = subscribeAllAttendances((items) => {
       setAttendances(items);
     });
+    // Berlangganan real-time seluruh data presensi untuk menghitung statistik kehadiran
 
     const unsubLeaves = subscribeLeaveRequests((items) => {
       setLeaveRequests(items);
     });
+    // Berlangganan real-time pengajuan izin untuk memantau izin menunggu dan jumlah izin per sesi
 
     return () => {
       unsubSessions();
@@ -82,6 +102,7 @@ export default function JadwalAsprakScreen() {
       unsubAttendances();
       unsubLeaves();
     };
+    // Membersihkan seluruh listener Firestore saat komponen dibongkar atau daftar lab berubah
   }, [assignedLabIds]);
 
   useEffect(() => {
@@ -92,15 +113,19 @@ export default function JadwalAsprakScreen() {
         }
       });
     }, 30000);
+    // Memeriksa setiap 30 detik apakah ada sesi terbuka yang sudah melewati waktu selesai untuk ditutup otomatis
     return () => clearInterval(timer);
+    // Menghentikan interval pengecekan saat komponen dibongkar atau daftar sesi diperbarui
   }, [sesiList]);
 
   const scopedLabs = useMemo(
     () => labs.filter((l) => assignedLabIds.includes(l.id)),
     [labs, assignedLabIds]
   );
+  // Menyaring daftar laboratorium agar hanya menampilkan lab yang diampu Asprak
 
   const scopedSessionIds = useMemo(() => new Set(sesiList.map((s) => s.id)), [sesiList]);
+  // Membuat himpunan ID sesi dalam cakupan lab Asprak untuk pencarian cepat
 
   const scopedAttendances = useMemo(
     () =>
@@ -109,6 +134,7 @@ export default function JadwalAsprakScreen() {
       ),
     [attendances, scopedSessionIds]
   );
+  // Menyaring catatan presensi masuk (hadir/terlambat) yang termasuk dalam sesi lab Asprak
 
   const pendingLeaves = useMemo(
     () =>
@@ -117,6 +143,7 @@ export default function JadwalAsprakScreen() {
       ).length,
     [leaveRequests, scopedSessionIds]
   );
+  // Menghitung jumlah pengajuan izin berstatus menunggu pada sesi yang diampu
 
   const statusScopedSesiList = useMemo(() => {
     return sesiList.filter((s) => {
@@ -125,6 +152,7 @@ export default function JadwalAsprakScreen() {
       return matchStatus && matchLab;
     });
   }, [sesiList, filter, labFilter]);
+  // Menyaring sesi berdasarkan status dan lab untuk menghitung jumlah pada chip filter kelas
 
   const classScopedSesiList = useMemo(() => {
     return sesiList.filter((s) => {
@@ -133,6 +161,7 @@ export default function JadwalAsprakScreen() {
       return matchClass && matchLab;
     });
   }, [sesiList, classFilter, labFilter]);
+  // Menyaring sesi berdasarkan kelas dan lab untuk menghitung jumlah pada chip filter status
 
   const labScopedSesiList = useMemo(() => {
     return sesiList.filter((s) => {
@@ -141,6 +170,7 @@ export default function JadwalAsprakScreen() {
       return matchStatus && matchClass;
     });
   }, [sesiList, filter, classFilter]);
+  // Menyaring sesi berdasarkan status dan kelas untuk menghitung jumlah pada chip filter lab
 
   const filteredSesiList = useMemo(() => {
     const matched = sesiList.filter((s) => {
@@ -149,8 +179,10 @@ export default function JadwalAsprakScreen() {
       const matchLab = labFilter === 'semua' || s.labId === labFilter;
       return matchStatus && matchClass && matchLab;
     });
+    // Menyaring daftar sesi berdasarkan kombinasi filter status, kelas, dan laboratorium
     const statusRank = (status: SessionStatus) =>
       status === 'dibuka' ? 0 : status === 'belum-dibuka' ? 1 : 2;
+    // Menentukan prioritas urutan status sesi: dibuka paling atas, lalu belum-dibuka, lalu ditutup
     return [...matched].sort((a, b) => {
       const rankDiff = statusRank(a.status) - statusRank(b.status);
       if (rankDiff !== 0) return rankDiff;
@@ -158,27 +190,32 @@ export default function JadwalAsprakScreen() {
       const bTime = b.openedAt || b.updatedAt || b.createdAt;
       return bTime.localeCompare(aTime);
     });
+    // Mengurutkan sesi berdasarkan prioritas status lalu waktu terbaru
   }, [sesiList, filter, classFilter, labFilter]);
 
   const totalSesi = sesiList.length;
   const totalDibuka = sesiList.filter((s) => s.status === 'dibuka').length;
   const totalPresensiMasuk = scopedAttendances.length;
   const totalDitutup = sesiList.filter((s) => s.status === 'ditutup').length;
+  // Menghitung metrik ringkasan: total sesi, sesi dibuka, presensi masuk, dan sesi ditutup
 
   const handleCardPress = (sesi: SessionDocument) => {
     router.push({
       pathname: '/asisten/detail-sesi/[id]',
       params: { id: sesi.id },
     });
+    // Membuka halaman detail sesi praktikum sesuai ID kartu yang ditekan
   };
 
   const renderItem = ({ item }: { item: SessionDocument }) => {
     const totalHadir = attendances.filter(
       (p) => p.sessionId === item.id && p.attendanceStatus !== 'izin'
     ).length;
+    // Menghitung jumlah mahasiswa hadir/terlambat untuk kartu sesi ini
     const totalIzin = leaveRequests.filter(
       (l) => l.sessionId === item.id && (l.status === 'disetujui' || l.status === 'menunggu')
     ).length;
+    // Menghitung jumlah mahasiswa izin (disetujui/menunggu) untuk kartu sesi ini
 
     return (
       <SesiCard
@@ -190,27 +227,34 @@ export default function JadwalAsprakScreen() {
       />
     );
   };
+  // Merender setiap item sesi praktikum menggunakan komponen SesiCard
 
   const renderHeader = () => (
     <View style={styles.header}>
+      {/* Bagian header daftar yang berisi judul, kartu metrik, banner, dan filter */}
       <View style={styles.titleBlock}>
+        {/* Blok judul halaman pelaksanaan sesi praktikum */}
         <Text style={styles.headerTitle}>Pelaksanaan Sesi Praktikum</Text>
       </View>
 
       <View style={styles.metricsGrid}>
+        {/* Grid kartu ringkasan statistik sesi, presensi, dan izin menunggu */}
         <View style={styles.metricCard}>
+          {/* Kartu metrik total seluruh sesi pada lab yang diampu */}
           <Text style={styles.metricVal}>{totalSesi}</Text>
           <Text style={styles.metricLbl}>Total Sesi</Text>
           <Text style={styles.metricDesc}>Lab diampu</Text>
         </View>
 
         <View style={[styles.metricCard, styles.metricCardDibuka]}>
+          {/* Kartu metrik jumlah sesi yang sedang dibuka */}
           <Text style={[styles.metricVal, { color: '#16A34A' }]}>{totalDibuka}</Text>
           <Text style={styles.metricLbl}>Sesi Dibuka</Text>
           <Text style={styles.metricDesc}>Presensi aktif</Text>
         </View>
 
         <View style={[styles.metricCard, styles.metricCardPresensi]}>
+          {/* Kartu metrik total presensi masuk (hadir dan terlambat) */}
           <Text style={[styles.metricVal, { color: '#0D9488' }]}>{totalPresensiMasuk}</Text>
           <Text style={styles.metricLbl}>Presensi Masuk</Text>
           <Text style={styles.metricDesc}>Hadir & terlambat</Text>
@@ -225,6 +269,7 @@ export default function JadwalAsprakScreen() {
             pendingLeaves > 0 && styles.metricCardIzin,
             pressed && styles.chipPressed,
           ]}>
+          {/* Kartu metrik interaktif izin menunggu yang mengarah ke panel moderasi izin */}
           <Text
             style={[
               styles.metricVal,
@@ -239,6 +284,7 @@ export default function JadwalAsprakScreen() {
         </Pressable>
 
         <View style={styles.metricCard}>
+          {/* Kartu metrik jumlah sesi yang telah ditutup */}
           <Text style={[styles.metricVal, { color: '#64748B' }]}>{totalDitutup}</Text>
           <Text style={styles.metricLbl}>Sesi Ditutup</Text>
           <Text style={styles.metricDesc}>Selesai</Text>
@@ -250,6 +296,7 @@ export default function JadwalAsprakScreen() {
           accessibilityRole="button"
           onPress={() => router.push('/asisten/moderasi-izin')}
           style={({ pressed }) => [styles.pendingLeaveBanner, pressed && styles.chipPressed]}>
+          {/* Banner notifikasi pengajuan izin menunggu yang dapat ditekan untuk moderasi */}
           <View style={styles.pendingLeaveBadge}>
             <Text style={styles.pendingLeaveBadgeText}>MODERASI IZIN ({pendingLeaves})</Text>
           </View>
@@ -271,6 +318,7 @@ export default function JadwalAsprakScreen() {
         accessibilityRole="button"
         onPress={() => router.push('/asisten/peta-lab' as Href)}
         style={({ pressed }) => [styles.mapBanner, pressed && styles.chipPressed]}>
+        {/* Banner pintasan menuju halaman pemantauan peta laboratorium secara real-time */}
         <View style={styles.mapBannerLeft}>
           <View style={styles.mapBannerTagRow}>
             <Text style={styles.mapBannerTitle}>Monitoring Peta Laboratorium</Text>
@@ -288,11 +336,13 @@ export default function JadwalAsprakScreen() {
       </Pressable>
 
       <View style={styles.filterSection}>
+        {/* Bagian kumpulan chip filter status sesi, kelas, dan laboratorium */}
         <Text style={styles.filterTitle}>Filter Status Sesi:</Text>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterRow}>
+          {/* Daftar horizontal chip filter berdasarkan status sesi */}
           {(
             [
               { key: 'semua', label: `Semua (${classScopedSesiList.length})` },
@@ -337,6 +387,7 @@ export default function JadwalAsprakScreen() {
           horizontal
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.filterRow}>
+          {/* Daftar horizontal chip filter berdasarkan kelas praktikum */}
           {(
             [
               { key: 'semua', label: `Semua Kelas (${statusScopedSesiList.length})` },
@@ -374,11 +425,13 @@ export default function JadwalAsprakScreen() {
 
         {scopedLabs.length > 0 ? (
           <>
+            {/* Menampilkan filter laboratorium jika Asprak memiliki minimal satu lab yang diampu */}
             <Text style={styles.filterTitle}>Filter Laboratorium:</Text>
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.filterRow}>
+              {/* Daftar horizontal chip filter berdasarkan laboratorium yang diampu */}
               <Pressable
                 onPress={() => setLabFilter('semua')}
                 style={({ pressed }) => [
@@ -424,9 +477,11 @@ export default function JadwalAsprakScreen() {
   );
 
   const hasActiveFilter = filter !== 'semua' || classFilter !== 'semua' || labFilter !== 'semua';
+  // Mengecek apakah ada filter status, kelas, atau laboratorium yang sedang aktif
 
   return (
     <View style={styles.root}>
+      {/* Wadah utama layar daftar jadwal sesi Asprak */}
       <FlatList
         data={filteredSesiList}
         extraData={`${filter}:${classFilter}:${labFilter}`}
@@ -440,6 +495,7 @@ export default function JadwalAsprakScreen() {
         ListEmptyComponent={
           loadingSessions ? (
             <View style={styles.loadingWrap}>
+              {/* Tampilan indikator loading saat sesi praktikum sedang dimuat */}
               <ActivityIndicator size="large" color="#0D9488" />
               <Text style={styles.loadingText}>Memuat sesi praktikum...</Text>
             </View>
@@ -471,11 +527,13 @@ export default function JadwalAsprakScreen() {
           )
         }
       />
+      {/* Daftar gulir sesi praktikum dengan header statistik, filter, dan status kosong */}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Definisi gaya tampilan untuk daftar sesi, kartu metrik, banner izin/peta, chip filter, dan loading
   root: {
     flex: 1,
     backgroundColor: '#F8FAFC',

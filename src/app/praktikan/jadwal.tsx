@@ -11,6 +11,7 @@ import {
   Text,
   View,
 } from 'react-native';
+// Mengimpor router, hook React, utilitas scroll header, dan komponen UI React Native
 
 import { EmptyState } from '@/components/empty-state';
 import { SesiCard } from '@/components/sesi-card';
@@ -31,48 +32,68 @@ import {
   SessionDocument,
   SessionStatus,
 } from '@/types/praktikum';
+// Mengimpor komponen tampilan sesi, konteks autentikasi, layanan Firestore, dan tipe data praktikum
 
 type StatusFilter = 'semua' | SessionStatus;
+// Tipe filter status sesi yang mencakup semua status atau status spesifik sesi
 
 export default function PraktikanJadwalScreen() {
+  // Komponen layar daftar jadwal praktikum milik praktikan
   const { user, userDoc } = useAuth();
+  // Mengambil data akun autentikasi dan dokumen profil praktikan
   const [sesiList, setSesiList] = useState<SessionDocument[]>([]);
+  // State seluruh daftar sesi praktikum yang disinkronkan dari Firestore
   const [myAttendances, setMyAttendances] = useState<AttendanceDocument[]>([]);
+  // State daftar catatan kehadiran milik praktikan yang sedang masuk
   const [myLeaves, setMyLeaves] = useState<LeaveRequestDocument[]>([]);
+  // State daftar pengajuan izin ketidakhadiran milik praktikan
   const [loadingSessions, setLoadingSessions] = useState(true);
+  // State indikator pemuatan awal jadwal sesi dari Firestore
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('semua');
+  // State filter status sesi yang sedang aktif dipilih pengguna
 
   const studentUid = userDoc?.uid || user?.uid;
+  // Menentukan UID praktikan dari profil Firestore atau akun Firebase Auth
 
   useEffect(() => {
+    // Mendaftarkan listener real-time untuk sesi praktikum, presensi, dan pengajuan izin
     const unsubSessions = subscribeSessions(
       (items) => {
         setSesiList(items);
+        // Memperbarui daftar sesi praktikum secara real-time
         setLoadingSessions(false);
+        // Menghentikan indikator loading setelah data sesi berhasil dimuat
       },
       () => {
         setLoadingSessions(false);
+        // Menghentikan indikator loading apabila terjadi galat saat memuat sesi
       },
       { autoCloseExpired: false }
     );
 
     let unsubAttendances: (() => void) | null = null;
+    // Menyimpan fungsi berhenti berlangganan listener presensi praktikan
     let unsubLeaves: (() => void) | null = null;
+    // Menyimpan fungsi berhenti berlangganan listener pengajuan izin praktikan
 
     if (studentUid) {
+      // Mendaftarkan listener kehadiran dan izin hanya jika UID praktikan tersedia
       unsubAttendances = subscribeStudentAttendances(studentUid, (items) => {
         setMyAttendances(items);
+        // Memperbarui daftar riwayat kehadiran praktikan
       });
       unsubLeaves = subscribeStudentLeaveRequests(
         studentUid,
         (items) => {
           setMyLeaves(items);
+          // Memperbarui daftar permohonan izin praktikan
         },
         userDoc?.nim
       );
     }
 
     return () => {
+      // Membersihkan seluruh listener Firestore saat layar tidak lagi aktif
       unsubSessions();
       if (unsubAttendances) {
         unsubAttendances();
@@ -84,10 +105,14 @@ export default function PraktikanJadwalScreen() {
   }, [studentUid, userDoc?.nim]);
 
   const studentClass = normalizeClassCode(userDoc?.kelas);
+  // Menormalisasi kode kelas praktikan agar pencocokan dengan sesi konsisten
   const studentLabId = userDoc?.labId?.trim() || '';
+  // Mengambil ID laboratorium penempatan praktikan dengan menghapus spasi berlebih
 
   const scopedSesiList = useMemo(() => {
+    // Menyaring daftar sesi agar hanya menampilkan sesi sesuai lab dan kelas praktikan
     if (userDoc && !studentLabId) return [];
+    // Mengembalikan daftar kosong jika profil sudah dimuat namun belum memiliki labId
     return sesiList.filter((s) => {
       if (studentLabId && s.labId?.trim() !== studentLabId) {
         return false;
@@ -103,13 +128,16 @@ export default function PraktikanJadwalScreen() {
   }, [sesiList, studentLabId, studentClass, userDoc]);
 
   const filteredSesiList = useMemo(() => {
+    // Menyaring sesi berdasarkan chip status aktif lalu mengurutkan prioritas dan waktu terbaru
     const byStatus =
       statusFilter === 'semua'
         ? scopedSesiList
         : scopedSesiList.filter((s) => s.status === statusFilter);
+    // Menerapkan filter status sesi sesuai pilihan pengguna
 
     const statusRank = (status: SessionStatus) =>
       status === 'dibuka' ? 0 : status === 'belum-dibuka' ? 1 : 2;
+    // Memberi prioritas urutan tampilan: dibuka paling atas, lalu belum dibuka, lalu ditutup
 
     return [...byStatus].sort((a, b) => {
       const rankDiff = statusRank(a.status) - statusRank(b.status);
@@ -122,13 +150,20 @@ export default function PraktikanJadwalScreen() {
   }, [scopedSesiList, statusFilter]);
 
   const totalSesi = scopedSesiList.length;
+  // Menghitung total sesi praktikum yang terjadwal untuk praktikan
   const totalDibuka = scopedSesiList.filter((s) => s.status === 'dibuka').length;
+  // Menghitung jumlah sesi yang sedang dibuka untuk presensi
   const totalSudahHadir = myAttendances.filter((a) => a.attendanceStatus !== 'izin').length;
+  // Menghitung jumlah sesi yang sudah dihadiri (tidak termasuk status izin)
   const totalBelumBuka = scopedSesiList.filter((s) => s.status === 'belum-dibuka').length;
+  // Menghitung jumlah sesi mendatang yang belum dibuka
   const totalIzinDisetujui = myLeaves.filter((l) => l.status === 'disetujui').length;
+  // Menghitung jumlah pengajuan izin yang telah disetujui Asprak
   const totalIzinMenunggu = myLeaves.filter((l) => l.status === 'menunggu').length;
+  // Menghitung jumlah pengajuan izin yang masih menunggu verifikasi
 
   const handleCardPress = (sesi: SessionDocument) => {
+    // Menavigasi ke halaman detail sesi saat kartu praktikum diketuk
     router.push({
       pathname: '/praktikan/detail-sesi/[id]',
       params: { id: sesi.id },
@@ -136,11 +171,17 @@ export default function PraktikanJadwalScreen() {
   };
 
   const renderItem = ({ item }: { item: SessionDocument }) => {
+    // Merender setiap kartu sesi beserta status kehadiran, izin, dan tombol pintas presensi
     const presensiItem = myAttendances.find((p) => p.sessionId === item.id);
+    // Mencari catatan presensi praktikan untuk sesi ini
     const leaveItem = myLeaves.find((l) => l.sessionId === item.id);
+    // Mencari catatan pengajuan izin praktikan untuk sesi ini
     const isExcused = presensiItem?.attendanceStatus === 'izin';
+    // Menentukan apakah catatan kehadiran bertipe izin yang telah disetujui
     const isHadir = Boolean(presensiItem && !isExcused);
+    // Menentukan apakah praktikan sudah tercatat hadir secara fisik
     const effectiveLeaveStatus = isExcused ? 'disetujui' : leaveItem?.status;
+    // Menentukan status izin efektif yang ditampilkan pada kartu sesi
 
     return (
       <SesiCard
@@ -171,6 +212,7 @@ export default function PraktikanJadwalScreen() {
 
   const renderHeader = () => (
     <View style={styles.header}>
+      {/* Bagian header daftar jadwal berisi judul, notifikasi izin, kartu metrik, dan filter */}
       <Text style={styles.headerTitle}>Jadwal Praktikum</Text>
 
       {/* Notice jika ada izin yang sedang menunggu keputusan */}
@@ -180,6 +222,7 @@ export default function PraktikanJadwalScreen() {
           accessibilityLabel="Pantau Status Izin Menunggu"
           onPress={() => router.push('/praktikan/riwayat')}
           style={({ pressed }) => [styles.pendingStudentNotice, pressed && styles.cardPressed]}>
+          {/* Banner notifikasi interaktif menuju halaman riwayat izin yang menunggu verifikasi */}
           <View style={{ flex: 1 }}>
             <Text style={styles.pendingStudentTitle}>
               {totalIzinMenunggu} Pengajuan Izin Menunggu Verifikasi Asprak
@@ -194,6 +237,7 @@ export default function PraktikanJadwalScreen() {
 
       {/* Metrics Overview Cards */}
       <View style={styles.metricsGrid}>
+        {/* Kumpulan kartu ringkasan statistik sesi, kehadiran, dan izin praktikan */}
         <View style={styles.metricCard}>
           <Text style={styles.metricVal}>{totalSesi}</Text>
           <Text style={styles.metricLbl}>Total Sesi</Text>
@@ -239,6 +283,7 @@ export default function PraktikanJadwalScreen() {
 
       {/* Filter Section */}
       <View style={styles.filterSection}>
+        {/* Bagian chip filter horizontal untuk menyaring sesi berdasarkan status */}
         <Text style={styles.filterTitle}>Filter Status Sesi:</Text>
         <ScrollView
           horizontal
@@ -277,9 +322,11 @@ export default function PraktikanJadwalScreen() {
   );
 
   const hasActiveFilter = statusFilter !== 'semua';
+  // Menandakan apakah filter status spesifik sedang diterapkan
 
   return (
     <View style={styles.container}>
+      {/* Wadah utama layar jadwal praktikum dengan daftar FlatList */}
       <FlatList
         data={filteredSesiList}
         extraData={statusFilter}
@@ -293,6 +340,7 @@ export default function PraktikanJadwalScreen() {
         ListEmptyComponent={
           loadingSessions ? (
             <View style={styles.loadingState}>
+              {/* Tampilan indikator loading saat jadwal sedang disinkronkan */}
               <ActivityIndicator size="large" color="#EA580C" />
               <Text style={styles.loadingStateText}>
                 Menyinkronkan jadwal praktikum dari Firestore...
@@ -328,12 +376,15 @@ function FilterChip({
   variant?: SessionStatus;
   onPress: () => void;
 }) {
+  // Komponen tombol chip filter status sesi beserta lencana jumlah item
   const getBadgeStyle = () => {
+    // Mengembalikan gaya latar belakang chip sesuai status aktif atau tidak aktif
     if (active) return styles.chipActive;
     return styles.chipInactive;
   };
 
   const getTextStyle = () => {
+    // Mengembalikan gaya teks label chip sesuai status aktif atau tidak aktif
     if (active) return styles.chipTextActive;
     return styles.chipTextInactive;
   };
@@ -346,6 +397,7 @@ function FilterChip({
         pressed && styles.chipPressed,
       ]}
       onPress={onPress}>
+      {/* Tombol chip interaktif dengan label status dan lencana angka opsional */}
       <Text style={[styles.chipText, getTextStyle()]}>{label}</Text>
       {count !== undefined ? (
         <View style={[styles.countBadge, active && styles.countBadgeActive]}>
@@ -359,6 +411,7 @@ function FilterChip({
 }
 
 const styles = StyleSheet.create({
+  // Kumpulan gaya tata letak untuk layar jadwal, kartu metrik, chip filter, dan status loading
   container: {
     flex: 1,
     backgroundColor: '#F8FAFC',

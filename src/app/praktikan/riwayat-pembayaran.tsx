@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -14,8 +14,10 @@ import {
 
 import { EmptyState } from '@/components/empty-state';
 import { MetricGridItem, MetricsGrid } from '@/components/metrics-grid';
+import { PaginationControls } from '@/components/pagination-controls';
 import { StatusBadge } from '@/components/status-badge';
 import { useAuth } from '@/context/auth-context';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import { subscribeStudentPayments } from '@/services/payment-service';
 import { PaymentDocument, PaymentStatus } from '@/types/praktikum';
 import { formatRupiah } from '@/utils/format';
@@ -127,6 +129,9 @@ export default function PraktikanRiwayatPembayaranScreen() {
     if (filter === 'semua') return payments;
     return payments.filter((item) => item.status === filter);
   }, [payments, filter]);
+
+  const listRef = useRef<FlatList<PaymentDocument>>(null);
+  const pagination = usePagination(filteredPayments, DEFAULT_PAGE_SIZE, filter);
 
   const renderHeader = () => (
     // Fungsi render bagian header FlatList berisi banner judul, pesan galat, grid metrik, dan chip filter.
@@ -255,10 +260,26 @@ export default function PraktikanRiwayatPembayaranScreen() {
         </View>
       ) : (
         <FlatList
-          data={filteredPayments}
-          extraData={filter}
+          ref={listRef}
+          data={pagination.paginatedItems}
+          extraData={`${filter}:${pagination.page}`}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={renderHeader()}
+          ListFooterComponent={
+            <PaginationControls
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              totalItems={pagination.totalItems}
+              startIndex={pagination.startIndex}
+              endIndex={pagination.endIndex}
+              accentColor="#EA580C"
+              itemLabel="transaksi"
+              onPageChange={(next) => {
+                pagination.setPage(next);
+                listRef.current?.scrollToOffset({ offset: 0, animated: true });
+              }}
+            />
+          }
           renderItem={renderPaymentItem}
           contentContainerStyle={styles.listContent}
           ListEmptyComponent={

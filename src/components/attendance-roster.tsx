@@ -12,6 +12,8 @@ import {
 } from 'react-native';
 
 import { EmptyState } from '@/components/empty-state';
+import { PaginationControls } from '@/components/pagination-controls';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import { formatDistanceMeters } from '@/services/location-service';
 import { AttendanceStatus } from '@/types/praktikum';
 
@@ -84,6 +86,8 @@ export function AttendanceRoster({
     }
     return rows;
   }, [rows, filter]);
+
+  const pagination = usePagination(filteredRows, DEFAULT_PAGE_SIZE, filter);
 
   const handleSubmitManual = async () => {
     if (!manualTarget || !onManualAttend) return;
@@ -167,7 +171,7 @@ export function AttendanceRoster({
         />
       ) : (
         <View style={styles.list}>
-          {filteredRows.map((item) => {
+          {pagination.paginatedItems.map((item) => {
             const canManualAttend =
               Boolean(onManualAttend) &&
               !item.attendanceStatus &&
@@ -259,6 +263,16 @@ export function AttendanceRoster({
               </View>
             );
           })}
+          <PaginationControls
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            accentColor="#0D9488"
+            itemLabel="praktikan"
+            onPageChange={pagination.setPage}
+          />
         </View>
       )}
 

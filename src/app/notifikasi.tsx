@@ -1,7 +1,7 @@
 /** Pusat Notifikasi in-app — riwayat real-time & fallback saat push tidak aktif. */
 
 import { router, type Href } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -16,8 +16,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DeviceStatusBanner } from '@/components/device-status-banner';
 import { EmptyState } from '@/components/empty-state';
+import { PaginationControls } from '@/components/pagination-controls';
 import { UserRole, useAuth } from '@/context/auth-context';
 import { useDeviceResilience } from '@/hooks/use-device-resilience';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import {
   getNotificationPermissionState,
   markNotificationAsRead,
@@ -100,6 +102,8 @@ export default function NotifikasiScreen() {
   }, [user?.uid, loadPermission]);
 
   const unreadCount = useMemo(() => items.filter((item) => !item.isRead).length, [items]);
+  const listRef = useRef<FlatList<NotificationDocument>>(null);
+  const pagination = usePagination(items, DEFAULT_PAGE_SIZE);
 
   const handleOpen = async (item: NotificationDocument) => {
     if (!item.isRead) {
@@ -220,10 +224,27 @@ export default function NotifikasiScreen() {
 
         <Text style={styles.sectionTitle}>Riwayat Notifikasi</Text>
         <FlatList
-          data={items}
+          ref={listRef}
+          data={pagination.paginatedItems}
+          extraData={pagination.page}
           keyExtractor={(item) => item.id}
           renderItem={renderItem}
           ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+          ListFooterComponent={
+            <PaginationControls
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              totalItems={pagination.totalItems}
+              startIndex={pagination.startIndex}
+              endIndex={pagination.endIndex}
+              accentColor={accent}
+              itemLabel="notifikasi"
+              onPageChange={(next) => {
+                pagination.setPage(next);
+                listRef.current?.scrollToOffset({ offset: 0, animated: true });
+              }}
+            />
+          }
           ListEmptyComponent={
             loading ? (
               <View style={styles.loadingState}>

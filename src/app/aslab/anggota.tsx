@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   ActivityIndicator,
@@ -17,8 +17,10 @@ import {
 import { ConfirmationModal } from '@/components/confirmation-modal';
 import { EmptyState } from '@/components/empty-state';
 import { MetricsGrid, type MetricGridItem } from '@/components/metrics-grid';
+import { PaginationControls } from '@/components/pagination-controls';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import { ensureDefaultCourse, subscribeManagedCourses } from '@/services/course-service';
 import { normalizeClassCode } from '@/services/attendance-service';
 import {
@@ -136,6 +138,13 @@ export default function AslabAnggotaScreen() {
       );
     });
   }, [members, roleFilter, selectedLabId, classFilter, searchQuery, labNameById]);
+
+  const listRef = useRef<FlatList<LabMemberDocument>>(null);
+  const pagination = usePagination(
+    filteredMembers,
+    DEFAULT_PAGE_SIZE,
+    `${selectedCourseId}:${roleFilter}:${selectedLabId}:${classFilter}:${searchQuery}`
+  );
 
   const metrics: MetricGridItem[] = useMemo(() => {
     const totalPraktikan = members.filter((m) => m.role === 'praktikan').length;
@@ -485,12 +494,28 @@ export default function AslabAnggotaScreen() {
         />
       </View>
       <FlatList
-        data={filteredMembers}
-        extraData={`${selectedCourseId}:${roleFilter}:${selectedLabId}:${classFilter}:${searchQuery}`}
+        ref={listRef}
+        data={pagination.paginatedItems}
+        extraData={`${selectedCourseId}:${roleFilter}:${selectedLabId}:${classFilter}:${searchQuery}:${pagination.page}`}
         keyboardShouldPersistTaps="handled"
         removeClippedSubviews={false}
         keyExtractor={(item) => item.id}
         renderItem={renderMemberCard}
+        ListFooterComponent={
+          <PaginationControls
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            accentColor={Colors.aslabAccent}
+            itemLabel="anggota"
+            onPageChange={(next) => {
+              pagination.setPage(next);
+              listRef.current?.scrollToOffset({ offset: 0, animated: true });
+            }}
+          />
+        }
         contentContainerStyle={styles.listContent}
         onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}

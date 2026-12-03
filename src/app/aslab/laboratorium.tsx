@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   ActivityIndicator,
@@ -18,6 +18,7 @@ import {
 import { ConfirmationModal } from '@/components/confirmation-modal';
 import { EmptyState } from '@/components/empty-state';
 import { MetricsGrid, type MetricGridItem } from '@/components/metrics-grid';
+import { PaginationControls } from '@/components/pagination-controls';
 import {
   DEFAULT_FINE_AMOUNT,
   DEFAULT_GRACE_MINUTES,
@@ -25,6 +26,7 @@ import {
 } from '@/constants/praktikum-config';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import { ensureDefaultCourse, subscribeManagedCourses } from '@/services/course-service';
 import { subscribeAllActiveMembers } from '@/services/lab-member-service';
 import { createLab, deleteLab, subscribeLabs, updateLab } from '@/services/lab-service';
@@ -129,6 +131,13 @@ export default function AslabLaboratoriumScreen() {
       );
     });
   }, [labs, selectedCourseId, statusFilter, searchQuery, managedCourseIds]);
+
+  const listRef = useRef<FlatList<LabLocationDocument>>(null);
+  const pagination = usePagination(
+    filteredLabs,
+    DEFAULT_PAGE_SIZE,
+    `${selectedCourseId}:${statusFilter}:${searchQuery}`
+  );
 
   const metrics: MetricGridItem[] = useMemo(() => {
     const labIdSet = new Set(filteredLabs.map((l) => l.id));
@@ -377,11 +386,28 @@ export default function AslabLaboratoriumScreen() {
         />
       </View>
       <FlatList
-        data={filteredLabs}
+        ref={listRef}
+        data={pagination.paginatedItems}
+        extraData={`${selectedCourseId}:${statusFilter}:${searchQuery}:${pagination.page}`}
         keyboardShouldPersistTaps="handled"
         removeClippedSubviews={false}
         keyExtractor={(item) => item.id}
         renderItem={renderLabCard}
+        ListFooterComponent={
+          <PaginationControls
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            accentColor={Colors.aslabAccent}
+            itemLabel="laboratorium"
+            onPageChange={(next) => {
+              pagination.setPage(next);
+              listRef.current?.scrollToOffset({ offset: 0, animated: true });
+            }}
+          />
+        }
         contentContainerStyle={styles.listContent}
         onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}

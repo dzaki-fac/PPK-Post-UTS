@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   FlatList,
@@ -13,9 +13,11 @@ import {
 // Mengimpor router Expo, hook React, utilitas scroll header, dan komponen UI React Native
 
 import { EmptyState } from '@/components/empty-state';
+import { PaginationControls } from '@/components/pagination-controls';
 import { StatusBadge } from '@/components/status-badge';
 import { useAuth } from '@/context/auth-context';
 import { usePraktikum } from '@/context/praktikum-context';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import {
   normalizeClassCode,
   subscribeAllAttendances,
@@ -308,6 +310,13 @@ export default function RekapAsistenScreen() {
     approvedLeaves,
     userDoc,
   ]);
+
+  const listRef = useRef<FlatList<RekapSesiItem>>(null);
+  const pagination = usePagination(
+    rekapData,
+    DEFAULT_PAGE_SIZE,
+    `${statusFilter}:${classFilter}:${labFilter}`
+  );
 
   const scopedSessionIds = useMemo(() => new Set(sesiList.map((s) => s.id)), [sesiList]);
   // Set ID sesi yang berada dalam cakupan lab asisten
@@ -604,11 +613,27 @@ export default function RekapAsistenScreen() {
     <View style={styles.container}>
       {/* Kontainer utama layar rekapitulasi presensi */}
       <FlatList
-        data={rekapData}
-        extraData={`${statusFilter}:${classFilter}:${labFilter}`}
+        ref={listRef}
+        data={pagination.paginatedItems}
+        extraData={`${statusFilter}:${classFilter}:${labFilter}:${pagination.page}`}
         keyExtractor={(item) => item.sesi.id}
         renderItem={renderRekapCard}
         ListHeaderComponent={renderHeader}
+        ListFooterComponent={
+          <PaginationControls
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            accentColor="#0D9488"
+            itemLabel="rekap sesi"
+            onPageChange={(next) => {
+              pagination.setPage(next);
+              listRef.current?.scrollToOffset({ offset: 0, animated: true });
+            }}
+          />
+        }
         contentContainerStyle={styles.listContainer}
         onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}

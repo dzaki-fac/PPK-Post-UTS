@@ -1,7 +1,8 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   FlatList,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -12,11 +13,15 @@ import {
 } from 'react-native';
 // Mengimpor React, utilitas scroll header, dan komponen UI dasar React Native
 
+import { AICategoryBadge } from '@/components/ai-category-badge';
 import { ConfirmationModal } from '@/components/confirmation-modal';
 import { EmptyState } from '@/components/empty-state';
+import { LeaveAttachmentViewer } from '@/components/leave-attachment-viewer';
 import { LeaveCard } from '@/components/leave-card';
+import { PaginationControls } from '@/components/pagination-controls';
 import { useAuth } from '@/context/auth-context';
 import { usePraktikum } from '@/context/praktikum-context';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import { normalizeClassCode } from '@/services/attendance-service';
 import { buildFallbackDefaultLabs, subscribeLabs } from '@/services/lab-service';
 import {
@@ -72,7 +77,9 @@ export default function ModerasiIzinScreen() {
     return [];
   }, [rawLabIds, rawLabId]);
 
-  // State Modal Konfirmasi Persetujuan & Error
+  // State Modal Detail, Persetujuan & Error
+  const [detailTarget, setDetailTarget] = useState<LeaveRequestDocument | null>(null);
+  // Menyimpan permohonan izin yang sedang dibuka pada modal detail Asprak
   const [approveTarget, setApproveTarget] = useState<LeaveRequestDocument | null>(null);
   // Menyimpan permohonan izin yang sedang dikonfirmasi untuk disetujui
   const [actionError, setActionError] = useState<string | null>(null);
@@ -154,6 +161,13 @@ export default function ModerasiIzinScreen() {
       return true;
     });
   }, [scopedRequests, activeFilter, labFilter, classFilter, sessionById]);
+
+  const listRef = useRef<FlatList<LeaveRequestDocument>>(null);
+  const pagination = usePagination(
+    filteredRequests,
+    DEFAULT_PAGE_SIZE,
+    `${activeFilter}:${classFilter}:${labFilter}`
+  );
 
   // Statistik Ringkasan Metrik
   const stats = useMemo(() => {
@@ -401,8 +415,9 @@ export default function ModerasiIzinScreen() {
     <View style={styles.container}>
       {/* Kontainer utama layar moderasi izin */}
       <FlatList
-        data={filteredRequests}
-        extraData={`${activeFilter}:${classFilter}:${labFilter}`}
+        ref={listRef}
+        data={pagination.paginatedItems}
+        extraData={`${activeFilter}:${classFilter}:${labFilter}:${pagination.page}`}
         keyExtractor={(item) => item.id}
         onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}
@@ -410,6 +425,7 @@ export default function ModerasiIzinScreen() {
           <LeaveCard
             request={item}
             isProcessing={isProcessing}
+            onPressDetail={(target) => setDetailTarget(target)}
             onApprove={(target) => setApproveTarget(target)}
             onReject={(target) => {
               setRejectTarget(target);
@@ -419,6 +435,21 @@ export default function ModerasiIzinScreen() {
           />
         )}
         ListHeaderComponent={renderHeader()}
+        ListFooterComponent={
+          <PaginationControls
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            accentColor="#0D9488"
+            itemLabel="pengajuan"
+            onPageChange={(next) => {
+              pagination.setPage(next);
+              listRef.current?.scrollToOffset({ offset: 0, animated: true });
+            }}
+          />
+        }
         contentContainerStyle={styles.listContainer}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={
@@ -482,6 +513,165 @@ export default function ModerasiIzinScreen() {
           ) : null}
         </View>
       </ConfirmationModal>
+
+      {/* Modal Detail Permohonan Izin Asprak (termasuk pratinjau file/gambar lampiran) */}
+      <Modal
+        visible={Boolean(detailTarget)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDetailTarget(null)}>
+        <View style={styles.detailModalOverlay}>
+          <View style={styles.detailModalCard}>
+            <View style={styles.detailModalHeader}>
+              <View style={styles.detailModalHeaderLeft}>
+                <View style={styles.detailModalBadge}>
+                  <Text style={styles.detailModalBadgeText}>DETAIL PERMOHONAN IZIN</Text>
+                </View>
+                <Text style={styles.detailModalTitle} numberOfLines={2}>
+                  {detailTarget?.studentName} ({detailTarget?.studentClass})
+                </Text>
+                <Text style={styles.detailModalSub}>
+                  NIM: {detailTarget?.studentNim} • {detailTarget?.sessionName}
+                </Text>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Tutup detail izin"
+                onPress={() => setDetailTarget(null)}
+                style={styles.detailModalCloseBtn}
+                hitSlop={8}>
+                <Text style={styles.detailModalCloseText}>✕</Text>
+              </Pressable>
+            </View>
+
+            <ScrollView style={styles.detailModalBody} showsVerticalScrollIndicator={false}>
+              <View style={styles.detailInfoBox}>
+                <Text style={styles.detailSectionLabel}>Status Pengajuan</Text>
+                <Text
+                  style={[
+                    styles.detailStatusValue,
+                    detailTarget?.status === 'disetujui'
+                      ? { color: '#15803D' }
+                      : detailTarget?.status === 'ditolak'
+                      ? { color: '#B91C1C' }
+                      : { color: '#B45309' },
+                  ]}>
+                  {detailTarget?.status === 'disetujui'
+                    ? 'Izin Disetujui'
+                    : detailTarget?.status === 'ditolak'
+                    ? 'Izin Ditolak'
+                    : 'Menunggu Verifikasi'}
+                </Text>
+              </View>
+
+              <View style={styles.detailInfoBox}>
+                <Text style={styles.detailSectionLabel}>Alasan Tertulis Praktikan</Text>
+                <Text style={styles.detailReasonText}>{detailTarget?.alasan}</Text>
+                {detailTarget?.lampiranUrl ? (
+                  <LeaveAttachmentViewer
+                    url={detailTarget.lampiranUrl}
+                    fileName={detailTarget.lampiranName}
+                    mimeType={detailTarget.lampiranMimeType}
+                    sizeBytes={detailTarget.lampiranSizeBytes}
+                    accentColor="#0D9488"
+                  />
+                ) : null}
+              </View>
+
+              {detailTarget?.aiClassification ? (
+                <View style={styles.detailAiBox}>
+                  <View style={styles.detailAiHeader}>
+                    <Text style={styles.detailAiTitle}>Rekomendasi AI (Model EDOM)</Text>
+                    <AICategoryBadge
+                      category={detailTarget.aiClassification.category}
+                      confidence={detailTarget.aiClassification.confidence}
+                      size="small"
+                    />
+                  </View>
+                  {detailTarget.aiClassification.rawSummary ? (
+                    <Text style={styles.detailAiSummary}>
+                      {detailTarget.aiClassification.rawSummary}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+
+              {detailTarget && detailTarget.status !== 'menunggu' ? (
+                <View
+                  style={[
+                    styles.detailDecisionBox,
+                    detailTarget.status === 'disetujui'
+                      ? styles.detailDecisionApproved
+                      : styles.detailDecisionRejected,
+                  ]}>
+                  <Text
+                    style={[
+                      styles.detailDecisionTitle,
+                      detailTarget.status === 'disetujui'
+                        ? { color: '#15803D' }
+                        : { color: '#B91C1C' },
+                    ]}>
+                    Keputusan Asprak: {detailTarget.status === 'disetujui' ? 'DISETUJUI' : 'DITOLAK'}
+                  </Text>
+                  {detailTarget.reviewerName ? (
+                    <Text style={styles.detailDecisionSub}>
+                      Oleh: {detailTarget.reviewerName}
+                    </Text>
+                  ) : null}
+                  {detailTarget.reviewNotes ? (
+                    <Text style={styles.detailDecisionNotes}>
+                      Catatan: {`"${detailTarget.reviewNotes}"`}
+                    </Text>
+                  ) : null}
+                </View>
+              ) : null}
+            </ScrollView>
+
+            <View style={styles.detailModalFooter}>
+              {detailTarget?.status === 'menunggu' ? (
+                <>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={isProcessing}
+                    onPress={() => {
+                      const target = detailTarget;
+                      setDetailTarget(null);
+                      setRejectTarget(target);
+                      setRejectNotes('');
+                      setRejectError(null);
+                    }}
+                    style={({ pressed }) => [
+                      styles.detailRejectBtn,
+                      pressed && styles.pressed,
+                    ]}>
+                    <Text style={styles.detailActionText}>Tolak</Text>
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    disabled={isProcessing}
+                    onPress={() => {
+                      const target = detailTarget;
+                      setDetailTarget(null);
+                      setApproveTarget(target);
+                    }}
+                    style={({ pressed }) => [
+                      styles.detailApproveBtn,
+                      pressed && styles.pressed,
+                    ]}>
+                    <Text style={styles.detailActionText}>Setujui</Text>
+                  </Pressable>
+                </>
+              ) : null}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setDetailTarget(null)}
+                style={({ pressed }) => [styles.detailCloseFooterBtn, pressed && styles.pressed]}>
+                <Text style={styles.detailCloseFooterText}>Tutup</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -694,6 +884,193 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#DC2626',
     fontWeight: '600',
+  },
+  detailModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(15, 23, 42, 0.65)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  detailModalCard: {
+    width: '100%',
+    maxWidth: 500,
+    maxHeight: '88%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 20,
+  },
+  detailModalHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'flex-start',
+    paddingBottom: 12,
+    marginBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: '#F1F5F9',
+    gap: 10,
+  },
+  detailModalHeaderLeft: {
+    flex: 1,
+    gap: 4,
+  },
+  detailModalBadge: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#F0FDFA',
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    borderRadius: 16,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+  },
+  detailModalBadgeText: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#0D9488',
+    letterSpacing: 0.4,
+  },
+  detailModalTitle: {
+    fontSize: 16.5,
+    fontWeight: '800',
+    color: '#0F172A',
+  },
+  detailModalSub: {
+    fontSize: 12,
+    color: '#64748B',
+  },
+  detailModalCloseBtn: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F1F5F9',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  detailModalCloseText: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#64748B',
+  },
+  detailModalBody: {
+    marginBottom: 14,
+  },
+  detailInfoBox: {
+    backgroundColor: '#F8FAFC',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    padding: 12,
+    marginBottom: 10,
+    gap: 4,
+  },
+  detailSectionLabel: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#475569',
+  },
+  detailStatusValue: {
+    fontSize: 13.5,
+    fontWeight: '800',
+  },
+  detailReasonText: {
+    fontSize: 13,
+    color: '#0F172A',
+    lineHeight: 20,
+  },
+  detailAiBox: {
+    backgroundColor: '#F0FDFA',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#99F6E4',
+    padding: 12,
+    marginBottom: 10,
+    gap: 6,
+  },
+  detailAiHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    flexWrap: 'wrap',
+  },
+  detailAiTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#0F766E',
+  },
+  detailAiSummary: {
+    fontSize: 12,
+    color: '#134E4A',
+    lineHeight: 18,
+  },
+  detailDecisionBox: {
+    borderRadius: 12,
+    borderWidth: 1,
+    padding: 12,
+    gap: 3,
+  },
+  detailDecisionApproved: {
+    backgroundColor: '#F0FDF4',
+    borderColor: '#BBF7D0',
+  },
+  detailDecisionRejected: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+  },
+  detailDecisionTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  detailDecisionSub: {
+    fontSize: 11.5,
+    color: '#64748B',
+  },
+  detailDecisionNotes: {
+    fontSize: 12,
+    color: '#334155',
+    fontStyle: 'italic',
+    marginTop: 2,
+  },
+  detailModalFooter: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    gap: 8,
+    paddingTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: '#F1F5F9',
+  },
+  detailRejectBtn: {
+    backgroundColor: '#DC2626',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+  },
+  detailApproveBtn: {
+    backgroundColor: '#0D9488',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+  },
+  detailActionText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  detailCloseFooterBtn: {
+    backgroundColor: '#0F172A',
+    borderRadius: 10,
+    paddingVertical: 10,
+    paddingHorizontal: 18,
+    alignItems: 'center',
+  },
+  detailCloseFooterText: {
+    color: '#FFFFFF',
+    fontSize: 13,
+    fontWeight: '700',
   },
   pressed: {
     opacity: 0.85,

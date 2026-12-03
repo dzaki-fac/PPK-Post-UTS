@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   ActivityIndicator,
@@ -14,8 +14,10 @@ import {
 // Mengimpor router, hook React, utilitas scroll header, dan komponen UI React Native
 
 import { EmptyState } from '@/components/empty-state';
+import { PaginationControls } from '@/components/pagination-controls';
 import { SesiCard } from '@/components/sesi-card';
 import { useAuth } from '@/context/auth-context';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import {
   normalizeClassCode,
   subscribeStudentAttendances,
@@ -148,6 +150,9 @@ export default function PraktikanJadwalScreen() {
       return bTime.localeCompare(aTime);
     });
   }, [scopedSesiList, statusFilter]);
+
+  const listRef = useRef<FlatList<SessionDocument>>(null);
+  const pagination = usePagination(filteredSesiList, DEFAULT_PAGE_SIZE, statusFilter);
 
   const totalSesi = scopedSesiList.length;
   // Menghitung total sesi praktikum yang terjadwal untuk praktikan
@@ -328,11 +333,27 @@ export default function PraktikanJadwalScreen() {
     <View style={styles.container}>
       {/* Wadah utama layar jadwal praktikum dengan daftar FlatList */}
       <FlatList
-        data={filteredSesiList}
-        extraData={statusFilter}
+        ref={listRef}
+        data={pagination.paginatedItems}
+        extraData={`${statusFilter}:${pagination.page}`}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         ListHeaderComponent={renderHeader()}
+        ListFooterComponent={
+          <PaginationControls
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            accentColor="#EA580C"
+            itemLabel="sesi"
+            onPageChange={(next) => {
+              pagination.setPage(next);
+              listRef.current?.scrollToOffset({ offset: 0, animated: true });
+            }}
+          />
+        }
         contentContainerStyle={styles.listContainer}
         onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}

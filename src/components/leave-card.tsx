@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -8,10 +7,12 @@ import {
 } from 'react-native';
 
 import { AICategoryBadge } from './ai-category-badge';
+import { LeaveAttachmentViewer } from './leave-attachment-viewer';
 import { LeaveRequestDocument } from '@/services/leave-service';
 
 export interface LeaveCardProps {
   request: LeaveRequestDocument;
+  onPressDetail?: (request: LeaveRequestDocument) => void;
   onApprove?: (request: LeaveRequestDocument) => void;
   onReject?: (request: LeaveRequestDocument) => void;
   isProcessing?: boolean;
@@ -19,6 +20,7 @@ export interface LeaveCardProps {
 
 export function LeaveCard({
   request,
+  onPressDetail,
   onApprove,
   onReject,
   isProcessing = false,
@@ -103,16 +105,13 @@ export function LeaveCard({
         <Text style={styles.reasonText}>{request.alasan}</Text>
 
         {request.lampiranUrl ? (
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => {
-              if (request.lampiranUrl) {
-                Linking.openURL(request.lampiranUrl).catch(() => {});
-              }
-            }}
-            style={({ pressed }) => [styles.linkWrap, pressed && styles.pressed]}>
-            <Text style={styles.linkText}>Lihat Berkas Lampiran / Surat Bukti</Text>
-          </Pressable>
+          <LeaveAttachmentViewer
+            url={request.lampiranUrl}
+            fileName={request.lampiranName}
+            mimeType={request.lampiranMimeType}
+            sizeBytes={request.lampiranSizeBytes}
+            accentColor="#0D9488"
+          />
         ) : null}
       </View>
 
@@ -170,35 +169,50 @@ export function LeaveCard({
       )}
 
       {/* 6. Action Buttons for Assistant (Human in the loop) */}
-      {isPending && onApprove && onReject && (
-        <View style={styles.actionRow}>
+      <View style={styles.cardBottomActions}>
+        {onPressDetail ? (
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Tolak Permohonan Izin"
-            disabled={isProcessing}
-            onPress={() => onReject(request)}
+            accessibilityLabel={`Lihat detail pengajuan izin ${request.studentName}`}
+            onPress={() => onPressDetail(request)}
             style={({ pressed }) => [
-              styles.actionButton,
-              styles.rejectButton,
-              (pressed || isProcessing) && styles.pressed,
+              styles.detailButton,
+              pressed && styles.pressed,
             ]}>
-            <Text style={styles.rejectButtonText}>Tolak Izin</Text>
+            <Text style={styles.detailButtonText}>Lihat Detail & Lampiran</Text>
           </Pressable>
+        ) : null}
 
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Setujui Permohonan Izin"
-            disabled={isProcessing}
-            onPress={() => onApprove(request)}
-            style={({ pressed }) => [
-              styles.actionButton,
-              styles.approveButton,
-              (pressed || isProcessing) && styles.pressed,
-            ]}>
-            <Text style={styles.approveButtonText}>Setujui Izin</Text>
-          </Pressable>
-        </View>
-      )}
+        {isPending && onApprove && onReject ? (
+          <View style={styles.actionRow}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Tolak Permohonan Izin"
+              disabled={isProcessing}
+              onPress={() => onReject(request)}
+              style={({ pressed }) => [
+                styles.actionButton,
+                styles.rejectButton,
+                (pressed || isProcessing) && styles.pressed,
+              ]}>
+              <Text style={styles.rejectButtonText}>Tolak Izin</Text>
+            </Pressable>
+
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Setujui Permohonan Izin"
+              disabled={isProcessing}
+              onPress={() => onApprove(request)}
+              style={({ pressed }) => [
+                styles.actionButton,
+                styles.approveButton,
+                (pressed || isProcessing) && styles.pressed,
+              ]}>
+              <Text style={styles.approveButtonText}>Setujui Izin</Text>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -341,14 +355,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: '#0F172A',
   },
-  linkWrap: {
-    marginTop: 4,
-  },
-  linkText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#0D9488',
-  },
   aiBox: {
     backgroundColor: '#F0FDFA',
     borderRadius: 10,
@@ -417,10 +423,27 @@ const styles = StyleSheet.create({
     fontStyle: 'italic',
     marginTop: 2,
   },
+  cardBottomActions: {
+    gap: 10,
+  },
+  detailButton: {
+    minHeight: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    backgroundColor: '#F8FAFC',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  detailButtonText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F766E',
+  },
   actionRow: {
     flexDirection: 'row',
     gap: 12,
-    marginTop: 4,
   },
   actionButton: {
     flex: 1,

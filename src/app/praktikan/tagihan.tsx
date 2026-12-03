@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -14,8 +14,10 @@ import {
 
 import { EmptyState } from '@/components/empty-state';
 import { MetricGridItem, MetricsGrid } from '@/components/metrics-grid';
+import { PaginationControls } from '@/components/pagination-controls';
 import { StatusBadge } from '@/components/status-badge';
 import { useAuth } from '@/context/auth-context';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import {
   subscribeStudentFines,
   subscribeStudentPayments,
@@ -239,6 +241,19 @@ export default function PraktikanTagihanScreen() {
     if (paymentFilter === 'semua') return payments;
     return payments.filter((item) => item.status === paymentFilter);
   }, [payments, paymentFilter]);
+
+  const finesListRef = useRef<FlatList<FineDocument>>(null);
+  const paymentsListRef = useRef<FlatList<PaymentDocument>>(null);
+  const finesPagination = usePagination(
+    filteredFines,
+    DEFAULT_PAGE_SIZE,
+    `${activeTab}:${fineFilter}`
+  );
+  const paymentsPagination = usePagination(
+    filteredPayments,
+    DEFAULT_PAGE_SIZE,
+    `${activeTab}:${paymentFilter}`
+  );
 
   const renderHeader = () => (
     // Fungsi render bagian atas FlatList berisi judul, tombol riwayat lengkap, tab switcher, metrik, dan chip filter.
@@ -520,10 +535,26 @@ export default function PraktikanTagihanScreen() {
         </View>
       ) : activeTab === 'tagihan' ? (
         <FlatList
-          data={filteredFines}
-          extraData={`${activeTab}:${fineFilter}`}
+          ref={finesListRef}
+          data={finesPagination.paginatedItems}
+          extraData={`${activeTab}:${fineFilter}:${finesPagination.page}`}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={renderHeader()}
+          ListFooterComponent={
+            <PaginationControls
+              page={finesPagination.page}
+              totalPages={finesPagination.totalPages}
+              totalItems={finesPagination.totalItems}
+              startIndex={finesPagination.startIndex}
+              endIndex={finesPagination.endIndex}
+              accentColor="#EA580C"
+              itemLabel="tagihan"
+              onPageChange={(next) => {
+                finesPagination.setPage(next);
+                finesListRef.current?.scrollToOffset({ offset: 0, animated: true });
+              }}
+            />
+          }
           renderItem={renderFineCard}
           contentContainerStyle={styles.listContent}
           onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
@@ -548,10 +579,26 @@ export default function PraktikanTagihanScreen() {
         />
       ) : (
         <FlatList
-          data={filteredPayments}
-          extraData={`${activeTab}:${paymentFilter}`}
+          ref={paymentsListRef}
+          data={paymentsPagination.paginatedItems}
+          extraData={`${activeTab}:${paymentFilter}:${paymentsPagination.page}`}
           keyExtractor={(item) => item.id}
           ListHeaderComponent={renderHeader()}
+          ListFooterComponent={
+            <PaginationControls
+              page={paymentsPagination.page}
+              totalPages={paymentsPagination.totalPages}
+              totalItems={paymentsPagination.totalItems}
+              startIndex={paymentsPagination.startIndex}
+              endIndex={paymentsPagination.endIndex}
+              accentColor="#EA580C"
+              itemLabel="transaksi"
+              onPageChange={(next) => {
+                paymentsPagination.setPage(next);
+                paymentsListRef.current?.scrollToOffset({ offset: 0, animated: true });
+              }}
+            />
+          }
           renderItem={renderPaymentCard}
           contentContainerStyle={styles.listContent}
           onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}

@@ -1,9 +1,8 @@
 import { router } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   FlatList,
-  Linking,
   Modal,
   Platform,
   Pressable,
@@ -16,9 +15,12 @@ import {
 
 import { AICategoryBadge } from '@/components/ai-category-badge';
 import { EmptyState } from '@/components/empty-state';
+import { LeaveAttachmentViewer } from '@/components/leave-attachment-viewer';
+import { PaginationControls } from '@/components/pagination-controls';
 import { StatusBadge } from '@/components/status-badge';
 import { useAuth } from '@/context/auth-context';
 import { usePraktikum } from '@/context/praktikum-context';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import { subscribeStudentAttendances } from '@/services/attendance-service';
 import {
   LeaveRequestDocument,
@@ -57,6 +59,22 @@ export default function PraktikanRiwayatScreen() {
   // State untuk menyimpan item permohonan izin yang sedang dibuka pada modal detail.
   const [selectedPresensiModal, setSelectedPresensiModal] = useState<RiwayatItem | null>(null);
   // State untuk menyimpan item riwayat presensi yang sedang dibuka pada modal detail.
+
+  const selectedPresensiLeave = useMemo(() => {
+    if (!selectedPresensiModal || selectedPresensiModal.attendanceStatus !== 'izin') {
+      return undefined;
+    }
+    return (
+      leaveRequests.find(
+        (l) => l.sessionId === selectedPresensiModal.sesiId && l.status === 'disetujui'
+      ) ?? leaveRequests.find((l) => l.sessionId === selectedPresensiModal.sesiId)
+    );
+  }, [selectedPresensiModal, leaveRequests]);
+
+  const selectedPresensiAttendanceTimestamp = useMemo(() => {
+    if (!selectedPresensiModal) return undefined;
+    return firestoreAttendances.find((a) => a.id === selectedPresensiModal.id)?.timestamp;
+  }, [selectedPresensiModal, firestoreAttendances]);
 
   // Subscribe ke pengajuan izin praktikan, riwayat presensi, dan data sesi secara real-time
   useEffect(() => {
@@ -177,6 +195,11 @@ export default function PraktikanRiwayatScreen() {
       ? Math.min(100, Math.round((totalHadir / totalSesiTersedia) * 100))
       : 0;
   // Menghitung persentase keaktifan kehadiran praktikan dibatasi maksimal 100%.
+
+  const presensiListRef = useRef<FlatList<RiwayatItem>>(null);
+  const leaveListRef = useRef<FlatList<LeaveRequestDocument>>(null);
+  const riwayatPagination = usePagination(riwayatList, DEFAULT_PAGE_SIZE, activeTab);
+  const leavePagination = usePagination(leaveRequests, DEFAULT_PAGE_SIZE, activeTab);
 
   // Statistik Izin
   const leaveStats = useMemo(() => {
@@ -299,13 +322,13 @@ export default function PraktikanRiwayatScreen() {
     // Penanda status permohonan izin ditolak.
 
     return (
-      <Pressable
-        style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-        onPress={() => setSelectedLeaveModal(item)}
-        accessibilityRole="button"
-        accessibilityLabel={`Buka detail pengajuan izin ${item.sessionName}`}>
-        {/* Kartu interaktif yang membuka modal detail permohonan izin saat ditekan. */}
-        <View style={styles.cardHeader}>
+      <View style={styles.card}>
+        {/* Kartu permohonan izin dengan pratinjau lampiran dan tombol lihat detail tanpa nested button. */}
+        <Pressable
+          style={({ pressed }) => [styles.cardHeader, pressed && styles.cardPressed]}
+          onPress={() => setSelectedLeaveModal(item)}
+          accessibilityRole="button"
+          accessibilityLabel={`Buka detail pengajuan izin ${item.sessionName}`}>
           {/* Baris judul sesi, kelas praktikan, dan pil status verifikasi izin. */}
           <View style={styles.titleWrap}>
             <Text style={styles.praktikumTitle} numberOfLines={2}>
@@ -336,7 +359,7 @@ export default function PraktikanRiwayatScreen() {
               {isRejected && 'Izin Ditolak'}
             </Text>
           </View>
-        </View>
+        </Pressable>
 
         {/* Alasan Tertulis */}
         <View style={styles.leaveReasonBox}>
@@ -345,16 +368,13 @@ export default function PraktikanRiwayatScreen() {
           <Text style={styles.leaveReasonText}>{item.alasan}</Text>
 
           {item.lampiranUrl ? (
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => {
-                if (item.lampiranUrl) {
-                  Linking.openURL(item.lampiranUrl).catch(() => {});
-                }
-              }}
-              style={({ pressed }) => [styles.linkWrap, pressed && styles.cardPressed]}>
-              <Text style={styles.linkText}>Lihat Berkas / Surat Pendukung</Text>
-            </Pressable>
+            <LeaveAttachmentViewer
+              url={item.lampiranUrl}
+              fileName={item.lampiranName}
+              mimeType={item.lampiranMimeType}
+              sizeBytes={item.lampiranSizeBytes}
+              accentColor="#EA580C"
+            />
           ) : null}
         </View>
 
@@ -407,8 +427,15 @@ export default function PraktikanRiwayatScreen() {
           <Text style={styles.leaveMetaText}>
             Diajukan: {formatDate(item.createdAt)} WIB
           </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Lihat detail izin ${item.sessionName}`}
+            onPress={() => setSelectedLeaveModal(item)}
+            style={({ pressed }) => [styles.leaveDetailBtn, pressed && styles.cardPressed]}>
+            <Text style={styles.leaveDetailBtnText}>Lihat Detail</Text>
+          </Pressable>
         </View>
-      </Pressable>
+      </View>
     );
   };
 
@@ -537,10 +564,27 @@ export default function PraktikanRiwayatScreen() {
       {/* Kontainer utama layar riwayat praktikan. */}
       {activeTab === 'presensi' ? (
         <FlatList
-          data={riwayatList}
+          ref={presensiListRef}
+          data={riwayatPagination.paginatedItems}
+          extraData={riwayatPagination.page}
           keyExtractor={(item) => item.id}
           renderItem={renderPresensiItem}
           ListHeaderComponent={renderHeader}
+          ListFooterComponent={
+            <PaginationControls
+              page={riwayatPagination.page}
+              totalPages={riwayatPagination.totalPages}
+              totalItems={riwayatPagination.totalItems}
+              startIndex={riwayatPagination.startIndex}
+              endIndex={riwayatPagination.endIndex}
+              accentColor="#EA580C"
+              itemLabel="riwayat"
+              onPageChange={(next) => {
+                riwayatPagination.setPage(next);
+                presensiListRef.current?.scrollToOffset({ offset: 0, animated: true });
+              }}
+            />
+          }
           contentContainerStyle={styles.listContainer}
           onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
           scrollEventThrottle={16}
@@ -556,10 +600,27 @@ export default function PraktikanRiwayatScreen() {
         />
       ) : (
         <FlatList
-          data={leaveRequests}
+          ref={leaveListRef}
+          data={leavePagination.paginatedItems}
+          extraData={leavePagination.page}
           keyExtractor={(item) => item.id}
           renderItem={renderLeaveItem}
           ListHeaderComponent={renderHeader}
+          ListFooterComponent={
+            <PaginationControls
+              page={leavePagination.page}
+              totalPages={leavePagination.totalPages}
+              totalItems={leavePagination.totalItems}
+              startIndex={leavePagination.startIndex}
+              endIndex={leavePagination.endIndex}
+              accentColor="#EA580C"
+              itemLabel="izin"
+              onPageChange={(next) => {
+                leavePagination.setPage(next);
+                leaveListRef.current?.scrollToOffset({ offset: 0, animated: true });
+              }}
+            />
+          }
           contentContainerStyle={styles.listContainer}
           onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
           scrollEventThrottle={16}
@@ -693,15 +754,15 @@ export default function PraktikanRiwayatScreen() {
 
               {/* Lampiran */}
               {selectedLeaveModal?.lampiranUrl ? (
-                <Pressable
-                  style={styles.modalAttachmentBtn}
-                  onPress={() => {
-                    if (selectedLeaveModal?.lampiranUrl) {
-                      Linking.openURL(selectedLeaveModal.lampiranUrl).catch(() => {});
-                    }
-                  }}>
-                  <Text style={styles.modalAttachmentText}>Buka Berkas / Surat Pendukung ↗</Text>
-                </Pressable>
+                <View style={styles.modalAttachmentWrap}>
+                  <LeaveAttachmentViewer
+                    url={selectedLeaveModal.lampiranUrl}
+                    fileName={selectedLeaveModal.lampiranName}
+                    mimeType={selectedLeaveModal.lampiranMimeType}
+                    sizeBytes={selectedLeaveModal.lampiranSizeBytes}
+                    accentColor="#EA580C"
+                  />
+                </View>
               ) : null}
             </ScrollView>
 
@@ -727,14 +788,34 @@ export default function PraktikanRiwayatScreen() {
           <View style={styles.modalCard}>
             <View style={styles.modalHeaderRow}>
               <View style={styles.modalHeaderLeft}>
-                <View style={[styles.modalBadge, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}>
-                  <Text style={[styles.modalBadgeText, { color: '#16A34A' }]}>BUKTI KEHADIRAN PRESENSI</Text>
+                <View
+                  style={[
+                    styles.modalBadge,
+                    selectedPresensiModal?.attendanceStatus === 'izin'
+                      ? { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }
+                      : { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' },
+                  ]}>
+                  <Text
+                    style={[
+                      styles.modalBadgeText,
+                      selectedPresensiModal?.attendanceStatus === 'izin'
+                        ? { color: '#1D4ED8' }
+                        : { color: '#16A34A' },
+                    ]}>
+                    {selectedPresensiModal?.attendanceStatus === 'izin'
+                      ? 'BUKTI IZIN DISETUJUI'
+                      : 'BUKTI KEHADIRAN PRESENSI'}
+                  </Text>
                 </View>
                 <Text style={styles.modalTitle} numberOfLines={2}>
                   {selectedPresensiModal?.sesi?.praktikum ?? 'Praktikum PPK'}
                 </Text>
                 <Text style={styles.modalSub}>
-                  Kelas {selectedPresensiModal?.sesi?.kelas ?? '-'}
+                  {selectedPresensiModal?.sesi?.kelas
+                    ? selectedPresensiModal.sesi.kelas.toLowerCase().startsWith('kelas')
+                      ? selectedPresensiModal.sesi.kelas
+                      : `Kelas ${selectedPresensiModal.sesi.kelas}`
+                    : '-'}
                 </Text>
               </View>
               <Pressable
@@ -756,9 +837,22 @@ export default function PraktikanRiwayatScreen() {
               </View>
 
               <View style={styles.modalInfoBox}>
-                <Text style={styles.modalSectionLabel}>Waktu Kehadiran Tercatat:</Text>
+                <Text style={styles.modalSectionLabel}>
+                  {selectedPresensiModal?.attendanceStatus === 'izin'
+                    ? 'Waktu Izin Disetujui:'
+                    : 'Waktu Kehadiran Tercatat:'}
+                </Text>
                 <Text style={styles.modalReasonText}>
-                  {selectedPresensiModal?.waktuKehadiran}
+                  {selectedPresensiModal?.attendanceStatus === 'izin'
+                    ? selectedPresensiLeave?.reviewedAt
+                      ? `${formatDate(selectedPresensiLeave.reviewedAt)} WIB`
+                      : selectedPresensiModal?.waktuKehadiran &&
+                        selectedPresensiModal.waktuKehadiran !== '-'
+                      ? selectedPresensiModal.waktuKehadiran
+                      : selectedPresensiAttendanceTimestamp
+                      ? `${formatDate(new Date(selectedPresensiAttendanceTimestamp).toISOString())} WIB`
+                      : '-'
+                    : selectedPresensiModal?.waktuKehadiran}
                 </Text>
               </View>
 
@@ -783,6 +877,27 @@ export default function PraktikanRiwayatScreen() {
                   Ruangan: {selectedPresensiModal?.sesi?.ruang || 'Lab Komputasi'}
                 </Text>
               </View>
+
+              {selectedPresensiLeave?.alasan ? (
+                <View style={styles.modalInfoBox}>
+                  <Text style={styles.modalSectionLabel}>Alasan Izin:</Text>
+                  <Text style={styles.modalReasonText}>
+                    {`"${selectedPresensiLeave.alasan}"`}
+                  </Text>
+                </View>
+              ) : null}
+
+              {selectedPresensiLeave?.lampiranUrl ? (
+                <View style={styles.modalAttachmentWrap}>
+                  <LeaveAttachmentViewer
+                    url={selectedPresensiLeave.lampiranUrl}
+                    fileName={selectedPresensiLeave.lampiranName}
+                    mimeType={selectedPresensiLeave.lampiranMimeType}
+                    sizeBytes={selectedPresensiLeave.lampiranSizeBytes}
+                    accentColor="#EA580C"
+                  />
+                </View>
+              ) : null}
             </ScrollView>
 
             <View style={styles.modalFooter}>
@@ -1116,14 +1231,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: '#0F172A',
   },
-  linkWrap: {
-    marginTop: 4,
-  },
-  linkText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#EA580C',
-  },
   aiBadgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1180,6 +1287,19 @@ const styles = StyleSheet.create({
   leaveMetaText: {
     fontSize: 11,
     color: '#94A3B8',
+  },
+  leaveDetailBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#FFF7ED',
+    borderWidth: 1,
+    borderColor: '#FED7AA',
+  },
+  leaveDetailBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#EA580C',
   },
   modalOverlay: {
     flex: 1,
@@ -1312,20 +1432,8 @@ const styles = StyleSheet.create({
     color: '#15803D',
     lineHeight: 16,
   },
-  modalAttachmentBtn: {
-    backgroundColor: '#EFF6FF',
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    alignItems: 'center',
+  modalAttachmentWrap: {
     marginBottom: 10,
-  },
-  modalAttachmentText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#2563EB',
   },
   modalFooter: {
     flexDirection: 'row',

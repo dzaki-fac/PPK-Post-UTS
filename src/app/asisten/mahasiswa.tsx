@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   FlatList,
@@ -13,7 +13,9 @@ import {
 // Mengimpor React, utilitas scroll header, dan komponen UI dasar React Native
 
 import { EmptyState } from '@/components/empty-state';
+import { PaginationControls } from '@/components/pagination-controls';
 import { useAuth } from '@/context/auth-context';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import { normalizeClassCode, subscribePraktikanUsers } from '@/services/attendance-service';
 import { subscribePraktikanMembersByLabIds } from '@/services/lab-member-service';
 import { buildFallbackDefaultLabs, subscribeLabs } from '@/services/lab-service';
@@ -173,6 +175,13 @@ export default function AsprakKelasSayaScreen() {
     });
   }, [students, selectedLabId, selectedClass, searchQuery]);
 
+  const listRef = useRef<FlatList<StudentRow>>(null);
+  const pagination = usePagination(
+    filteredStudents,
+    DEFAULT_PAGE_SIZE,
+    `${selectedLabId}:${selectedClass}:${searchQuery}`
+  );
+
   const renderHeader = () => (
     <View style={styles.header}>
       {/* Bagian header daftar praktikan berisi judul, metrik, dan filter */}
@@ -270,12 +279,28 @@ export default function AsprakKelasSayaScreen() {
         />
       </View>
       <FlatList
-        data={filteredStudents}
-        extraData={`${selectedLabId}:${selectedClass}:${searchQuery}`}
+        ref={listRef}
+        data={pagination.paginatedItems}
+        extraData={`${selectedLabId}:${selectedClass}:${searchQuery}:${pagination.page}`}
         keyboardShouldPersistTaps="handled"
         removeClippedSubviews={false}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={renderHeader()}
+        ListFooterComponent={
+          <PaginationControls
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            accentColor="#0D9488"
+            itemLabel="praktikan"
+            onPageChange={(next) => {
+              pagination.setPage(next);
+              listRef.current?.scrollToOffset({ offset: 0, animated: true });
+            }}
+          />
+        }
         contentContainerStyle={styles.listContent}
         onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   ActivityIndicator,
@@ -15,6 +15,7 @@ import {
 
 import { ConfirmationModal } from '@/components/confirmation-modal';
 import { EmptyState } from '@/components/empty-state';
+import { PaginationControls } from '@/components/pagination-controls';
 import { SesiCard } from '@/components/sesi-card';
 import {
   MAX_GRACE_MINUTES,
@@ -24,6 +25,7 @@ import {
 } from '@/constants/praktikum-config';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import { normalizeClassCode } from '@/services/attendance-service';
 import { buildFallbackDefaultLabs, subscribeLabs } from '@/services/lab-service';
 import {
@@ -156,6 +158,13 @@ export default function AslabJadwalScreen() {
       return bTime.localeCompare(aTime);
     });
   }, [scopedSessions, filterStatus, filterClass, filterLabId]);
+
+  const listRef = useRef<FlatList<SessionDocument>>(null);
+  const pagination = usePagination(
+    filteredSessions,
+    DEFAULT_PAGE_SIZE,
+    `${filterStatus}:${filterClass}:${filterLabId}`
+  );
 
   const totalSesi = scopedSessions.length;
   const totalDibuka = scopedSessions.filter((s) => s.status === 'dibuka').length;
@@ -455,10 +464,26 @@ export default function AslabJadwalScreen() {
   return (
     <View style={styles.root}>
       <FlatList
-        data={filteredSessions}
-        extraData={`${filterStatus}:${filterClass}:${filterLabId}`}
+        ref={listRef}
+        data={pagination.paginatedItems}
+        extraData={`${filterStatus}:${filterClass}:${filterLabId}:${pagination.page}`}
         keyExtractor={(item) => item.id}
         ListHeaderComponent={renderHeader()}
+        ListFooterComponent={
+          <PaginationControls
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            accentColor={Colors.aslabPrimary}
+            itemLabel="sesi"
+            onPageChange={(next) => {
+              pagination.setPage(next);
+              listRef.current?.scrollToOffset({ offset: 0, animated: true });
+            }}
+          />
+        }
         contentContainerStyle={styles.listContent}
         onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}

@@ -10,8 +10,10 @@ import {
 } from 'react-native';
 
 import { EmptyState } from '@/components/empty-state';
+import { PaginationControls } from '@/components/pagination-controls';
 import { Colors } from '@/constants/theme';
 import type { ImportDraftCounts, ImportDraftFilter } from '@/hooks/use-import-draft';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import type { ImportRowDecision, ImportRowItem, ImportRowStatus } from '@/types/praktikum';
 
 interface ImportReviewListProps<TData> {
@@ -82,6 +84,8 @@ export function ImportReviewList<TData>({
   emptyMessage = 'Unggah file CSV/XLSX atau tambah baris secara manual untuk meninjau data sebelum disimpan ke Firestore.',
   headerTopContent,
 }: ImportReviewListProps<TData>) {
+  const pagination = usePagination(filteredRows, DEFAULT_PAGE_SIZE, `${filter}:${fileName ?? ''}`);
+
   const filters: { key: ImportDraftFilter; label: string }[] = [
     { key: 'all', label: `Semua (${counts.total})` },
     { key: 'accepted', label: `Diterima (${counts.accepted})` },
@@ -165,7 +169,7 @@ export function ImportReviewList<TData>({
             />
           ) : (
             <View style={styles.cardList}>
-              {filteredRows.map((item) => {
+              {pagination.paginatedItems.map((item) => {
                 const badge = STATUS_META[item.status];
                 const acceptable = canAcceptItem(item);
                 const isAccepted = item.decision === 'accepted';
@@ -299,6 +303,16 @@ export function ImportReviewList<TData>({
                   </View>
                 );
               })}
+              <PaginationControls
+                page={pagination.page}
+                totalPages={pagination.totalPages}
+                totalItems={pagination.totalItems}
+                startIndex={pagination.startIndex}
+                endIndex={pagination.endIndex}
+                accentColor={Colors.aslabAccent}
+                itemLabel="baris"
+                onPageChange={pagination.setPage}
+              />
             </View>
           )}
         </View>

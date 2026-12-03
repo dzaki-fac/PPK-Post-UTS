@@ -35,7 +35,11 @@ export interface LeaveRequestDocument {
   studentNim: string; // Denormalisasi NIM
   studentClass: string; // Kelas praktikan (mis. 'A' | 'B')
   alasan: string; // Deskripsi alasan tertulis
-  lampiranUrl?: string; // Tautan bukti surat dokter / dinas (opsional)
+  lampiranId?: string; // ID dokumen berkas di backend (/leave_attachments)
+  lampiranUrl?: string; // Tautan / URL file bukti surat dokter / gambar
+  lampiranName?: string; // Nama asli file lampiran
+  lampiranMimeType?: string; // Tipe MIME file (image/*, application/pdf, dll)
+  lampiranSizeBytes?: number; // Ukuran file dalam byte
   status: LeaveStatus; // 'menunggu' | 'disetujui' | 'ditolak'
 
   // Hasil Analisis Model AI Pengajar (Decision Support Metadata)
@@ -67,7 +71,11 @@ export interface CreateLeaveRequestInput {
   studentClass: string;
   studentLabId?: string;
   alasan: string;
+  lampiranId?: string;
   lampiranUrl?: string;
+  lampiranName?: string;
+  lampiranMimeType?: string;
+  lampiranSizeBytes?: number;
 }
 
 // Template Permohonan Izin Standar (Data Lama / Referensi Praktikum)
@@ -235,7 +243,14 @@ export async function createLeaveRequest(
     studentNim: input.studentNim || '-',
     studentClass: input.studentClass || 'A',
     alasan: cleanAlasan,
+    lampiranId: input.lampiranId?.trim() || undefined,
     lampiranUrl: input.lampiranUrl?.trim() || undefined,
+    lampiranName: input.lampiranName?.trim() || undefined,
+    lampiranMimeType: input.lampiranMimeType?.trim() || undefined,
+    lampiranSizeBytes:
+      typeof input.lampiranSizeBytes === 'number' && input.lampiranSizeBytes > 0
+        ? input.lampiranSizeBytes
+        : undefined,
     status: 'menunggu',
     aiClassification: {
       category: aiResult.kategori,
@@ -280,6 +295,18 @@ export async function createLeaveRequest(
 
     if (input.lampiranUrl?.trim()) {
       firestoreData.lampiranUrl = input.lampiranUrl.trim();
+    }
+    if (input.lampiranId?.trim()) {
+      firestoreData.lampiranId = input.lampiranId.trim();
+    }
+    if (input.lampiranName?.trim()) {
+      firestoreData.lampiranName = input.lampiranName.trim();
+    }
+    if (input.lampiranMimeType?.trim()) {
+      firestoreData.lampiranMimeType = input.lampiranMimeType.trim();
+    }
+    if (typeof input.lampiranSizeBytes === 'number' && input.lampiranSizeBytes > 0) {
+      firestoreData.lampiranSizeBytes = input.lampiranSizeBytes;
     }
 
     await setDoc(docRef, firestoreData);
@@ -509,6 +536,18 @@ export async function reviewLeaveRequest(
     if (targetDoc.lampiranUrl) {
       firestorePayload.lampiranUrl = targetDoc.lampiranUrl;
     }
+    if (targetDoc.lampiranId) {
+      firestorePayload.lampiranId = targetDoc.lampiranId;
+    }
+    if (targetDoc.lampiranName) {
+      firestorePayload.lampiranName = targetDoc.lampiranName;
+    }
+    if (targetDoc.lampiranMimeType) {
+      firestorePayload.lampiranMimeType = targetDoc.lampiranMimeType;
+    }
+    if (typeof targetDoc.lampiranSizeBytes === 'number' && targetDoc.lampiranSizeBytes > 0) {
+      firestorePayload.lampiranSizeBytes = targetDoc.lampiranSizeBytes;
+    }
   }
 
   if (decision === 'disetujui') {
@@ -544,6 +583,15 @@ export async function reviewLeaveRequest(
         );
       }
 
+      const approvedTimeLabel = `${new Date(now).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Asia/Jakarta',
+      })} WIB`;
+
       tx.set(docRef, firestorePayload, { merge: true });
       tx.set(attendanceRef, {
         id: attendanceId,
@@ -554,7 +602,7 @@ export async function reviewLeaveRequest(
         studentName: targetDoc.studentName || 'Praktikan',
         studentNim: targetDoc.studentNim || '-',
         studentClass: normalizedClass,
-        waktuKehadiran: '-',
+        waktuKehadiran: approvedTimeLabel,
         timestamp: Date.now(),
         verifiedByCode: false,
         verifiedByLocation: false,

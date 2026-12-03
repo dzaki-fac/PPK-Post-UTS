@@ -1,5 +1,6 @@
 import cors from 'cors';
 import express, { NextFunction, Request, Response } from 'express';
+import { readLeaveAttachment, saveLeaveAttachment } from './attachments.js';
 import { PORT, adminAuth, adminDb } from './config.js';
 import {
   evaluateAttendanceLateness,
@@ -39,8 +40,9 @@ async function requireFirebaseAuth(
 }
 
 const app = express();
+app.set('trust proxy', 1);
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '5mb' }));
 
 app.get('/', (_req, res) => {
   res.status(200).json({
@@ -51,6 +53,8 @@ app.get('/', (_req, res) => {
       'GET /health',
       'POST /api/attendances/evaluate-lateness',
       'POST /api/notifications/dispatch',
+      'POST /api/leaves/attachments',
+      'GET /api/leaves/attachments/:attachmentId',
       'POST /api/payments/create',
       'POST /api/payments/reconcile',
       'POST /api/payments/webhook',
@@ -421,6 +425,91 @@ app.post(
     }
   }
 );
+
+app.post(
+  '/api/leaves/attachments',
+  requireFirebaseAuth,
+  async (req: AuthenticatedRequest, res: Response) => {
+    if (!req.uid) {
+      res.status(401).json({ error: 'Autentikasi diperlukan.' });
+      return;
+    }
+
+    const fileName = String(req.body?.fileName ?? '').trim();
+    const mimeType =
+      typeof req.body?.mimeType === 'string' ? req.body.mimeType.trim() : undefined;
+    const base64Data = String(req.body?.base64Data ?? '');
+
+    if (!fileName || !base64Data) {
+      res.status(400).json({ error: 'Nama file dan isi berkas wajib diisi.' });
+      return;
+    }
+
+    try {
+      const host = req.get('host');
+      const publicBaseUrl =
+        process.env.PUBLIC_BACKEND_URL?.trim() ||
+        (process.env.VERCEL
+          ? 'https://ppk-labportal-backend.vercel.app'
+          : host
+          ? `${req.protocol}://${host}`
+          : 'https://ppk-labportal-backend.vercel.app');
+
+      const result = await saveLeaveAttachment({
+        ownerUid: req.uid,
+        fileName,
+        mimeType,
+        base64Data,
+        publicBaseUrl,
+      });
+      res.status(201).json(result);
+    } catch (err) {
+      res.status(400).json({
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Gagal mengunggah berkas lampiran izin.',
+      });
+    }
+  }
+);
+
+app.get('/api/leaves/attachments/:attachmentId', async (req: Request, res: Response) => {
+  const rawId = req.params.attachmentId;
+  const attachmentId = Array.isArray(rawId) ? String(rawId[0] ?? '') : String(rawId ?? '');
+  const queryToken = typeof req.query?.token === 'string' ? req.query.token : undefined;
+  const authHeader = req.headers.authorization || '';
+  const bearerMatch = /^Bearer\s+(.+)$/i.exec(authHeader);
+
+  try {
+    const file = await readLeaveAttachment({
+      attachmentId,
+      queryToken,
+      bearerToken: bearerMatch?.[1],
+    });
+
+    const encodedName = encodeURIComponent(file.fileName);
+    res.setHeader('Content-Type', file.mimeType);
+    res.setHeader(
+      'Content-Disposition',
+      `${file.disposition}; filename="${file.fileName}"; filename*=UTF-8''${encodedName}`
+    );
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Cache-Control', 'private, max-age=31536000, immutable');
+    res.status(200).send(file.buffer);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Gagal membuka berkas lampiran.';
+    if (message.startsWith('NOT_FOUND:')) {
+      res.status(404).json({ error: message.replace(/^NOT_FOUND:/, '') });
+      return;
+    }
+    if (message.startsWith('UNAUTHORIZED:')) {
+      res.status(401).json({ error: message.replace(/^UNAUTHORIZED:/, '') });
+      return;
+    }
+    res.status(500).json({ error: message });
+  }
+});
 
 app.all('/api/payments/webhook', handleMidtransWebhook);
 

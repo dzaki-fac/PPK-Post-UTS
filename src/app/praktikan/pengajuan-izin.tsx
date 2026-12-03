@@ -1,3 +1,4 @@
+import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
@@ -19,6 +20,14 @@ import { AICategoryBadge } from '@/components/ai-category-badge';
 import { useAuth } from '@/context/auth-context';
 import { usePraktikum } from '@/context/praktikum-context';
 import { AIAnalysisResult, analyzeLeaveReason } from '@/services/ai-service';
+import {
+  PickedLeaveAttachment,
+  formatAttachmentSize,
+  getAttachmentTypeLabel,
+  isImageAttachment,
+  pickLeaveAttachmentFile,
+  uploadLeaveAttachment,
+} from '@/services/attachment-service';
 import { checkStudentSessionAttendanceExists } from '@/services/attendance-service';
 import {
   checkExistingLeaveRequest,
@@ -93,8 +102,12 @@ export default function PengajuanIzinScreen() {
   // State untuk menyimpan ID sesi praktikum yang dipilih pada formulir.
   const [alasan, setAlasan] = useState<string>('');
   // State untuk menyimpan teks alasan ketidakhadiran yang diketik praktikan.
-  const [lampiranUrl, setLampiranUrl] = useState<string>('');
-  // State untuk menyimpan tautan dokumen pendukung opsional seperti surat dokter.
+  const [pickedFile, setPickedFile] = useState<PickedLeaveAttachment | null>(null);
+  // State untuk menyimpan berkas atau gambar lampiran yang dipilih dari perangkat.
+  const [pickingFile, setPickingFile] = useState<boolean>(false);
+  // State penanda pemilih file perangkat sedang dibuka.
+  const [submitStatusLabel, setSubmitStatusLabel] = useState<string | null>(null);
+  // State label progres saat mengunggah berkas dan mengirim pengajuan izin.
 
   // Sinkronkan parameter sesi jika diarahkan dari detail sesi praktikum tanpa cascading render
   const [prevParamSessionId, setPrevParamSessionId] = useState(params.sessionId);
@@ -267,8 +280,26 @@ export default function PengajuanIzinScreen() {
     !isSubmitting;
   // Memvalidasi seluruh syarat formulir agar tombol kirim hanya aktif jika data valid dan tidak duplikat.
 
+  const handlePickFile = async () => {
+    if (pickingFile || isSubmitting) return;
+    setErrorMessage(null);
+    setPickingFile(true);
+    try {
+      const selected = await pickLeaveAttachmentFile();
+      if (selected) {
+        setPickedFile(selected);
+      }
+    } catch (err) {
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Gagal memilih file dari perangkat.'
+      );
+    } finally {
+      setPickingFile(false);
+    }
+  };
+
   const handleSubmit = async () => {
-    // Handler asinkron untuk mengirim dokumen pengajuan izin ke Cloud Firestore.
+    // Handler asinkron untuk mengunggah berkas lampiran lalu menyimpan pengajuan izin ke Cloud Firestore.
     if (!isFormValid || !currentStudent || !selectedSession) return;
     // Mencegah pengiriman jika formulir belum valid atau data sesi/praktikan kosong.
 
@@ -278,6 +309,13 @@ export default function PengajuanIzinScreen() {
     // Mengaktifkan state loading pada tombol kirim.
 
     try {
+      let uploadedAttachment: Awaited<ReturnType<typeof uploadLeaveAttachment>> | undefined;
+      if (pickedFile) {
+        setSubmitStatusLabel('Mengunggah berkas...');
+        uploadedAttachment = await uploadLeaveAttachment(pickedFile);
+      }
+
+      setSubmitStatusLabel('Menyimpan pengajuan...');
       await createLeaveRequest({
         sessionId: selectedSession.id,
         sessionName: `${selectedSession.praktikum} - ${selectedSession.materi}`,
@@ -287,15 +325,23 @@ export default function PengajuanIzinScreen() {
         studentClass: currentStudent.kelas,
         studentLabId: studentLabId || undefined,
         alasan: alasan.trim(),
-        lampiranUrl: lampiranUrl.trim() || undefined,
+        lampiranId: uploadedAttachment?.attachmentId,
+        lampiranUrl: uploadedAttachment?.url,
+        lampiranName: uploadedAttachment?.fileName,
+        lampiranMimeType: uploadedAttachment?.mimeType,
+        lampiranSizeBytes: uploadedAttachment?.sizeBytes,
       });
-      // Menyimpan pengajuan izin beserta metadata praktikan, sesi, alasan, dan lampiran ke Firestore.
+      // Menyimpan pengajuan izin beserta metadata praktikan, sesi, alasan, dan berkas ke Firestore.
 
+      setPickedFile(null);
+      setAlasan('');
+      setSubmitStatusLabel(null);
       setIsSubmitting(false);
       // Mematikan state loading setelah penyimpanan berhasil.
       setShowSuccessModal(true);
       // Menampilkan modal konfirmasi bahwa pengajuan izin berhasil dikirim.
     } catch (err: unknown) {
+      setSubmitStatusLabel(null);
       setIsSubmitting(false);
       // Mematikan state loading saat terjadi kegagalan pengiriman.
       const msg = err instanceof Error ? err.message : 'Gagal mengirim pengajuan izin.';
@@ -554,24 +600,87 @@ export default function PengajuanIzinScreen() {
               ) : null}
             </View>
 
-            {/* Input Tautan Bukti / Lampiran (Opsional) */}
+            {/* Input Unggah Berkas / Gambar Bukti (Opsional) */}
             <View style={styles.inputGroup}>
-              {/* Kolom input opsional untuk melampirkan tautan berkas pendukung seperti surat dokter. */}
               <Text style={styles.inputLabel}>
-                Tautan Berkas / Dokumen Pendukung <Text style={styles.optional}>(Opsional)</Text>
+                Berkas / Gambar Pendukung <Text style={styles.optional}>(Opsional)</Text>
               </Text>
-              <TextInput
-                value={lampiranUrl}
-                onChangeText={setLampiranUrl}
-                placeholder="https://drive.google.com/... atau tautan surat dokter"
-                placeholderTextColor="#94A3B8"
-                autoCapitalize="none"
-                keyboardType="url"
-                style={styles.textInput}
-              />
-              <Text style={styles.inputHelp}>
-                Lampirkan tautan berkas surat izin/surat dokter jika ada.
-              </Text>
+
+              {!pickedFile ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Pilih file atau gambar pendukung"
+                  disabled={pickingFile || isSubmitting}
+                  onPress={handlePickFile}
+                  style={({ pressed }) => [
+                    styles.uploadDropzone,
+                    pressed && styles.pressed,
+                  ]}>
+                  {pickingFile ? (
+                    <ActivityIndicator size="small" color="#EA580C" />
+                  ) : (
+                    <>
+                      <Text style={styles.uploadDropzoneTitle}>
+                        Pilih File atau Gambar dari Perangkat
+                      </Text>
+                      <Text style={styles.uploadDropzoneSub}>
+                        Format PDF, JPG, PNG, atau dokumen lain (maks. 2,5 MB)
+                      </Text>
+                    </>
+                  )}
+                </Pressable>
+              ) : (
+                <View style={styles.pickedFileCard}>
+                  {isImageAttachment(pickedFile.mimeType, pickedFile.fileName) ? (
+                    <Image
+                      source={{ uri: pickedFile.uri }}
+                      style={styles.pickedPreviewImage}
+                      contentFit="cover"
+                    />
+                  ) : null}
+
+                  <View style={styles.pickedFileMetaRow}>
+                    <View style={styles.pickedTypeBadge}>
+                      <Text style={styles.pickedTypeBadgeText}>
+                        {getAttachmentTypeLabel(pickedFile.mimeType, pickedFile.fileName)}
+                      </Text>
+                    </View>
+                    <View style={styles.pickedFileTextWrap}>
+                      <Text style={styles.pickedFileName} numberOfLines={1}>
+                        {pickedFile.fileName}
+                      </Text>
+                      {pickedFile.sizeBytes > 0 ? (
+                        <Text style={styles.pickedFileSize}>
+                          {formatAttachmentSize(pickedFile.sizeBytes)}
+                        </Text>
+                      ) : null}
+                    </View>
+                  </View>
+
+                  <View style={styles.pickedActionsRow}>
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={pickingFile || isSubmitting}
+                      onPress={handlePickFile}
+                      style={({ pressed }) => [
+                        styles.pickedSecondaryBtn,
+                        pressed && styles.pressed,
+                      ]}>
+                      <Text style={styles.pickedSecondaryBtnText}>Ganti File</Text>
+                    </Pressable>
+                    <Pressable
+                      accessibilityRole="button"
+                      disabled={pickingFile || isSubmitting}
+                      onPress={() => setPickedFile(null)}
+                      style={({ pressed }) => [
+                        styles.pickedRemoveBtn,
+                        pressed && styles.pressed,
+                      ]}>
+                      <Text style={styles.pickedRemoveBtnText}>Hapus</Text>
+                    </Pressable>
+                  </View>
+                </View>
+              )}
             </View>
 
             {errorMessage ? (
@@ -594,7 +703,12 @@ export default function PengajuanIzinScreen() {
               ]}>
               {/* Tombol aksi utama untuk mengirimkan formulir pengajuan izin. */}
               {isSubmitting ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
+                <View style={styles.submitLoadingRow}>
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                  {submitStatusLabel ? (
+                    <Text style={styles.submitButtonText}>{submitStatusLabel}</Text>
+                  ) : null}
+                </View>
               ) : (
                 <Text style={styles.submitButtonText}>Kirim Pengajuan Izin</Text>
               )}
@@ -986,20 +1100,112 @@ const styles = StyleSheet.create({
     minHeight: 90,
     textAlignVertical: 'top',
   },
-  textInput: {
+  uploadDropzone: {
+    backgroundColor: '#FFF7ED',
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: '#FDBA74',
+    borderRadius: 12,
+    paddingVertical: 18,
+    paddingHorizontal: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    minHeight: 76,
+  },
+  uploadDropzoneTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#C2410C',
+    textAlign: 'center',
+  },
+  uploadDropzoneSub: {
+    fontSize: 11.5,
+    color: '#9A3412',
+    textAlign: 'center',
+  },
+  pickedFileCard: {
     backgroundColor: '#F8FAFC',
     borderWidth: 1,
     borderColor: '#CBD5E1',
-    borderRadius: 10,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: '#0F172A',
-    minHeight: 44,
+    borderRadius: 12,
+    overflow: 'hidden',
   },
-  inputHelp: {
+  pickedPreviewImage: {
+    width: '100%',
+    height: 180,
+    backgroundColor: '#E2E8F0',
+  },
+  pickedFileMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 12,
+  },
+  pickedTypeBadge: {
+    backgroundColor: '#FFEDD5',
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 6,
+  },
+  pickedTypeBadgeText: {
     fontSize: 11,
+    fontWeight: '800',
+    color: '#C2410C',
+  },
+  pickedFileTextWrap: {
+    flex: 1,
+    gap: 2,
+  },
+  pickedFileName: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#0F172A',
+  },
+  pickedFileSize: {
+    fontSize: 11.5,
     color: '#64748B',
+  },
+  pickedActionsRow: {
+    flexDirection: 'row',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingBottom: 12,
+  },
+  pickedSecondaryBtn: {
+    flex: 1,
+    minHeight: 38,
+    borderRadius: 8,
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickedSecondaryBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  pickedRemoveBtn: {
+    minHeight: 38,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    backgroundColor: '#FEF2F2',
+    borderWidth: 1,
+    borderColor: '#FECACA',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pickedRemoveBtnText: {
+    fontSize: 12.5,
+    fontWeight: '700',
+    color: '#B91C1C',
+  },
+  submitLoadingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   aiPreviewBox: {
     backgroundColor: '#F0FDFA',

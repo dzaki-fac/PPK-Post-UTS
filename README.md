@@ -48,8 +48,8 @@ Aplikasi dirancang secara adaptif dari perspektif peran pengguna:
 * **Role Guard & Navigasi Terproteksi:** Otomatis mengarahkan pengguna ke Portal Praktikan atau Portal Asisten berdasarkan `peran` di Firestore `/users/{uid}`, dilengkapi modal kelengkapan profil Google.
 * **Cloud Firestore Real-Time:** Penyimpanan data persisten dan sinkronisasi instan via `onSnapshot` untuk koleksi `/users`, `/sessions`, `/attendances`, dan `/leave_requests`.
 * **Keamanan Database Ter-deploy:** File `firestore.rules` menerapkan pembatasan hak akses berbasis peran (RBAC) langsung di server Cloud Firestore.
-* **Pengajuan Izin & On-Device AI (Model EDOM):** Alasan izin dianalisis secara lokal menggunakan mesin inferensi JavaScript model EDOM (`ai/model-edom.json` & `ai/sentiment.js`) tanpa latensi jaringan untuk klasifikasi kategori (`Sakit`, `Akademik`, `Keluarga`, `Lainnya`).
-* **Panel Moderasi Asisten & Rekapitulasi Akurat:** Asisten meninjau antrean izin real-time beserta rekomendasi AI dan menetapkan keputusan (*Setujui* atau *Tolak*); izin disetujui otomatis tercatat berstatus Izin pada rekap kehadiran kelas.
+* **Pengajuan Izin, Unggah Berkas & On-Device AI (Model EDOM):** Praktikan dapat memilih dan mengunggah file bukti izin langsung dari perangkat (gambar JPG/PNG, PDF, maupun dokumen lain hingga 2,5 MB) melalui endpoint backend `/api/leaves/attachments` tanpa tautan eksternal. Alasan izin dianalisis secara lokal menggunakan mesin inferensi JavaScript model EDOM (`ai/model-edom.json` & `ai/sentiment.js`).
+* **Panel Moderasi Asisten, Riwayat & Rekapitulasi Akurat:** Asisten maupun Praktikan sama-sama dapat melihat pratinjau gambar tersimpan (termasuk zoom layar penuh & simpan/bagikan) serta membuka berkas PDF/dokumen langsung dari Tab `Riwayat` maupun `Moderasi Izin`. Izin disetujui otomatis tercatat berstatus `izin` (*excused absence*, bebas denda) pada rekap kehadiran kelas.
 
 ### C. Device Capabilities, Geofencing, Maps & Push Notification (Sprint 3 — Selesai & Terintegrasi)
 * **Halaman Presensi Khusus & Geofencing (`src/app/praktikan/presensi.tsx`):** Halaman presensi terpisah dengan pemeriksaan koordinat perangkat terhadap koordinat & radius laboratorium di `/labs` menggunakan jarak Haversine (`src/services/location-service.ts`), mendukung input kode 4 digit maupun pemindaian QR Code (`expo-camera`), serta *hard-validation* berlapis di `src/services/attendance-service.ts`.
@@ -96,8 +96,9 @@ PPK-Post-UTS/
 │   ├── package.json                  # Dependensi backend & skrip build/start
 │   ├── README.md                     # Panduan setup env & uji manual keamanan webhook
 │   └── src/
+│       ├── attachments.ts            # Upload & baca berkas lampiran izin (chunked Firestore hingga 2,5 MB)
 │       ├── config.ts                 # Inisialisasi Admin SDK & env Midtrans Sandbox
-│       ├── index.ts                  # Server Express (/health, /api/attendances/*, /api/notifications/dispatch, /api/payments/*)
+│       ├── index.ts                  # Server Express (/health, /api/attendances/*, /api/leaves/attachments, /api/notifications/dispatch, /api/payments/*)
 │       ├── lateness.ts               # Evaluasi keterlambatan server & penerbitan fines/{attendanceId}
 │       ├── midtrans.ts               # Klien Snap API, Status API, Cancel API & verifikasi SHA-512
 │       ├── notify.ts                 # Dispatcher FCM + Expo Push API & log /notifications
@@ -143,8 +144,8 @@ PPK-Post-UTS/
     │       ├── jadwal.tsx            # Jadwal praktikum lab/kelas saya & sinkronisasi real-time
     │       ├── presensi.tsx          # Halaman Presensi (Geofencing, QR/kode, evaluasi terlambat & blokir izin)
     │       ├── peta-lab.tsx          # Peta laboratorium interaktif, live tracking & rute (Praktikan)
-    │       ├── pengajuan-izin.tsx    # Formulir izin praktikum dengan analisis AI on-device
-    │       ├── riwayat.tsx           # Riwayat kehadiran (Hadir/Terlambat/Izin) & izin
+    │       ├── pengajuan-izin.tsx    # Formulir izin (pilih & upload file/gambar/PDF langsung + AI on-device)
+    │       ├── riwayat.tsx           # Riwayat kehadiran (Hadir/Terlambat/Izin) & bukti file/gambar izin
     │       ├── tagihan.tsx           # Daftar tagihan denda keterlambatan & metrik nominal
     │       ├── tagihan/[id].tsx      # Rincian tagihan, ganti metode bayar, riwayat percobaan & Midtrans Snap
     │       ├── pembayaran-hasil.tsx  # Pemantauan status pembayaran, ganti metode & Coba Bayar Lagi
@@ -162,7 +163,8 @@ PPK-Post-UTS/
     │   ├── lab-activity-sheet.tsx    # Panel detail aktivitas lab (sedang berlangsung & berikutnya)
     │   ├── lab-map-view.tsx          # Peta WebView Android/iOS (hybrid Google Maps JS + Leaflet & rute polyline)
     │   ├── lab-map-view.web.tsx      # Peta iframe Web (hybrid Google Maps JS + auto-fallback multi-tile Leaflet)
-    │   ├── leave-card.tsx            # Kartu antrean izin dengan rekomendasi AI & aksi moderasi
+    │   ├── leave-attachment-viewer.tsx # Pratinjau gambar & pembuka PDF/dokumen izin untuk Praktikan & Asprak
+    │   ├── leave-card.tsx            # Kartu antrean izin (bukti lampiran, rekomendasi AI & aksi moderasi)
     │   ├── location-status-card.tsx  # Kartu status pemeriksaan radius geofencing pengguna
     │   ├── metrics-grid.tsx          # Komponen kartu metrik ringkasan standar DESIGN.md
     │   ├── notification-bootstrap.tsx# Bootstrap listener push notification & FCM token sync
@@ -187,6 +189,7 @@ PPK-Post-UTS/
     │   └── firebase.ts               # Inisialisasi Firebase App, Auth, Firestore & Google Client ID
     ├── services/
     │   ├── ai-service.ts             # Layanan klasifikasi AI On-Device EDOM (offline resilience)
+    │   ├── attachment-service.ts     # Pemilih file, upload Base64 & pembuka/simpan lampiran izin lintas platform
     │   ├── attendance-admin-service.ts# Layanan entri presensi manual oleh Asprak
     │   ├── attendance-service.ts     # Layanan validasi keras, geofencing & evaluasi keterlambatan
     │   ├── course-service.ts         # Layanan mata kuliah (/courses)
@@ -281,8 +284,10 @@ npx eas-cli@latest build -p android --profile preview
 ```
 
 #### Tautan Build APK Terbaru (`bedoprabo` — Rilis Preview):
-- **Build ID Terbaru (2 Des 2026):** [expo.dev/@bedoprabo/ppk-post-uts/builds/6b617fb9-221e-4762-bc02-e204e2d78c63](https://expo.dev/accounts/bedoprabo/projects/ppk-post-uts/builds/6b617fb9-221e-4762-bc02-e204e2d78c63)
-- **Tautan Unduhan APK Terbaru:** [Download LabPortal (-0Smh3vZ... .apk)](https://expo.dev/artifacts/eas/-0Smh3vZopRyKXT_YbgOiMWaX1smDz_ErCE-2htduXk.apk)
+- **Build ID Terbaru (2 Des 2026 — `bb00b25`):** [expo.dev/@bedoprabo/ppk-post-uts/builds/e0a9b9b1-a209-45b9-9217-34b295628c0b](https://expo.dev/accounts/bedoprabo/projects/ppk-post-uts/builds/e0a9b9b1-a209-45b9-9217-34b295628c0b)
+- **Tautan Unduhan APK Terbaru:** [Download LabPortal (UsBadw5f... .apk)](https://expo.dev/artifacts/eas/UsBadw5fctthOc6E0z50trUW0aSi2fx4yILLS_TJ5-0.apk)
+- **Build ID Sebelumnya (2 Des 2026 — `c88e158`):** [expo.dev/@bedoprabo/ppk-post-uts/builds/6b617fb9-221e-4762-bc02-e204e2d78c63](https://expo.dev/accounts/bedoprabo/projects/ppk-post-uts/builds/6b617fb9-221e-4762-bc02-e204e2d78c63)
+- **Tautan Unduhan APK Sebelumnya:** [Download LabPortal (-0Smh3vZ... .apk)](https://expo.dev/artifacts/eas/-0Smh3vZopRyKXT_YbgOiMWaX1smDz_ErCE-2htduXk.apk)
 - **Build ID Sebelumnya (27 Nov 2026):** [expo.dev/@bedoprabo/ppk-post-uts/builds/8a6f27b5-6e08-4d37-8b4a-4aebee8b55b8](https://expo.dev/accounts/bedoprabo/projects/ppk-post-uts/builds/8a6f27b5-6e08-4d37-8b4a-4aebee8b55b8)
 - **Tautan Unduhan APK Sebelumnya:** [Download LabPortal (WsBfzNrN... .apk)](https://expo.dev/artifacts/eas/WsBfzNrN2-6QYbgICUkDSD62xQ3YFthpyb2q4OThB0A.apk)
 

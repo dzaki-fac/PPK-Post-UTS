@@ -202,6 +202,14 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /leave_attachments/{attachmentId} {
+      allow read, write: if false;
+
+      match /chunks/{chunkId} {
+        allow read, write: if false;
+      }
+    }
+
     // =========================================================================
     // Koleksi Sprint 3 yang Dipertahankan (notifications & system_health)
     // =========================================================================

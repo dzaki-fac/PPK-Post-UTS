@@ -3,7 +3,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   FlatList,
-  Linking,
   Modal,
   Platform,
   Pressable,
@@ -16,6 +15,7 @@ import {
 
 import { AICategoryBadge } from '@/components/ai-category-badge';
 import { EmptyState } from '@/components/empty-state';
+import { LeaveAttachmentViewer } from '@/components/leave-attachment-viewer';
 import { StatusBadge } from '@/components/status-badge';
 import { useAuth } from '@/context/auth-context';
 import { usePraktikum } from '@/context/praktikum-context';
@@ -345,16 +345,13 @@ export default function PraktikanRiwayatScreen() {
           <Text style={styles.leaveReasonText}>{item.alasan}</Text>
 
           {item.lampiranUrl ? (
-            <Pressable
-              accessibilityRole="link"
-              onPress={() => {
-                if (item.lampiranUrl) {
-                  Linking.openURL(item.lampiranUrl).catch(() => {});
-                }
-              }}
-              style={({ pressed }) => [styles.linkWrap, pressed && styles.cardPressed]}>
-              <Text style={styles.linkText}>Lihat Berkas / Surat Pendukung</Text>
-            </Pressable>
+            <LeaveAttachmentViewer
+              url={item.lampiranUrl}
+              fileName={item.lampiranName}
+              mimeType={item.lampiranMimeType}
+              sizeBytes={item.lampiranSizeBytes}
+              accentColor="#EA580C"
+            />
           ) : null}
         </View>
 
@@ -693,15 +690,15 @@ export default function PraktikanRiwayatScreen() {
 
               {/* Lampiran */}
               {selectedLeaveModal?.lampiranUrl ? (
-                <Pressable
-                  style={styles.modalAttachmentBtn}
-                  onPress={() => {
-                    if (selectedLeaveModal?.lampiranUrl) {
-                      Linking.openURL(selectedLeaveModal.lampiranUrl).catch(() => {});
-                    }
-                  }}>
-                  <Text style={styles.modalAttachmentText}>Buka Berkas / Surat Pendukung ↗</Text>
-                </Pressable>
+                <View style={styles.modalAttachmentWrap}>
+                  <LeaveAttachmentViewer
+                    url={selectedLeaveModal.lampiranUrl}
+                    fileName={selectedLeaveModal.lampiranName}
+                    mimeType={selectedLeaveModal.lampiranMimeType}
+                    sizeBytes={selectedLeaveModal.lampiranSizeBytes}
+                    accentColor="#EA580C"
+                  />
+                </View>
               ) : null}
             </ScrollView>
 
@@ -1116,14 +1113,6 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: '#0F172A',
   },
-  linkWrap: {
-    marginTop: 4,
-  },
-  linkText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#EA580C',
-  },
   aiBadgeRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1312,20 +1301,8 @@ const styles = StyleSheet.create({
     color: '#15803D',
     lineHeight: 16,
   },
-  modalAttachmentBtn: {
-    backgroundColor: '#EFF6FF',
-    borderWidth: 1,
-    borderColor: '#BFDBFE',
-    borderRadius: 10,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    alignItems: 'center',
+  modalAttachmentWrap: {
     marginBottom: 10,
-  },
-  modalAttachmentText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#2563EB',
   },
   modalFooter: {
     flexDirection: 'row',

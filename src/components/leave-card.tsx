@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  Linking,
   Pressable,
   StyleSheet,
   Text,
@@ -8,6 +7,7 @@ import {
 } from 'react-native';
 
 import { AICategoryBadge } from './ai-category-badge';
+import { LeaveAttachmentViewer } from './leave-attachment-viewer';
 import { LeaveRequestDocument } from '@/services/leave-service';
 
 export interface LeaveCardProps {
@@ -103,16 +103,13 @@ export function LeaveCard({
         <Text style={styles.reasonText}>{request.alasan}</Text>
 
         {request.lampiranUrl ? (
-          <Pressable
-            accessibilityRole="link"
-            onPress={() => {
-              if (request.lampiranUrl) {
-                Linking.openURL(request.lampiranUrl).catch(() => {});
-              }
-            }}
-            style={({ pressed }) => [styles.linkWrap, pressed && styles.pressed]}>
-            <Text style={styles.linkText}>Lihat Berkas Lampiran / Surat Bukti</Text>
-          </Pressable>
+          <LeaveAttachmentViewer
+            url={request.lampiranUrl}
+            fileName={request.lampiranName}
+            mimeType={request.lampiranMimeType}
+            sizeBytes={request.lampiranSizeBytes}
+            accentColor="#0D9488"
+          />
         ) : null}
       </View>
 
@@ -340,14 +337,6 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 20,
     color: '#0F172A',
-  },
-  linkWrap: {
-    marginTop: 4,
-  },
-  linkText: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: '#0D9488',
   },
   aiBox: {
     backgroundColor: '#F0FDFA',

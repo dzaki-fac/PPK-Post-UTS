@@ -69,6 +69,11 @@ export default function PraktikanRiwayatScreen() {
     );
   }, [selectedPresensiModal, leaveRequests]);
 
+  const selectedPresensiAttendanceTimestamp = useMemo(() => {
+    if (!selectedPresensiModal) return undefined;
+    return firestoreAttendances.find((a) => a.id === selectedPresensiModal.id)?.timestamp;
+  }, [selectedPresensiModal, firestoreAttendances]);
+
   // Subscribe ke pengajuan izin praktikan, riwayat presensi, dan data sesi secara real-time
   useEffect(() => {
     // Efek untuk berlangganan koleksi sesi, permohonan izin, dan presensi praktikan di Firestore.
@@ -742,8 +747,24 @@ export default function PraktikanRiwayatScreen() {
           <View style={styles.modalCard}>
             <View style={styles.modalHeaderRow}>
               <View style={styles.modalHeaderLeft}>
-                <View style={[styles.modalBadge, { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' }]}>
-                  <Text style={[styles.modalBadgeText, { color: '#16A34A' }]}>BUKTI KEHADIRAN PRESENSI</Text>
+                <View
+                  style={[
+                    styles.modalBadge,
+                    selectedPresensiModal?.attendanceStatus === 'izin'
+                      ? { backgroundColor: '#EFF6FF', borderColor: '#BFDBFE' }
+                      : { backgroundColor: '#F0FDF4', borderColor: '#BBF7D0' },
+                  ]}>
+                  <Text
+                    style={[
+                      styles.modalBadgeText,
+                      selectedPresensiModal?.attendanceStatus === 'izin'
+                        ? { color: '#1D4ED8' }
+                        : { color: '#16A34A' },
+                    ]}>
+                    {selectedPresensiModal?.attendanceStatus === 'izin'
+                      ? 'BUKTI IZIN DISETUJUI'
+                      : 'BUKTI KEHADIRAN PRESENSI'}
+                  </Text>
                 </View>
                 <Text style={styles.modalTitle} numberOfLines={2}>
                   {selectedPresensiModal?.sesi?.praktikum ?? 'Praktikum PPK'}
@@ -775,9 +796,22 @@ export default function PraktikanRiwayatScreen() {
               </View>
 
               <View style={styles.modalInfoBox}>
-                <Text style={styles.modalSectionLabel}>Waktu Kehadiran Tercatat:</Text>
+                <Text style={styles.modalSectionLabel}>
+                  {selectedPresensiModal?.attendanceStatus === 'izin'
+                    ? 'Waktu Izin Disetujui:'
+                    : 'Waktu Kehadiran Tercatat:'}
+                </Text>
                 <Text style={styles.modalReasonText}>
-                  {selectedPresensiModal?.waktuKehadiran}
+                  {selectedPresensiModal?.attendanceStatus === 'izin'
+                    ? selectedPresensiLeave?.reviewedAt
+                      ? `${formatDate(selectedPresensiLeave.reviewedAt)} WIB`
+                      : selectedPresensiModal?.waktuKehadiran &&
+                        selectedPresensiModal.waktuKehadiran !== '-'
+                      ? selectedPresensiModal.waktuKehadiran
+                      : selectedPresensiAttendanceTimestamp
+                      ? `${formatDate(new Date(selectedPresensiAttendanceTimestamp).toISOString())} WIB`
+                      : '-'
+                    : selectedPresensiModal?.waktuKehadiran}
                 </Text>
               </View>
 

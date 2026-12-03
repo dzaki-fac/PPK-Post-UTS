@@ -583,6 +583,15 @@ export async function reviewLeaveRequest(
         );
       }
 
+      const approvedTimeLabel = `${new Date(now).toLocaleDateString('id-ID', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        timeZone: 'Asia/Jakarta',
+      })} WIB`;
+
       tx.set(docRef, firestorePayload, { merge: true });
       tx.set(attendanceRef, {
         id: attendanceId,
@@ -593,7 +602,7 @@ export async function reviewLeaveRequest(
         studentName: targetDoc.studentName || 'Praktikan',
         studentNim: targetDoc.studentNim || '-',
         studentClass: normalizedClass,
-        waktuKehadiran: '-',
+        waktuKehadiran: approvedTimeLabel,
         timestamp: Date.now(),
         verifiedByCode: false,
         verifiedByLocation: false,

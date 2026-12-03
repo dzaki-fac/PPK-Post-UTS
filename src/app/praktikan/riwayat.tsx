@@ -58,6 +58,17 @@ export default function PraktikanRiwayatScreen() {
   const [selectedPresensiModal, setSelectedPresensiModal] = useState<RiwayatItem | null>(null);
   // State untuk menyimpan item riwayat presensi yang sedang dibuka pada modal detail.
 
+  const selectedPresensiLeave = useMemo(() => {
+    if (!selectedPresensiModal || selectedPresensiModal.attendanceStatus !== 'izin') {
+      return undefined;
+    }
+    return (
+      leaveRequests.find(
+        (l) => l.sessionId === selectedPresensiModal.sesiId && l.status === 'disetujui'
+      ) ?? leaveRequests.find((l) => l.sessionId === selectedPresensiModal.sesiId)
+    );
+  }, [selectedPresensiModal, leaveRequests]);
+
   // Subscribe ke pengajuan izin praktikan, riwayat presensi, dan data sesi secara real-time
   useEffect(() => {
     // Efek untuk berlangganan koleksi sesi, permohonan izin, dan presensi praktikan di Firestore.
@@ -731,7 +742,11 @@ export default function PraktikanRiwayatScreen() {
                   {selectedPresensiModal?.sesi?.praktikum ?? 'Praktikum PPK'}
                 </Text>
                 <Text style={styles.modalSub}>
-                  Kelas {selectedPresensiModal?.sesi?.kelas ?? '-'}
+                  {selectedPresensiModal?.sesi?.kelas
+                    ? selectedPresensiModal.sesi.kelas.toLowerCase().startsWith('kelas')
+                      ? selectedPresensiModal.sesi.kelas
+                      : `Kelas ${selectedPresensiModal.sesi.kelas}`
+                    : '-'}
                 </Text>
               </View>
               <Pressable
@@ -780,6 +795,27 @@ export default function PraktikanRiwayatScreen() {
                   Ruangan: {selectedPresensiModal?.sesi?.ruang || 'Lab Komputasi'}
                 </Text>
               </View>
+
+              {selectedPresensiLeave?.alasan ? (
+                <View style={styles.modalInfoBox}>
+                  <Text style={styles.modalSectionLabel}>Alasan Izin:</Text>
+                  <Text style={styles.modalReasonText}>
+                    {`"${selectedPresensiLeave.alasan}"`}
+                  </Text>
+                </View>
+              ) : null}
+
+              {selectedPresensiLeave?.lampiranUrl ? (
+                <View style={styles.modalAttachmentWrap}>
+                  <LeaveAttachmentViewer
+                    url={selectedPresensiLeave.lampiranUrl}
+                    fileName={selectedPresensiLeave.lampiranName}
+                    mimeType={selectedPresensiLeave.lampiranMimeType}
+                    sizeBytes={selectedPresensiLeave.lampiranSizeBytes}
+                    accentColor="#EA580C"
+                  />
+                </View>
+              ) : null}
             </ScrollView>
 
             <View style={styles.modalFooter}>

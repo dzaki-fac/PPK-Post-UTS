@@ -187,7 +187,8 @@ export function subscribeStudentSessionAttendance(
 }
 
 /**
- * Memeriksa apakah mahasiswa telah melakukan presensi pada sesi tertentu di Firestore.
+ * Memeriksa apakah mahasiswa sudah tercatat hadir atau terlambat pada sesi tertentu di Firestore.
+ * Catatan izin (`attendanceStatus === 'izin'`) tidak dianggap sebagai kehadiran presensi.
  */
 export async function checkStudentSessionAttendanceExists(
   sessionId: string,
@@ -199,7 +200,9 @@ export async function checkStudentSessionAttendanceExists(
     buildAttendanceId(sessionId, studentId)
   );
   const docSnap = await getDoc(attendanceRef);
-  return docSnap.exists();
+  if (!docSnap.exists()) return false;
+  const data = docSnap.data() as Record<string, unknown>;
+  return data.attendanceStatus !== 'izin';
 }
 
 const syncedServerLatenessIds = new Set<string>();

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
+  Animated,
   FlatList,
   Platform,
   Pressable,
@@ -612,41 +613,43 @@ export default function RekapAsistenScreen() {
   return (
     <View style={styles.container}>
       {/* Kontainer utama layar rekapitulasi presensi */}
-      <FlatList
-        ref={listRef}
-        data={pagination.paginatedItems}
-        extraData={`${statusFilter}:${classFilter}:${labFilter}:${pagination.page}`}
-        keyExtractor={(item) => item.sesi.id}
-        renderItem={renderRekapCard}
-        ListHeaderComponent={renderHeader}
-        ListFooterComponent={
-          <PaginationControls
-            page={pagination.page}
-            totalPages={pagination.totalPages}
-            totalItems={pagination.totalItems}
-            startIndex={pagination.startIndex}
-            endIndex={pagination.endIndex}
-            accentColor="#0D9488"
-            itemLabel="rekap sesi"
-            onPageChange={(next) => {
-              pagination.setPage(next);
-              listRef.current?.scrollToOffset({ offset: 0, animated: true });
-            }}
-          />
-        }
-        contentContainerStyle={styles.listContainer}
-        onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
-        scrollEventThrottle={16}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <EmptyState
-            title="Belum Ada Rekap Presensi"
-            message="Rekap kehadiran akan muncul setelah Anda membuka sesi praktikum pada tab Jadwal."
-            actionText="Buka Jadwal Praktikum"
-            onAction={() => router.push('/asisten/jadwal')}
-          />
-        }
-      />
+      <Animated.View style={[{ flex: 1 }, pagination.transitionStyle]}>
+        <FlatList
+          ref={listRef}
+          data={pagination.paginatedItems}
+          extraData={`${statusFilter}:${classFilter}:${labFilter}:${pagination.page}`}
+          initialNumToRender={DEFAULT_PAGE_SIZE}
+          maxToRenderPerBatch={DEFAULT_PAGE_SIZE}
+          windowSize={5}
+          keyExtractor={(item) => item.sesi.id}
+          renderItem={renderRekapCard}
+          ListHeaderComponent={renderHeader}
+          ListFooterComponent={
+            <PaginationControls
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              totalItems={pagination.totalItems}
+              startIndex={pagination.startIndex}
+              endIndex={pagination.endIndex}
+              accentColor="#0D9488"
+              itemLabel="rekap sesi"
+              onPageChange={(next) => pagination.setPageAndScrollTop(next, listRef)}
+            />
+          }
+          contentContainerStyle={styles.listContainer}
+          onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <EmptyState
+              title="Belum Ada Rekap Presensi"
+              message="Rekap kehadiran akan muncul setelah Anda membuka sesi praktikum pada tab Jadwal."
+              actionText="Buka Jadwal Praktikum"
+              onAction={() => router.push('/asisten/jadwal')}
+            />
+          }
+        />
+      </Animated.View>
       {/* Daftar gulir kartu rekap sesi presensi beserta tampilan kosong */}
     </View>
   );

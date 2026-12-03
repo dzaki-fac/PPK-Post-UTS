@@ -2,6 +2,7 @@ import { router, type Href } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Platform,
   Pressable,
@@ -259,42 +260,44 @@ export default function PraktikanRiwayatPembayaranScreen() {
           <Text style={styles.loadingText}>Memuat riwayat pembayaran...</Text>
         </View>
       ) : (
-        <FlatList
-          ref={listRef}
-          data={pagination.paginatedItems}
-          extraData={`${filter}:${pagination.page}`}
-          keyExtractor={(item) => item.id}
-          ListHeaderComponent={renderHeader()}
-          ListFooterComponent={
-            <PaginationControls
-              page={pagination.page}
-              totalPages={pagination.totalPages}
-              totalItems={pagination.totalItems}
-              startIndex={pagination.startIndex}
-              endIndex={pagination.endIndex}
-              accentColor="#EA580C"
-              itemLabel="transaksi"
-              onPageChange={(next) => {
-                pagination.setPage(next);
-                listRef.current?.scrollToOffset({ offset: 0, animated: true });
-              }}
-            />
-          }
-          renderItem={renderPaymentItem}
-          contentContainerStyle={styles.listContent}
-          ListEmptyComponent={
-            <EmptyState
-              title="Belum Ada Riwayat Pembayaran"
-              message="Transaksi pembayaran Midtrans Anda akan tampil di sini secara permanen."
-              actionText={filter !== 'semua' ? 'Tampilkan Semua' : 'Lihat Tagihan'}
-              onAction={() =>
-                filter !== 'semua'
-                  ? setFilter('semua')
-                  : router.replace('/praktikan/tagihan' as Href)
-              }
-            />
-          }
-        />
+        <Animated.View style={[{ flex: 1 }, pagination.transitionStyle]}>
+          <FlatList
+            ref={listRef}
+            data={pagination.paginatedItems}
+            extraData={`${filter}:${pagination.page}`}
+            initialNumToRender={DEFAULT_PAGE_SIZE}
+            maxToRenderPerBatch={DEFAULT_PAGE_SIZE}
+            windowSize={5}
+            keyExtractor={(item) => item.id}
+            ListHeaderComponent={renderHeader()}
+            ListFooterComponent={
+              <PaginationControls
+                page={pagination.page}
+                totalPages={pagination.totalPages}
+                totalItems={pagination.totalItems}
+                startIndex={pagination.startIndex}
+                endIndex={pagination.endIndex}
+                accentColor="#EA580C"
+                itemLabel="transaksi"
+                onPageChange={(next) => pagination.setPageAndScrollTop(next, listRef)}
+              />
+            }
+            renderItem={renderPaymentItem}
+            contentContainerStyle={styles.listContent}
+            ListEmptyComponent={
+              <EmptyState
+                title="Belum Ada Riwayat Pembayaran"
+                message="Transaksi pembayaran Midtrans Anda akan tampil di sini secara permanen."
+                actionText={filter !== 'semua' ? 'Tampilkan Semua' : 'Lihat Tagihan'}
+                onAction={() =>
+                  filter !== 'semua'
+                    ? setFilter('semua')
+                    : router.replace('/praktikan/tagihan' as Href)
+                }
+              />
+            }
+          />
+        </Animated.View>
       )}
     </View>
   );

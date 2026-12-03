@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Modal,
   Platform,
@@ -493,29 +494,30 @@ export default function AslabAnggotaScreen() {
           placeholderTextColor="#94A3B8"
         />
       </View>
-      <FlatList
-        ref={listRef}
-        data={pagination.paginatedItems}
-        extraData={`${selectedCourseId}:${roleFilter}:${selectedLabId}:${classFilter}:${searchQuery}:${pagination.page}`}
-        keyboardShouldPersistTaps="handled"
-        removeClippedSubviews={false}
-        keyExtractor={(item) => item.id}
-        renderItem={renderMemberCard}
-        ListFooterComponent={
-          <PaginationControls
-            page={pagination.page}
-            totalPages={pagination.totalPages}
-            totalItems={pagination.totalItems}
-            startIndex={pagination.startIndex}
-            endIndex={pagination.endIndex}
-            accentColor={Colors.aslabAccent}
-            itemLabel="anggota"
-            onPageChange={(next) => {
-              pagination.setPage(next);
-              listRef.current?.scrollToOffset({ offset: 0, animated: true });
-            }}
-          />
-        }
+      <Animated.View style={[{ flex: 1 }, pagination.transitionStyle]}>
+        <FlatList
+          ref={listRef}
+          data={pagination.paginatedItems}
+          extraData={`${selectedCourseId}:${roleFilter}:${selectedLabId}:${classFilter}:${searchQuery}:${pagination.page}`}
+          initialNumToRender={DEFAULT_PAGE_SIZE}
+          maxToRenderPerBatch={DEFAULT_PAGE_SIZE}
+          windowSize={5}
+          keyboardShouldPersistTaps="handled"
+          removeClippedSubviews={false}
+          keyExtractor={(item) => item.id}
+          renderItem={renderMemberCard}
+          ListFooterComponent={
+            <PaginationControls
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              totalItems={pagination.totalItems}
+              startIndex={pagination.startIndex}
+              endIndex={pagination.endIndex}
+              accentColor={Colors.aslabAccent}
+              itemLabel="anggota"
+              onPageChange={(next) => pagination.setPageAndScrollTop(next, listRef)}
+            />
+          }
         contentContainerStyle={styles.listContent}
         onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}
@@ -673,7 +675,8 @@ export default function AslabAnggotaScreen() {
             />
           )
         }
-      />
+        />
+      </Animated.View>
 
       <Modal
         visible={formVisible}

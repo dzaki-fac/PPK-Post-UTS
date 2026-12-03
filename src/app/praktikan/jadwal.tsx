@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Platform,
   Pressable,
@@ -332,55 +333,57 @@ export default function PraktikanJadwalScreen() {
   return (
     <View style={styles.container}>
       {/* Wadah utama layar jadwal praktikum dengan daftar FlatList */}
-      <FlatList
-        ref={listRef}
-        data={pagination.paginatedItems}
-        extraData={`${statusFilter}:${pagination.page}`}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        ListHeaderComponent={renderHeader()}
-        ListFooterComponent={
-          <PaginationControls
-            page={pagination.page}
-            totalPages={pagination.totalPages}
-            totalItems={pagination.totalItems}
-            startIndex={pagination.startIndex}
-            endIndex={pagination.endIndex}
-            accentColor="#EA580C"
-            itemLabel="sesi"
-            onPageChange={(next) => {
-              pagination.setPage(next);
-              listRef.current?.scrollToOffset({ offset: 0, animated: true });
-            }}
-          />
-        }
-        contentContainerStyle={styles.listContainer}
-        onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
-        scrollEventThrottle={16}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          loadingSessions ? (
-            <View style={styles.loadingState}>
-              {/* Tampilan indikator loading saat jadwal sedang disinkronkan */}
-              <ActivityIndicator size="large" color="#EA580C" />
-              <Text style={styles.loadingStateText}>
-                Menyinkronkan jadwal praktikum dari Firestore...
-              </Text>
-            </View>
-          ) : (
-            <EmptyState
-              title="Tidak Ada Sesi"
-              message={
-                statusFilter === 'semua'
-                  ? `Belum ada jadwal praktikum untuk lab${studentClass ? ` & Kelas ${studentClass}` : ''} Anda saat ini.`
-                  : `Tidak ada sesi praktikum dengan status "${statusFilter}" pada lab${studentClass ? ` & Kelas ${studentClass}` : ''} Anda.`
-              }
-              actionText={hasActiveFilter ? 'Reset Filter' : undefined}
-              onAction={hasActiveFilter ? () => setStatusFilter('semua') : undefined}
+      <Animated.View style={[{ flex: 1 }, pagination.transitionStyle]}>
+        <FlatList
+          ref={listRef}
+          data={pagination.paginatedItems}
+          extraData={`${statusFilter}:${pagination.page}`}
+          initialNumToRender={DEFAULT_PAGE_SIZE}
+          maxToRenderPerBatch={DEFAULT_PAGE_SIZE}
+          windowSize={5}
+          keyExtractor={(item) => item.id}
+          renderItem={renderItem}
+          ListHeaderComponent={renderHeader()}
+          ListFooterComponent={
+            <PaginationControls
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              totalItems={pagination.totalItems}
+              startIndex={pagination.startIndex}
+              endIndex={pagination.endIndex}
+              accentColor="#EA580C"
+              itemLabel="sesi"
+              onPageChange={(next) => pagination.setPageAndScrollTop(next, listRef)}
             />
-          )
-        }
-      />
+          }
+          contentContainerStyle={styles.listContainer}
+          onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            loadingSessions ? (
+              <View style={styles.loadingState}>
+                {/* Tampilan indikator loading saat jadwal sedang disinkronkan */}
+                <ActivityIndicator size="large" color="#EA580C" />
+                <Text style={styles.loadingStateText}>
+                  Menyinkronkan jadwal praktikum dari Firestore...
+                </Text>
+              </View>
+            ) : (
+              <EmptyState
+                title="Tidak Ada Sesi"
+                message={
+                  statusFilter === 'semua'
+                    ? `Belum ada jadwal praktikum untuk lab${studentClass ? ` & Kelas ${studentClass}` : ''} Anda saat ini.`
+                    : `Tidak ada sesi praktikum dengan status "${statusFilter}" pada lab${studentClass ? ` & Kelas ${studentClass}` : ''} Anda.`
+                }
+                actionText={hasActiveFilter ? 'Reset Filter' : undefined}
+                onAction={hasActiveFilter ? () => setStatusFilter('semua') : undefined}
+              />
+            )
+          }
+        />
+      </Animated.View>
     </View>
   );
 }

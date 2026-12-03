@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
+  Animated,
   FlatList,
   Platform,
   Pressable,
@@ -13,7 +14,7 @@ import {
 // Mengimpor React, utilitas scroll header, dan komponen UI dasar React Native
 
 import { EmptyState } from '@/components/empty-state';
-import { PaginationControls } from '@/components/pagination-controls';
+import { ListItemSeparator10, PaginationControls } from '@/components/pagination-controls';
 import { useAuth } from '@/context/auth-context';
 import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import { normalizeClassCode, subscribePraktikanUsers } from '@/services/attendance-service';
@@ -278,33 +279,34 @@ export default function AsprakKelasSayaScreen() {
           placeholderTextColor="#94A3B8"
         />
       </View>
-      <FlatList
-        ref={listRef}
-        data={pagination.paginatedItems}
-        extraData={`${selectedLabId}:${selectedClass}:${searchQuery}:${pagination.page}`}
-        keyboardShouldPersistTaps="handled"
-        removeClippedSubviews={false}
-        keyExtractor={(item) => item.id}
-        ListHeaderComponent={renderHeader()}
-        ListFooterComponent={
-          <PaginationControls
-            page={pagination.page}
-            totalPages={pagination.totalPages}
-            totalItems={pagination.totalItems}
-            startIndex={pagination.startIndex}
-            endIndex={pagination.endIndex}
-            accentColor="#0D9488"
-            itemLabel="praktikan"
-            onPageChange={(next) => {
-              pagination.setPage(next);
-              listRef.current?.scrollToOffset({ offset: 0, animated: true });
-            }}
-          />
-        }
-        contentContainerStyle={styles.listContent}
-        onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
-        scrollEventThrottle={16}
-        ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
+      <Animated.View style={[styles.listAnimWrap, pagination.transitionStyle]}>
+        <FlatList
+          ref={listRef}
+          data={pagination.paginatedItems}
+          extraData={`${selectedLabId}:${selectedClass}:${searchQuery}:${pagination.page}`}
+          initialNumToRender={DEFAULT_PAGE_SIZE}
+          maxToRenderPerBatch={DEFAULT_PAGE_SIZE}
+          windowSize={5}
+          keyboardShouldPersistTaps="handled"
+          removeClippedSubviews={false}
+          keyExtractor={(item) => item.id}
+          ListHeaderComponent={renderHeader()}
+          ListFooterComponent={
+            <PaginationControls
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              totalItems={pagination.totalItems}
+              startIndex={pagination.startIndex}
+              endIndex={pagination.endIndex}
+              accentColor="#0D9488"
+              itemLabel="praktikan"
+              onPageChange={(next) => pagination.setPageAndScrollTop(next, listRef)}
+            />
+          }
+          contentContainerStyle={styles.listContent}
+          onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
+          ItemSeparatorComponent={ListItemSeparator10}
         renderItem={({ item }) => (
           <View style={styles.card}>
             {/* Kartu profil ringkas untuk setiap praktikan */}
@@ -332,7 +334,8 @@ export default function AsprakKelasSayaScreen() {
             message="Tidak ada praktikan terdaftar pada laboratorium atau kata kunci pencarian ini."
           />
         }
-      />
+        />
+      </Animated.View>
       {/* Daftar gulir praktikan hasil filter beserta tampilan kosong jika tidak ada hasil */}
     </View>
   );
@@ -343,6 +346,9 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: '#F8FAFC',
+  },
+  listAnimWrap: {
+    flex: 1,
   },
   stickySearchWrap: {
     maxWidth: 960,

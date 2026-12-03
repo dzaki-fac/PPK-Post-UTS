@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import React, { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Modal,
   Pressable,
   ScrollView,
@@ -171,98 +172,100 @@ export function AttendanceRoster({
         />
       ) : (
         <View style={styles.list}>
-          {pagination.paginatedItems.map((item) => {
-            const canManualAttend =
-              Boolean(onManualAttend) &&
-              !item.attendanceStatus &&
-              item.leaveStatus !== 'disetujui';
+          <Animated.View style={[styles.list, pagination.transitionStyle]}>
+            {pagination.paginatedItems.map((item) => {
+              const canManualAttend =
+                Boolean(onManualAttend) &&
+                !item.attendanceStatus &&
+                item.leaveStatus !== 'disetujui';
 
-            return (
-              <View key={item.id} style={styles.row}>
-                <View style={styles.avatar}>
-                  <Text style={styles.avatarText}>{item.nama.charAt(0).toUpperCase()}</Text>
-                </View>
+              return (
+                <View key={item.id} style={styles.row}>
+                  <View style={styles.avatar}>
+                    <Text style={styles.avatarText}>{item.nama.charAt(0).toUpperCase()}</Text>
+                  </View>
 
-                <View style={styles.meta}>
-                  <Text style={styles.name}>{item.nama}</Text>
-                  <Text style={styles.sub}>
-                    NIM: {item.nim} • Kelas {item.kelas}
-                  </Text>
-                </View>
+                  <View style={styles.meta}>
+                    <Text style={styles.name}>{item.nama}</Text>
+                    <Text style={styles.sub}>
+                      NIM: {item.nim} • Kelas {item.kelas}
+                    </Text>
+                  </View>
 
-                <View style={styles.statusCol}>
-                  {item.attendanceStatus === 'hadir' ? (
-                    <View style={[styles.badge, styles.badgeHadir]}>
-                      <Text style={[styles.badgeTitle, { color: '#15803D' }]}>Hadir</Text>
-                      {item.waktuHadir ? (
-                        <Text style={styles.badgeMeta}>
-                          {item.waktuHadir.includes(',')
-                            ? item.waktuHadir.split(',')[1]?.trim()
-                            : item.waktuHadir}
-                        </Text>
-                      ) : null}
-                      {item.verificationMethod === 'manual-asprak' ? (
-                        <Text style={styles.badgeMeta}>Manual Asprak</Text>
-                      ) : item.distanceMeters !== undefined ? (
-                        <Text style={styles.badgeMeta}>
-                          {formatDistanceMeters(item.distanceMeters)} •{' '}
-                          {item.verificationMethod === 'qr-location' ? 'QR+GPS' : 'GPS'}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ) : item.attendanceStatus === 'terlambat' ? (
-                    <View style={[styles.badge, styles.badgeTerlambat]}>
-                      <Text style={[styles.badgeTitle, { color: '#B45309' }]}>
-                        Terlambat{item.lateMinutes !== undefined ? ` (+${item.lateMinutes} mnt)` : ''}
-                      </Text>
-                      {item.waktuHadir ? (
-                        <Text style={[styles.badgeMeta, { color: '#92400E' }]}>
-                          {item.waktuHadir.includes(',')
-                            ? item.waktuHadir.split(',')[1]?.trim()
-                            : item.waktuHadir}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ) : item.attendanceStatus === 'izin' || item.leaveStatus === 'disetujui' ? (
-                    <View style={[styles.badge, styles.badgeIzin]}>
-                      <Text style={[styles.badgeTitle, { color: '#1D4ED8' }]}>
-                        Tidak Hadir dengan Izin
-                      </Text>
-                      {item.aiCategory ? (
-                        <Text style={[styles.badgeMeta, { color: '#1E40AF' }]}>
-                          AI: {item.aiCategory}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ) : (
-                    <View style={styles.unattendedCol}>
-                      <View style={[styles.badge, styles.badgeBelum]}>
-                        <Text style={[styles.badgeTitle, { color: '#475569' }]}>
-                          {item.leaveStatus === 'menunggu'
-                            ? 'Menunggu Izin'
-                            : item.leaveStatus === 'ditolak'
-                            ? 'Belum Hadir (Izin Ditolak)'
-                            : 'Belum Hadir'}
-                        </Text>
+                  <View style={styles.statusCol}>
+                    {item.attendanceStatus === 'hadir' ? (
+                      <View style={[styles.badge, styles.badgeHadir]}>
+                        <Text style={[styles.badgeTitle, { color: '#15803D' }]}>Hadir</Text>
+                        {item.waktuHadir ? (
+                          <Text style={styles.badgeMeta}>
+                            {item.waktuHadir.includes(',')
+                              ? item.waktuHadir.split(',')[1]?.trim()
+                              : item.waktuHadir}
+                          </Text>
+                        ) : null}
+                        {item.verificationMethod === 'manual-asprak' ? (
+                          <Text style={styles.badgeMeta}>Manual Asprak</Text>
+                        ) : item.distanceMeters !== undefined ? (
+                          <Text style={styles.badgeMeta}>
+                            {formatDistanceMeters(item.distanceMeters)} •{' '}
+                            {item.verificationMethod === 'qr-location' ? 'QR+GPS' : 'GPS'}
+                          </Text>
+                        ) : null}
                       </View>
-                      {canManualAttend ? (
-                        <Pressable
-                          accessibilityRole="button"
-                          onPress={() => {
-                            setManualTarget(item);
-                            setManualNote('');
-                            setManualError(null);
-                          }}
-                          style={({ pressed }) => [styles.manualBtn, pressed && styles.pressed]}>
-                          <Text style={styles.manualBtnText}>Catat Manual</Text>
-                        </Pressable>
-                      ) : null}
-                    </View>
-                  )}
+                    ) : item.attendanceStatus === 'terlambat' ? (
+                      <View style={[styles.badge, styles.badgeTerlambat]}>
+                        <Text style={[styles.badgeTitle, { color: '#B45309' }]}>
+                          Terlambat{item.lateMinutes !== undefined ? ` (+${item.lateMinutes} mnt)` : ''}
+                        </Text>
+                        {item.waktuHadir ? (
+                          <Text style={[styles.badgeMeta, { color: '#92400E' }]}>
+                            {item.waktuHadir.includes(',')
+                              ? item.waktuHadir.split(',')[1]?.trim()
+                              : item.waktuHadir}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : item.attendanceStatus === 'izin' || item.leaveStatus === 'disetujui' ? (
+                      <View style={[styles.badge, styles.badgeIzin]}>
+                        <Text style={[styles.badgeTitle, { color: '#1D4ED8' }]}>
+                          Tidak Hadir dengan Izin
+                        </Text>
+                        {item.aiCategory ? (
+                          <Text style={[styles.badgeMeta, { color: '#1E40AF' }]}>
+                            AI: {item.aiCategory}
+                          </Text>
+                        ) : null}
+                      </View>
+                    ) : (
+                      <View style={styles.unattendedCol}>
+                        <View style={[styles.badge, styles.badgeBelum]}>
+                          <Text style={[styles.badgeTitle, { color: '#475569' }]}>
+                            {item.leaveStatus === 'menunggu'
+                              ? 'Menunggu Izin'
+                              : item.leaveStatus === 'ditolak'
+                              ? 'Belum Hadir (Izin Ditolak)'
+                              : 'Belum Hadir'}
+                          </Text>
+                        </View>
+                        {canManualAttend ? (
+                          <Pressable
+                            accessibilityRole="button"
+                            onPress={() => {
+                              setManualTarget(item);
+                              setManualNote('');
+                              setManualError(null);
+                            }}
+                            style={({ pressed }) => [styles.manualBtn, pressed && styles.pressed]}>
+                            <Text style={styles.manualBtnText}>Catat Manual</Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                    )}
+                  </View>
                 </View>
-              </View>
-            );
-          })}
+              );
+            })}
+          </Animated.View>
           <PaginationControls
             page={pagination.page}
             totalPages={pagination.totalPages}

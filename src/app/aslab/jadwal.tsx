@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Modal,
   Platform,
@@ -15,7 +16,7 @@ import {
 
 import { ConfirmationModal } from '@/components/confirmation-modal';
 import { EmptyState } from '@/components/empty-state';
-import { PaginationControls } from '@/components/pagination-controls';
+import { ListItemSeparator12, PaginationControls } from '@/components/pagination-controls';
 import { SesiCard } from '@/components/sesi-card';
 import {
   MAX_GRACE_MINUTES,
@@ -463,31 +464,32 @@ export default function AslabJadwalScreen() {
 
   return (
     <View style={styles.root}>
-      <FlatList
-        ref={listRef}
-        data={pagination.paginatedItems}
-        extraData={`${filterStatus}:${filterClass}:${filterLabId}:${pagination.page}`}
-        keyExtractor={(item) => item.id}
-        ListHeaderComponent={renderHeader()}
-        ListFooterComponent={
-          <PaginationControls
-            page={pagination.page}
-            totalPages={pagination.totalPages}
-            totalItems={pagination.totalItems}
-            startIndex={pagination.startIndex}
-            endIndex={pagination.endIndex}
-            accentColor={Colors.aslabPrimary}
-            itemLabel="sesi"
-            onPageChange={(next) => {
-              pagination.setPage(next);
-              listRef.current?.scrollToOffset({ offset: 0, animated: true });
-            }}
-          />
-        }
-        contentContainerStyle={styles.listContent}
-        onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
-        scrollEventThrottle={16}
-        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
+      <Animated.View style={[{ flex: 1 }, pagination.transitionStyle]}>
+        <FlatList
+          ref={listRef}
+          data={pagination.paginatedItems}
+          extraData={`${filterStatus}:${filterClass}:${filterLabId}:${pagination.page}`}
+          initialNumToRender={DEFAULT_PAGE_SIZE}
+          maxToRenderPerBatch={DEFAULT_PAGE_SIZE}
+          windowSize={5}
+          keyExtractor={(item) => item.id}
+          ListHeaderComponent={renderHeader()}
+          ListFooterComponent={
+            <PaginationControls
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              totalItems={pagination.totalItems}
+              startIndex={pagination.startIndex}
+              endIndex={pagination.endIndex}
+              accentColor={Colors.aslabPrimary}
+              itemLabel="sesi"
+              onPageChange={(next) => pagination.setPageAndScrollTop(next, listRef)}
+            />
+          }
+          contentContainerStyle={styles.listContent}
+          onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
+          ItemSeparatorComponent={ListItemSeparator12}
         renderItem={({ item }) => (
           <View style={styles.sessionWrapper}>
             <SesiCard
@@ -546,7 +548,8 @@ export default function AslabJadwalScreen() {
             />
           )
         }
-      />
+        />
+      </Animated.View>
 
       {/* Modal Tambah / Edit Sesi */}
       <Modal

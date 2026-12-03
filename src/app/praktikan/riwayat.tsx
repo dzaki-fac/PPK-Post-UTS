@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
+  Animated,
   FlatList,
   Modal,
   Platform,
@@ -563,77 +564,81 @@ export default function PraktikanRiwayatScreen() {
     <View style={styles.container}>
       {/* Kontainer utama layar riwayat praktikan. */}
       {activeTab === 'presensi' ? (
-        <FlatList
-          ref={presensiListRef}
-          data={riwayatPagination.paginatedItems}
-          extraData={riwayatPagination.page}
-          keyExtractor={(item) => item.id}
-          renderItem={renderPresensiItem}
-          ListHeaderComponent={renderHeader}
-          ListFooterComponent={
-            <PaginationControls
-              page={riwayatPagination.page}
-              totalPages={riwayatPagination.totalPages}
-              totalItems={riwayatPagination.totalItems}
-              startIndex={riwayatPagination.startIndex}
-              endIndex={riwayatPagination.endIndex}
-              accentColor="#EA580C"
-              itemLabel="riwayat"
-              onPageChange={(next) => {
-                riwayatPagination.setPage(next);
-                presensiListRef.current?.scrollToOffset({ offset: 0, animated: true });
-              }}
-            />
-          }
-          contentContainerStyle={styles.listContainer}
-          onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
-          scrollEventThrottle={16}
-          showsVerticalScrollIndicator={false}
-          ListEmptyComponent={
-            <EmptyState
-              title="Belum Ada Riwayat Presensi"
-              message={`Praktikan ${currentPraktikan?.nama ?? ''} belum memiliki catatan presensi. Buka tab Jadwal untuk melakukan presensi pada sesi yang sedang dibuka.`}
-              actionText="Lihat Jadwal Praktikum"
-              onAction={() => router.push('/praktikan/jadwal')}
-            />
-          }
-        />
+        <Animated.View style={[{ flex: 1 }, riwayatPagination.transitionStyle]}>
+          <FlatList
+            ref={presensiListRef}
+            data={riwayatPagination.paginatedItems}
+            extraData={riwayatPagination.page}
+            initialNumToRender={DEFAULT_PAGE_SIZE}
+            maxToRenderPerBatch={DEFAULT_PAGE_SIZE}
+            windowSize={5}
+            keyExtractor={(item) => item.id}
+            renderItem={renderPresensiItem}
+            ListHeaderComponent={renderHeader}
+            ListFooterComponent={
+              <PaginationControls
+                page={riwayatPagination.page}
+                totalPages={riwayatPagination.totalPages}
+                totalItems={riwayatPagination.totalItems}
+                startIndex={riwayatPagination.startIndex}
+                endIndex={riwayatPagination.endIndex}
+                accentColor="#EA580C"
+                itemLabel="riwayat"
+                onPageChange={(next) => riwayatPagination.setPageAndScrollTop(next, presensiListRef)}
+              />
+            }
+            contentContainerStyle={styles.listContainer}
+            onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+            scrollEventThrottle={16}
+            showsVerticalScrollIndicator={false}
+            ListEmptyComponent={
+              <EmptyState
+                title="Belum Ada Riwayat Presensi"
+                message={`Praktikan ${currentPraktikan?.nama ?? ''} belum memiliki catatan presensi. Buka tab Jadwal untuk melakukan presensi pada sesi yang sedang dibuka.`}
+                actionText="Lihat Jadwal Praktikum"
+                onAction={() => router.push('/praktikan/jadwal')}
+              />
+            }
+          />
+        </Animated.View>
       ) : (
-        <FlatList
-          ref={leaveListRef}
-          data={leavePagination.paginatedItems}
-          extraData={leavePagination.page}
-          keyExtractor={(item) => item.id}
-          renderItem={renderLeaveItem}
-          ListHeaderComponent={renderHeader}
-          ListFooterComponent={
-            <PaginationControls
-              page={leavePagination.page}
-              totalPages={leavePagination.totalPages}
-              totalItems={leavePagination.totalItems}
-              startIndex={leavePagination.startIndex}
-              endIndex={leavePagination.endIndex}
-              accentColor="#EA580C"
-              itemLabel="izin"
-              onPageChange={(next) => {
-                leavePagination.setPage(next);
-                leaveListRef.current?.scrollToOffset({ offset: 0, animated: true });
-              }}
-            />
-          }
-          contentContainerStyle={styles.listContainer}
-          onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
-          scrollEventThrottle={16}
-          showsVerticalScrollIndicator={false}
-          ListEmptyComponent={
-            <EmptyState
-              title="Belum Ada Permohonan Izin"
-              message="Anda belum pernah mengajukan izin ketidakhadiran praktikum. Jika berhalangan hadir pada sesi mendatang, ajukan izin melalui formulir resmi."
-              actionText="+ Ajukan Izin Sekarang"
-              onAction={() => router.push('/praktikan/pengajuan-izin')}
-            />
-          }
-        />
+        <Animated.View style={[{ flex: 1 }, leavePagination.transitionStyle]}>
+          <FlatList
+            ref={leaveListRef}
+            data={leavePagination.paginatedItems}
+            extraData={leavePagination.page}
+            initialNumToRender={DEFAULT_PAGE_SIZE}
+            maxToRenderPerBatch={DEFAULT_PAGE_SIZE}
+            windowSize={5}
+            keyExtractor={(item) => item.id}
+            renderItem={renderLeaveItem}
+            ListHeaderComponent={renderHeader}
+            ListFooterComponent={
+              <PaginationControls
+                page={leavePagination.page}
+                totalPages={leavePagination.totalPages}
+                totalItems={leavePagination.totalItems}
+                startIndex={leavePagination.startIndex}
+                endIndex={leavePagination.endIndex}
+                accentColor="#EA580C"
+                itemLabel="izin"
+                onPageChange={(next) => leavePagination.setPageAndScrollTop(next, leaveListRef)}
+              />
+            }
+            contentContainerStyle={styles.listContainer}
+            onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+            scrollEventThrottle={16}
+            showsVerticalScrollIndicator={false}
+            ListEmptyComponent={
+              <EmptyState
+                title="Belum Ada Permohonan Izin"
+                message="Anda belum pernah mengajukan izin ketidakhadiran praktikum. Jika berhalangan hadir pada sesi mendatang, ajukan izin melalui formulir resmi."
+                actionText="+ Ajukan Izin Sekarang"
+                onAction={() => router.push('/praktikan/pengajuan-izin')}
+              />
+            }
+          />
+        </Animated.View>
       )}
 
       {/* Modal Popup Detail Permohonan Izin (Issue 7) */}

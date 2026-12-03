@@ -2,6 +2,7 @@ import { router, useLocalSearchParams, type Href } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Platform,
   Pressable,
   ScrollView,
@@ -346,27 +347,29 @@ export default function AslabPindahAnggotaScreen() {
               />
             ) : (
               <View style={styles.memberChecklist}>
-                {membersPagination.paginatedItems.map((m) => {
-                  const checked = selectedIds.has(m.id);
-                  const fromNama = labNameById.get(m.labId) ?? m.labId;
-                  return (
-                    <Pressable
-                      key={m.id}
-                      style={[styles.checkItem, checked && styles.checkItemActive]}
-                      onPress={() => toggleSelect(m.id)}>
-                      <View style={[styles.checkbox, checked && styles.checkboxActive]}>
-                        <Text style={styles.checkboxMark}>{checked ? 'V' : ''}</Text>
-                      </View>
-                      <View style={{ flex: 1, gap: 2 }}>
-                        <Text style={styles.memberName}>{m.nama}</Text>
-                        <Text style={styles.memberMeta}>
-                          {m.role.toUpperCase()}
-                          {m.nim ? ` • NIM ${m.nim}` : ''} • Dari {fromNama}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  );
-                })}
+                <Animated.View style={[styles.memberChecklist, membersPagination.transitionStyle]}>
+                  {membersPagination.paginatedItems.map((m) => {
+                    const checked = selectedIds.has(m.id);
+                    const fromNama = labNameById.get(m.labId) ?? m.labId;
+                    return (
+                      <Pressable
+                        key={m.id}
+                        style={[styles.checkItem, checked && styles.checkItemActive]}
+                        onPress={() => toggleSelect(m.id)}>
+                        <View style={[styles.checkbox, checked && styles.checkboxActive]}>
+                          <Text style={styles.checkboxMark}>{checked ? 'V' : ''}</Text>
+                        </View>
+                        <View style={{ flex: 1, gap: 2 }}>
+                          <Text style={styles.memberName}>{m.nama}</Text>
+                          <Text style={styles.memberMeta}>
+                            {m.role.toUpperCase()}
+                            {m.nim ? ` • NIM ${m.nim}` : ''} • Dari {fromNama}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                </Animated.View>
                 <PaginationControls
                   page={membersPagination.page}
                   totalPages={membersPagination.totalPages}

@@ -9,6 +9,7 @@ import {
   sanitizeDocKey,
 } from '@/utils/format';
 import { evaluateLateness } from '@/utils/lateness';
+import { computePagination, getPaginationPageNumbers } from '@/utils/pagination';
 import { buildSessionQrPayload, parseSessionQrPayload } from '@/utils/qr-payload';
 import { getHomeRouteByRole, normalizeRole, tryNormalizeRole } from '@/utils/role';
 import {
@@ -116,4 +117,33 @@ test('Formatting and key sanitization helpers normalize cleanly', () => {
   assert.equal(normalizeNim(' 2406 0124 120026 '), '24060124120026');
   assert.equal(sanitizeDocKey('user+1@test.com'), 'user_1_test.com');
   assert.equal(normalizeKodeLab(' lab sc '), 'LAB-SC');
+});
+
+test('Pagination helpers slice 10 items per page, clamp bounds, and compact page numbers', () => {
+  const empty = computePagination(0, 3, 10);
+  assert.equal(empty.page, 1);
+  assert.equal(empty.totalPages, 1);
+  assert.equal(empty.startIndex, 0);
+  assert.equal(empty.endIndex, 0);
+
+  const page2 = computePagination(31, 2, 10);
+  assert.equal(page2.page, 2);
+  assert.equal(page2.totalPages, 4);
+  assert.equal(page2.startIndex, 11);
+  assert.equal(page2.endIndex, 20);
+  assert.equal(page2.sliceStart, 10);
+  assert.equal(page2.sliceEnd, 20);
+  assert.equal(page2.hasPrev, true);
+  assert.equal(page2.hasNext, true);
+
+  const clamped = computePagination(15, 99, 10);
+  assert.equal(clamped.page, 2);
+  assert.equal(clamped.startIndex, 11);
+  assert.equal(clamped.endIndex, 15);
+  assert.equal(clamped.hasNext, false);
+
+  assert.deepEqual(getPaginationPageNumbers(1, 1), [1]);
+  assert.deepEqual(getPaginationPageNumbers(2, 4), [1, 2, 3, 4]);
+  assert.deepEqual(getPaginationPageNumbers(1, 10), [1, 2, 'ellipsis', 10]);
+  assert.deepEqual(getPaginationPageNumbers(5, 10), [1, 'ellipsis', 4, 5, 6, 'ellipsis', 10]);
 });

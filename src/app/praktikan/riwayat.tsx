@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   FlatList,
@@ -16,9 +16,11 @@ import {
 import { AICategoryBadge } from '@/components/ai-category-badge';
 import { EmptyState } from '@/components/empty-state';
 import { LeaveAttachmentViewer } from '@/components/leave-attachment-viewer';
+import { PaginationControls } from '@/components/pagination-controls';
 import { StatusBadge } from '@/components/status-badge';
 import { useAuth } from '@/context/auth-context';
 import { usePraktikum } from '@/context/praktikum-context';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import { subscribeStudentAttendances } from '@/services/attendance-service';
 import {
   LeaveRequestDocument,
@@ -193,6 +195,11 @@ export default function PraktikanRiwayatScreen() {
       ? Math.min(100, Math.round((totalHadir / totalSesiTersedia) * 100))
       : 0;
   // Menghitung persentase keaktifan kehadiran praktikan dibatasi maksimal 100%.
+
+  const presensiListRef = useRef<FlatList<RiwayatItem>>(null);
+  const leaveListRef = useRef<FlatList<LeaveRequestDocument>>(null);
+  const riwayatPagination = usePagination(riwayatList, DEFAULT_PAGE_SIZE, activeTab);
+  const leavePagination = usePagination(leaveRequests, DEFAULT_PAGE_SIZE, activeTab);
 
   // Statistik Izin
   const leaveStats = useMemo(() => {
@@ -557,10 +564,27 @@ export default function PraktikanRiwayatScreen() {
       {/* Kontainer utama layar riwayat praktikan. */}
       {activeTab === 'presensi' ? (
         <FlatList
-          data={riwayatList}
+          ref={presensiListRef}
+          data={riwayatPagination.paginatedItems}
+          extraData={riwayatPagination.page}
           keyExtractor={(item) => item.id}
           renderItem={renderPresensiItem}
           ListHeaderComponent={renderHeader}
+          ListFooterComponent={
+            <PaginationControls
+              page={riwayatPagination.page}
+              totalPages={riwayatPagination.totalPages}
+              totalItems={riwayatPagination.totalItems}
+              startIndex={riwayatPagination.startIndex}
+              endIndex={riwayatPagination.endIndex}
+              accentColor="#EA580C"
+              itemLabel="riwayat"
+              onPageChange={(next) => {
+                riwayatPagination.setPage(next);
+                presensiListRef.current?.scrollToOffset({ offset: 0, animated: true });
+              }}
+            />
+          }
           contentContainerStyle={styles.listContainer}
           onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
           scrollEventThrottle={16}
@@ -576,10 +600,27 @@ export default function PraktikanRiwayatScreen() {
         />
       ) : (
         <FlatList
-          data={leaveRequests}
+          ref={leaveListRef}
+          data={leavePagination.paginatedItems}
+          extraData={leavePagination.page}
           keyExtractor={(item) => item.id}
           renderItem={renderLeaveItem}
           ListHeaderComponent={renderHeader}
+          ListFooterComponent={
+            <PaginationControls
+              page={leavePagination.page}
+              totalPages={leavePagination.totalPages}
+              totalItems={leavePagination.totalItems}
+              startIndex={leavePagination.startIndex}
+              endIndex={leavePagination.endIndex}
+              accentColor="#EA580C"
+              itemLabel="izin"
+              onPageChange={(next) => {
+                leavePagination.setPage(next);
+                leaveListRef.current?.scrollToOffset({ offset: 0, animated: true });
+              }}
+            />
+          }
           contentContainerStyle={styles.listContainer}
           onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
           scrollEventThrottle={16}

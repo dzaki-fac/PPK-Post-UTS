@@ -168,6 +168,7 @@ PPK-Post-UTS/
     │   ├── location-status-card.tsx  # Kartu status pemeriksaan radius geofencing pengguna
     │   ├── metrics-grid.tsx          # Komponen kartu metrik ringkasan standar DESIGN.md
     │   ├── notification-bootstrap.tsx# Bootstrap listener push notification & FCM token sync
+    │   ├── pagination-controls.tsx   # Kontrol pagination halaman daftar (maks. 10 item per halaman)
     │   ├── role-header.tsx           # Universal header 3 peran (PRAKTIKAN / ASPRAK / ASLAB)
     │   ├── sesi-card.tsx             # Kartu jadwal sesi seragam
     │   ├── session-qr-code.tsx       # Generator QR Code sesi praktikum
@@ -184,6 +185,7 @@ PPK-Post-UTS/
     │   ├── use-device-resilience.ts  # Hook deteksi status izin lokasi, GPS, notifikasi & koneksi
     │   ├── use-import-draft.ts       # Hook manajemen draf, validasi & aksi massal impor
     │   ├── use-notifications.ts      # Hook registrasi push token & routing notifikasi
+    │   ├── use-pagination.ts         # Hook pagination daftar 10 item per halaman + auto-reset filter
     │   └── use-theme.ts              # Hook tema tampilan
     ├── lib/
     │   └── firebase.ts               # Inisialisasi Firebase App, Auth, Firestore & Google Client ID
@@ -215,6 +217,7 @@ PPK-Post-UTS/
         ├── format.ts                 # Format Rupiah (formatRupiah) & normalisasi teks
         ├── lateness.ts               # Evaluasi keterlambatan presensi murni (evaluateLateness)
         ├── leaflet-map-html.ts       # Generator HTML peta hybrid (Google Maps JS API -> multi-tile Leaflet)
+        ├── pagination.ts             # Helper batas halaman & nomor halaman ringkas (10 item/hal.)
         ├── qr-payload.ts             # Pembentuk & parser payload QR Code presensi sesi
         ├── role.ts                   # Normalisasi 3 peran (normalizeRole, getHomeRouteByRole)
         └── wib.ts                    # Parsing & pemformatan waktu WIB + rentang periode dashboard

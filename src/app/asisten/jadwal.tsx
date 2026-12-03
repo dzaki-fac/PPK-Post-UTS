@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   ActivityIndicator,
@@ -14,8 +14,10 @@ import {
 // Mengimpor navigasi Expo Router, hooks React, utilitas scroll header, dan komponen UI React Native
 
 import { EmptyState } from '@/components/empty-state';
+import { PaginationControls } from '@/components/pagination-controls';
 import { SesiCard } from '@/components/sesi-card';
 import { useAuth } from '@/context/auth-context';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import { normalizeClassCode, subscribeAllAttendances } from '@/services/attendance-service';
 import { buildFallbackDefaultLabs, subscribeLabs } from '@/services/lab-service';
 import { LeaveRequestDocument, subscribeLeaveRequests } from '@/services/leave-service';
@@ -192,6 +194,13 @@ export default function JadwalAsprakScreen() {
     });
     // Mengurutkan sesi berdasarkan prioritas status lalu waktu terbaru
   }, [sesiList, filter, classFilter, labFilter]);
+
+  const listRef = useRef<FlatList<SessionDocument>>(null);
+  const pagination = usePagination(
+    filteredSesiList,
+    DEFAULT_PAGE_SIZE,
+    `${filter}:${classFilter}:${labFilter}`
+  );
 
   const totalSesi = sesiList.length;
   const totalDibuka = sesiList.filter((s) => s.status === 'dibuka').length;
@@ -483,11 +492,27 @@ export default function JadwalAsprakScreen() {
     <View style={styles.root}>
       {/* Wadah utama layar daftar jadwal sesi Asprak */}
       <FlatList
-        data={filteredSesiList}
-        extraData={`${filter}:${classFilter}:${labFilter}`}
+        ref={listRef}
+        data={pagination.paginatedItems}
+        extraData={`${filter}:${classFilter}:${labFilter}:${pagination.page}`}
         keyExtractor={(item) => item.id}
         renderItem={renderItem}
         ListHeaderComponent={renderHeader()}
+        ListFooterComponent={
+          <PaginationControls
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            accentColor="#0D9488"
+            itemLabel="sesi"
+            onPageChange={(next) => {
+              pagination.setPage(next);
+              listRef.current?.scrollToOffset({ offset: 0, animated: true });
+            }}
+          />
+        }
         contentContainerStyle={styles.listContent}
         onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}

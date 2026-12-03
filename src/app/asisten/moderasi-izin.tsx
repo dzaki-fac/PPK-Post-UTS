@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   FlatList,
@@ -18,8 +18,10 @@ import { ConfirmationModal } from '@/components/confirmation-modal';
 import { EmptyState } from '@/components/empty-state';
 import { LeaveAttachmentViewer } from '@/components/leave-attachment-viewer';
 import { LeaveCard } from '@/components/leave-card';
+import { PaginationControls } from '@/components/pagination-controls';
 import { useAuth } from '@/context/auth-context';
 import { usePraktikum } from '@/context/praktikum-context';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import { normalizeClassCode } from '@/services/attendance-service';
 import { buildFallbackDefaultLabs, subscribeLabs } from '@/services/lab-service';
 import {
@@ -159,6 +161,13 @@ export default function ModerasiIzinScreen() {
       return true;
     });
   }, [scopedRequests, activeFilter, labFilter, classFilter, sessionById]);
+
+  const listRef = useRef<FlatList<LeaveRequestDocument>>(null);
+  const pagination = usePagination(
+    filteredRequests,
+    DEFAULT_PAGE_SIZE,
+    `${activeFilter}:${classFilter}:${labFilter}`
+  );
 
   // Statistik Ringkasan Metrik
   const stats = useMemo(() => {
@@ -406,8 +415,9 @@ export default function ModerasiIzinScreen() {
     <View style={styles.container}>
       {/* Kontainer utama layar moderasi izin */}
       <FlatList
-        data={filteredRequests}
-        extraData={`${activeFilter}:${classFilter}:${labFilter}`}
+        ref={listRef}
+        data={pagination.paginatedItems}
+        extraData={`${activeFilter}:${classFilter}:${labFilter}:${pagination.page}`}
         keyExtractor={(item) => item.id}
         onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
         scrollEventThrottle={16}
@@ -425,6 +435,21 @@ export default function ModerasiIzinScreen() {
           />
         )}
         ListHeaderComponent={renderHeader()}
+        ListFooterComponent={
+          <PaginationControls
+            page={pagination.page}
+            totalPages={pagination.totalPages}
+            totalItems={pagination.totalItems}
+            startIndex={pagination.startIndex}
+            endIndex={pagination.endIndex}
+            accentColor="#0D9488"
+            itemLabel="pengajuan"
+            onPageChange={(next) => {
+              pagination.setPage(next);
+              listRef.current?.scrollToOffset({ offset: 0, animated: true });
+            }}
+          />
+        }
         contentContainerStyle={styles.listContainer}
         showsVerticalScrollIndicator={false}
         ListEmptyComponent={

@@ -11,6 +11,7 @@ const sourceFiles = [
   'src/utils/format.ts',
   'src/utils/wib.ts',
   'src/utils/lateness.ts',
+  'src/utils/pagination.ts',
   'src/utils/qr-payload.ts',
   'src/utils/role.ts',
   'tests/core.test.ts',

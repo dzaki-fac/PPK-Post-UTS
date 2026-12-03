@@ -13,8 +13,10 @@ import {
 
 import { ConfirmationModal } from '@/components/confirmation-modal';
 import { EmptyState } from '@/components/empty-state';
+import { PaginationControls } from '@/components/pagination-controls';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import { ensureDefaultCourse, subscribeManagedCourses } from '@/services/course-service';
 import {
   subscribeMembersByCourse,
@@ -122,6 +124,12 @@ export default function AslabPindahAnggotaScreen() {
       );
     });
   }, [members, targetLab, sourceLabId, searchQuery, labNameById]);
+
+  const membersPagination = usePagination(
+    selectableMembers,
+    DEFAULT_PAGE_SIZE,
+    `${selectedCourseId}:${sourceLabId}:${targetLabId}:${searchQuery}`
+  );
 
   const selectedMembers = useMemo(
     () =>
@@ -338,7 +346,7 @@ export default function AslabPindahAnggotaScreen() {
               />
             ) : (
               <View style={styles.memberChecklist}>
-                {selectableMembers.map((m) => {
+                {membersPagination.paginatedItems.map((m) => {
                   const checked = selectedIds.has(m.id);
                   const fromNama = labNameById.get(m.labId) ?? m.labId;
                   return (
@@ -359,6 +367,16 @@ export default function AslabPindahAnggotaScreen() {
                     </Pressable>
                   );
                 })}
+                <PaginationControls
+                  page={membersPagination.page}
+                  totalPages={membersPagination.totalPages}
+                  totalItems={membersPagination.totalItems}
+                  startIndex={membersPagination.startIndex}
+                  endIndex={membersPagination.endIndex}
+                  accentColor={Colors.aslabAccent}
+                  itemLabel="anggota"
+                  onPageChange={membersPagination.setPage}
+                />
               </View>
             )}
           </View>

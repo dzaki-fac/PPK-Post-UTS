@@ -13,9 +13,11 @@ import {
 import { LabStatusCard } from '@/components/dashboard/lab-status-card';
 import { PeriodFilterBar } from '@/components/dashboard/period-filter-bar';
 import { EmptyState } from '@/components/empty-state';
+import { PaginationControls } from '@/components/pagination-controls';
 import { StatusBadge } from '@/components/status-badge';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
+import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import {
   DashboardRawData,
   buildDashboardSnapshot,
@@ -55,6 +57,17 @@ export default function AslabDashboardScreen() {
   const snapshot = useMemo(
     () => buildDashboardSnapshot(rawData, period, anchorDate),
     [rawData, period, anchorDate]
+  );
+
+  const periodKey = `${period}:${anchorDate.toISOString().slice(0, 10)}`;
+  const labStatusesPagination = usePagination(snapshot.labStatuses, DEFAULT_PAGE_SIZE, periodKey);
+  const ongoingPagination = usePagination(snapshot.ongoingSessions, DEFAULT_PAGE_SIZE, periodKey);
+  const upcomingPagination = usePagination(snapshot.upcomingSessions, DEFAULT_PAGE_SIZE, periodKey);
+  const historyPagination = usePagination(snapshot.activityHistory, DEFAULT_PAGE_SIZE, periodKey);
+  const transactionsPagination = usePagination(
+    snapshot.financeSummary.transactions,
+    DEFAULT_PAGE_SIZE,
+    periodKey
   );
 
   const handleShiftPeriod = (delta: -1 | 1) => {
@@ -190,9 +203,19 @@ export default function AslabDashboardScreen() {
                 />
               ) : (
                 <View style={styles.cardList}>
-                  {snapshot.labStatuses.map((item) => (
+                  {labStatusesPagination.paginatedItems.map((item) => (
                     <LabStatusCard key={item.lab.id} item={item} />
                   ))}
+                  <PaginationControls
+                    page={labStatusesPagination.page}
+                    totalPages={labStatusesPagination.totalPages}
+                    totalItems={labStatusesPagination.totalItems}
+                    startIndex={labStatusesPagination.startIndex}
+                    endIndex={labStatusesPagination.endIndex}
+                    accentColor={Colors.aslabAccent}
+                    itemLabel="lab"
+                    onPageChange={labStatusesPagination.setPage}
+                  />
                 </View>
               )}
             </View>
@@ -218,7 +241,7 @@ export default function AslabDashboardScreen() {
                 />
               ) : (
                 <View style={styles.cardList}>
-                  {snapshot.ongoingSessions.map((sesi) => (
+                  {ongoingPagination.paginatedItems.map((sesi) => (
                     <View key={sesi.id} style={styles.compactCard}>
                       <View style={styles.compactTopRow}>
                         <Text style={styles.compactTitle} numberOfLines={1}>
@@ -236,6 +259,16 @@ export default function AslabDashboardScreen() {
                       ) : null}
                     </View>
                   ))}
+                  <PaginationControls
+                    page={ongoingPagination.page}
+                    totalPages={ongoingPagination.totalPages}
+                    totalItems={ongoingPagination.totalItems}
+                    startIndex={ongoingPagination.startIndex}
+                    endIndex={ongoingPagination.endIndex}
+                    accentColor={Colors.aslabAccent}
+                    itemLabel="sesi"
+                    onPageChange={ongoingPagination.setPage}
+                  />
                 </View>
               )}
 
@@ -250,7 +283,7 @@ export default function AslabDashboardScreen() {
                 />
               ) : (
                 <View style={styles.cardList}>
-                  {snapshot.upcomingSessions.map((sesi) => (
+                  {upcomingPagination.paginatedItems.map((sesi) => (
                     <View key={sesi.id} style={styles.compactCard}>
                       <View style={styles.compactTopRow}>
                         <Text style={styles.compactTitle} numberOfLines={1}>
@@ -268,6 +301,16 @@ export default function AslabDashboardScreen() {
                       ) : null}
                     </View>
                   ))}
+                  <PaginationControls
+                    page={upcomingPagination.page}
+                    totalPages={upcomingPagination.totalPages}
+                    totalItems={upcomingPagination.totalItems}
+                    startIndex={upcomingPagination.startIndex}
+                    endIndex={upcomingPagination.endIndex}
+                    accentColor={Colors.aslabAccent}
+                    itemLabel="sesi"
+                    onPageChange={upcomingPagination.setPage}
+                  />
                 </View>
               )}
             </View>
@@ -288,7 +331,7 @@ export default function AslabDashboardScreen() {
                 />
               ) : (
                 <View style={styles.cardList}>
-                  {snapshot.activityHistory.map((hist) => (
+                  {historyPagination.paginatedItems.map((hist) => (
                     <View key={hist.session.id} style={styles.compactCard}>
                       <View style={styles.compactTopRow}>
                         <Text style={styles.compactTitle} numberOfLines={1}>
@@ -328,6 +371,16 @@ export default function AslabDashboardScreen() {
                       </View>
                     </View>
                   ))}
+                  <PaginationControls
+                    page={historyPagination.page}
+                    totalPages={historyPagination.totalPages}
+                    totalItems={historyPagination.totalItems}
+                    startIndex={historyPagination.startIndex}
+                    endIndex={historyPagination.endIndex}
+                    accentColor={Colors.aslabAccent}
+                    itemLabel="riwayat"
+                    onPageChange={historyPagination.setPage}
+                  />
                 </View>
               )}
             </View>
@@ -369,7 +422,7 @@ export default function AslabDashboardScreen() {
                 />
               ) : (
                 <View style={styles.cardList}>
-                  {snapshot.financeSummary.transactions.map((tx) => (
+                  {transactionsPagination.paginatedItems.map((tx) => (
                     <View key={tx.paymentId} style={styles.txCard}>
                       <View style={styles.txLeft}>
                         <Text style={styles.txStudent}>{tx.studentName}</Text>
@@ -387,6 +440,16 @@ export default function AslabDashboardScreen() {
                       </View>
                     </View>
                   ))}
+                  <PaginationControls
+                    page={transactionsPagination.page}
+                    totalPages={transactionsPagination.totalPages}
+                    totalItems={transactionsPagination.totalItems}
+                    startIndex={transactionsPagination.startIndex}
+                    endIndex={transactionsPagination.endIndex}
+                    accentColor={Colors.aslabAccent}
+                    itemLabel="transaksi"
+                    onPageChange={transactionsPagination.setPage}
+                  />
                 </View>
               )}
             </View>

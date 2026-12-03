@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { getPaginationPageNumbers } from '@/utils/pagination';
 
@@ -15,7 +15,18 @@ export interface PaginationControlsProps {
 }
 
 /**
- * Kontrol navigasi halaman (maks. 10 item per halaman) agar daftar panjang tetap ringkas dan nyaman digulir.
+ * Komponen pemisah item FlatList yang stabil agar tidak unmount/remount saat pindah halaman.
+ */
+export function ListItemSeparator10() {
+  return <View style={styles.separator10} />;
+}
+
+export function ListItemSeparator12() {
+  return <View style={styles.separator12} />;
+}
+
+/**
+ * Kontrol navigasi halaman (maks. 10 item per halaman) dengan tombol Sebelumnya tetap di kiri dan Berikutnya di kanan.
  */
 export function PaginationControls({
   page,
@@ -47,6 +58,7 @@ export function PaginationControls({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Halaman sebelumnya"
+          hitSlop={4}
           disabled={page <= 1}
           onPress={() => onPageChange(page - 1)}
           style={({ pressed }) => [
@@ -54,12 +66,16 @@ export function PaginationControls({
             page <= 1 && styles.navBtnDisabled,
             pressed && page > 1 && styles.pressed,
           ]}>
-          <Text style={[styles.navBtnText, page <= 1 && styles.navBtnTextDisabled]}>
+          <Text numberOfLines={1} style={[styles.navBtnText, page <= 1 && styles.navBtnTextDisabled]}>
             ‹ Sebelumnya
           </Text>
         </Pressable>
 
-        <View style={styles.pagesWrap}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.pagesScroll}
+          contentContainerStyle={styles.pagesWrap}>
           {pageTokens.map((token, idx) =>
             token === 'ellipsis' ? (
               <Text key={`ellipsis-${idx}`} style={styles.ellipsisText}>
@@ -70,7 +86,12 @@ export function PaginationControls({
                 key={`page-${token}`}
                 accessibilityRole="button"
                 accessibilityLabel={`Halaman ${token}`}
-                onPress={() => onPageChange(token)}
+                hitSlop={4}
+                onPress={() => {
+                  if (token !== page) {
+                    onPageChange(token);
+                  }
+                }}
                 style={({ pressed }) => [
                   styles.pageBtn,
                   token === page && {
@@ -80,6 +101,7 @@ export function PaginationControls({
                   pressed && token !== page && styles.pressed,
                 ]}>
                 <Text
+                  numberOfLines={1}
                   style={[
                     styles.pageBtnText,
                     token === page && styles.pageBtnTextActive,
@@ -89,11 +111,12 @@ export function PaginationControls({
               </Pressable>
             )
           )}
-        </View>
+        </ScrollView>
 
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Halaman berikutnya"
+          hitSlop={4}
           disabled={page >= totalPages}
           onPress={() => onPageChange(page + 1)}
           style={({ pressed }) => [
@@ -102,6 +125,7 @@ export function PaginationControls({
             pressed && page < totalPages && styles.pressed,
           ]}>
           <Text
+            numberOfLines={1}
             style={[
               styles.navBtnText,
               page >= totalPages && styles.navBtnTextDisabled,
@@ -115,12 +139,19 @@ export function PaginationControls({
 }
 
 const styles = StyleSheet.create({
+  separator10: {
+    height: 10,
+  },
+  separator12: {
+    height: 12,
+  },
   container: {
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
     marginTop: 12,
     gap: 10,
   },
@@ -129,9 +160,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
-    flexWrap: 'wrap',
   },
   infoText: {
+    flexShrink: 1,
     fontSize: 12,
     color: '#64748B',
   },
@@ -140,6 +171,7 @@ const styles = StyleSheet.create({
     color: '#0F172A',
   },
   pageIndicator: {
+    flexShrink: 0,
     fontSize: 12,
     fontWeight: '700',
     color: '#334155',
@@ -148,13 +180,13 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
-    flexWrap: 'wrap',
+    gap: 6,
   },
   navBtn: {
-    minHeight: 38,
-    paddingHorizontal: 12,
-    borderRadius: 9,
+    flexShrink: 0,
+    minHeight: 34,
+    paddingHorizontal: 9,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#CBD5E1',
     backgroundColor: '#F8FAFC',
@@ -165,25 +197,29 @@ const styles = StyleSheet.create({
     opacity: 0.45,
   },
   navBtnText: {
-    fontSize: 12.5,
+    fontSize: 11.5,
     fontWeight: '700',
     color: '#0F172A',
   },
   navBtnTextDisabled: {
     color: '#94A3B8',
   },
+  pagesScroll: {
+    flex: 1,
+    minWidth: 0,
+  },
   pagesWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    flexWrap: 'wrap',
     justifyContent: 'center',
+    flexGrow: 1,
+    gap: 4,
   },
   pageBtn: {
-    minWidth: 36,
-    minHeight: 36,
-    paddingHorizontal: 8,
-    borderRadius: 9,
+    minWidth: 28,
+    minHeight: 34,
+    paddingHorizontal: 6,
+    borderRadius: 8,
     borderWidth: 1,
     borderColor: '#CBD5E1',
     backgroundColor: '#FFFFFF',
@@ -191,7 +227,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pageBtnText: {
-    fontSize: 12.5,
+    fontSize: 12,
     fontWeight: '700',
     color: '#334155',
   },
@@ -199,7 +235,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
   },
   ellipsisText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: '#94A3B8',
     paddingHorizontal: 2,

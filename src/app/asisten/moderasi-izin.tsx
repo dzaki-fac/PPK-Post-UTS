@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
+  Animated,
   FlatList,
   Modal,
   Platform,
@@ -414,55 +415,57 @@ export default function ModerasiIzinScreen() {
   return (
     <View style={styles.container}>
       {/* Kontainer utama layar moderasi izin */}
-      <FlatList
-        ref={listRef}
-        data={pagination.paginatedItems}
-        extraData={`${activeFilter}:${classFilter}:${labFilter}:${pagination.page}`}
-        keyExtractor={(item) => item.id}
-        onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
-        scrollEventThrottle={16}
-        renderItem={({ item }) => (
-          <LeaveCard
-            request={item}
-            isProcessing={isProcessing}
-            onPressDetail={(target) => setDetailTarget(target)}
-            onApprove={(target) => setApproveTarget(target)}
-            onReject={(target) => {
-              setRejectTarget(target);
-              setRejectNotes('');
-              setRejectError(null);
-            }}
-          />
-        )}
-        ListHeaderComponent={renderHeader()}
-        ListFooterComponent={
-          <PaginationControls
-            page={pagination.page}
-            totalPages={pagination.totalPages}
-            totalItems={pagination.totalItems}
-            startIndex={pagination.startIndex}
-            endIndex={pagination.endIndex}
-            accentColor="#0D9488"
-            itemLabel="pengajuan"
-            onPageChange={(next) => {
-              pagination.setPage(next);
-              listRef.current?.scrollToOffset({ offset: 0, animated: true });
-            }}
-          />
-        }
-        contentContainerStyle={styles.listContainer}
-        showsVerticalScrollIndicator={false}
-        ListEmptyComponent={
-          <EmptyState
-            title="Tidak Ada Permohonan Izin"
-            message={
-              activeFilter === 'menunggu'
-                ? 'Semua permohonan izin praktikan telah diverifikasi. Tidak ada antrean pending.'
-                : 'Belum ada data pengajuan izin pada kategori filter ini.'
-            }
-          />
-        }
-      />
+      <Animated.View style={[{ flex: 1 }, pagination.transitionStyle]}>
+        <FlatList
+          ref={listRef}
+          data={pagination.paginatedItems}
+          extraData={`${activeFilter}:${classFilter}:${labFilter}:${pagination.page}`}
+          initialNumToRender={DEFAULT_PAGE_SIZE}
+          maxToRenderPerBatch={DEFAULT_PAGE_SIZE}
+          windowSize={5}
+          keyExtractor={(item) => item.id}
+          onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
+          renderItem={({ item }) => (
+            <LeaveCard
+              request={item}
+              isProcessing={isProcessing}
+              onPressDetail={(target) => setDetailTarget(target)}
+              onApprove={(target) => setApproveTarget(target)}
+              onReject={(target) => {
+                setRejectTarget(target);
+                setRejectNotes('');
+                setRejectError(null);
+              }}
+            />
+          )}
+          ListHeaderComponent={renderHeader()}
+          ListFooterComponent={
+            <PaginationControls
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              totalItems={pagination.totalItems}
+              startIndex={pagination.startIndex}
+              endIndex={pagination.endIndex}
+              accentColor="#0D9488"
+              itemLabel="pengajuan"
+              onPageChange={(next) => pagination.setPageAndScrollTop(next, listRef)}
+            />
+          }
+          contentContainerStyle={styles.listContainer}
+          showsVerticalScrollIndicator={false}
+          ListEmptyComponent={
+            <EmptyState
+              title="Tidak Ada Permohonan Izin"
+              message={
+                activeFilter === 'menunggu'
+                  ? 'Semua permohonan izin praktikan telah diverifikasi. Tidak ada antrean pending.'
+                  : 'Belum ada data pengajuan izin pada kategori filter ini.'
+              }
+            />
+          }
+        />
+      </Animated.View>
       {/* Daftar kartu permohonan izin beserta tombol aksi setujui atau tolak */}
 
       {/* Modal Dialog Konfirmasi Persetujuan */}

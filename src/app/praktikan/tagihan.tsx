@@ -2,6 +2,7 @@ import { router, type Href } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Platform,
   Pressable,
@@ -534,89 +535,93 @@ export default function PraktikanTagihanScreen() {
           </Text>
         </View>
       ) : activeTab === 'tagihan' ? (
-        <FlatList
-          ref={finesListRef}
-          data={finesPagination.paginatedItems}
-          extraData={`${activeTab}:${fineFilter}:${finesPagination.page}`}
-          keyExtractor={(item) => item.id}
-          ListHeaderComponent={renderHeader()}
-          ListFooterComponent={
-            <PaginationControls
-              page={finesPagination.page}
-              totalPages={finesPagination.totalPages}
-              totalItems={finesPagination.totalItems}
-              startIndex={finesPagination.startIndex}
-              endIndex={finesPagination.endIndex}
-              accentColor="#EA580C"
-              itemLabel="tagihan"
-              onPageChange={(next) => {
-                finesPagination.setPage(next);
-                finesListRef.current?.scrollToOffset({ offset: 0, animated: true });
-              }}
-            />
-          }
-          renderItem={renderFineCard}
-          contentContainerStyle={styles.listContent}
-          onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
-          scrollEventThrottle={16}
-          showsVerticalScrollIndicator={false}
-          ListEmptyComponent={
-            <EmptyState
-              title={
-                fines.length === 0
-                  ? 'Tidak Ada Tagihan Denda'
-                  : 'Tidak Ada Tagihan pada Filter Ini'
-              }
-              message={
-                fines.length === 0
-                  ? 'Anda belum memiliki tagihan denda keterlambatan. Seluruh presensi tercatat tepat waktu.'
-                  : 'Ubah pilihan filter di atas untuk melihat tagihan dengan status lainnya.'
-              }
-              actionText={fineFilter !== 'semua' ? 'Tampilkan Semua' : undefined}
-              onAction={fineFilter !== 'semua' ? () => setFineFilter('semua') : undefined}
-            />
-          }
-        />
+        <Animated.View style={[{ flex: 1 }, finesPagination.transitionStyle]}>
+          <FlatList
+            ref={finesListRef}
+            data={finesPagination.paginatedItems}
+            extraData={`${activeTab}:${fineFilter}:${finesPagination.page}`}
+            initialNumToRender={DEFAULT_PAGE_SIZE}
+            maxToRenderPerBatch={DEFAULT_PAGE_SIZE}
+            windowSize={5}
+            keyExtractor={(item) => item.id}
+            ListHeaderComponent={renderHeader()}
+            ListFooterComponent={
+              <PaginationControls
+                page={finesPagination.page}
+                totalPages={finesPagination.totalPages}
+                totalItems={finesPagination.totalItems}
+                startIndex={finesPagination.startIndex}
+                endIndex={finesPagination.endIndex}
+                accentColor="#EA580C"
+                itemLabel="tagihan"
+                onPageChange={(next) => finesPagination.setPageAndScrollTop(next, finesListRef)}
+              />
+            }
+            renderItem={renderFineCard}
+            contentContainerStyle={styles.listContent}
+            onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+            scrollEventThrottle={16}
+            showsVerticalScrollIndicator={false}
+            ListEmptyComponent={
+              <EmptyState
+                title={
+                  fines.length === 0
+                    ? 'Tidak Ada Tagihan Denda'
+                    : 'Tidak Ada Tagihan pada Filter Ini'
+                }
+                message={
+                  fines.length === 0
+                    ? 'Anda belum memiliki tagihan denda keterlambatan. Seluruh presensi tercatat tepat waktu.'
+                    : 'Ubah pilihan filter di atas untuk melihat tagihan dengan status lainnya.'
+                }
+                actionText={fineFilter !== 'semua' ? 'Tampilkan Semua' : undefined}
+                onAction={fineFilter !== 'semua' ? () => setFineFilter('semua') : undefined}
+              />
+            }
+          />
+        </Animated.View>
       ) : (
-        <FlatList
-          ref={paymentsListRef}
-          data={paymentsPagination.paginatedItems}
-          extraData={`${activeTab}:${paymentFilter}:${paymentsPagination.page}`}
-          keyExtractor={(item) => item.id}
-          ListHeaderComponent={renderHeader()}
-          ListFooterComponent={
-            <PaginationControls
-              page={paymentsPagination.page}
-              totalPages={paymentsPagination.totalPages}
-              totalItems={paymentsPagination.totalItems}
-              startIndex={paymentsPagination.startIndex}
-              endIndex={paymentsPagination.endIndex}
-              accentColor="#EA580C"
-              itemLabel="transaksi"
-              onPageChange={(next) => {
-                paymentsPagination.setPage(next);
-                paymentsListRef.current?.scrollToOffset({ offset: 0, animated: true });
-              }}
-            />
-          }
-          renderItem={renderPaymentCard}
-          contentContainerStyle={styles.listContent}
-          onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
-          scrollEventThrottle={16}
-          showsVerticalScrollIndicator={false}
-          ListEmptyComponent={
-            <EmptyState
-              title="Belum Ada Riwayat Pembayaran"
-              message="Transaksi pembayaran Midtrans Anda akan tampil di sini."
-              actionText={paymentFilter !== 'semua' ? 'Tampilkan Semua' : 'Lihat Tagihan'}
-              onAction={() =>
-                paymentFilter !== 'semua'
-                  ? setPaymentFilter('semua')
-                  : setActiveTab('tagihan')
-              }
-            />
-          }
-        />
+        <Animated.View style={[{ flex: 1 }, paymentsPagination.transitionStyle]}>
+          <FlatList
+            ref={paymentsListRef}
+            data={paymentsPagination.paginatedItems}
+            extraData={`${activeTab}:${paymentFilter}:${paymentsPagination.page}`}
+            initialNumToRender={DEFAULT_PAGE_SIZE}
+            maxToRenderPerBatch={DEFAULT_PAGE_SIZE}
+            windowSize={5}
+            keyExtractor={(item) => item.id}
+            ListHeaderComponent={renderHeader()}
+            ListFooterComponent={
+              <PaginationControls
+                page={paymentsPagination.page}
+                totalPages={paymentsPagination.totalPages}
+                totalItems={paymentsPagination.totalItems}
+                startIndex={paymentsPagination.startIndex}
+                endIndex={paymentsPagination.endIndex}
+                accentColor="#EA580C"
+                itemLabel="transaksi"
+                onPageChange={(next) => paymentsPagination.setPageAndScrollTop(next, paymentsListRef)}
+              />
+            }
+            renderItem={renderPaymentCard}
+            contentContainerStyle={styles.listContent}
+            onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+            scrollEventThrottle={16}
+            showsVerticalScrollIndicator={false}
+            ListEmptyComponent={
+              <EmptyState
+                title="Belum Ada Riwayat Pembayaran"
+                message="Transaksi pembayaran Midtrans Anda akan tampil di sini."
+                actionText={paymentFilter !== 'semua' ? 'Tampilkan Semua' : 'Lihat Tagihan'}
+                onAction={() =>
+                  paymentFilter !== 'semua'
+                    ? setPaymentFilter('semua')
+                    : setActiveTab('tagihan')
+                }
+              />
+            }
+          />
+        </Animated.View>
       )}
     </View>
   );

@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ActivityIndicator,
+  Animated,
   Platform,
   Pressable,
   ScrollView,
@@ -169,7 +170,8 @@ export function ImportReviewList<TData>({
             />
           ) : (
             <View style={styles.cardList}>
-              {pagination.paginatedItems.map((item) => {
+              <Animated.View style={[styles.cardList, pagination.transitionStyle]}>
+                {pagination.paginatedItems.map((item) => {
                 const badge = STATUS_META[item.status];
                 const acceptable = canAcceptItem(item);
                 const isAccepted = item.decision === 'accepted';
@@ -303,6 +305,7 @@ export function ImportReviewList<TData>({
                   </View>
                 );
               })}
+              </Animated.View>
               <PaginationControls
                 page={pagination.page}
                 totalPages={pagination.totalPages}

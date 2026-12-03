@@ -4,6 +4,7 @@ import { router, type Href } from 'expo-router';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Platform,
   Pressable,
@@ -16,7 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { DeviceStatusBanner } from '@/components/device-status-banner';
 import { EmptyState } from '@/components/empty-state';
-import { PaginationControls } from '@/components/pagination-controls';
+import { ListItemSeparator10, PaginationControls } from '@/components/pagination-controls';
 import { UserRole, useAuth } from '@/context/auth-context';
 import { useDeviceResilience } from '@/hooks/use-device-resilience';
 import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
@@ -223,53 +224,55 @@ export default function NotifikasiScreen() {
         ))}
 
         <Text style={styles.sectionTitle}>Riwayat Notifikasi</Text>
-        <FlatList
-          ref={listRef}
-          data={pagination.paginatedItems}
-          extraData={pagination.page}
-          keyExtractor={(item) => item.id}
-          renderItem={renderItem}
-          ItemSeparatorComponent={() => <View style={{ height: 10 }} />}
-          ListFooterComponent={
-            <PaginationControls
-              page={pagination.page}
-              totalPages={pagination.totalPages}
-              totalItems={pagination.totalItems}
-              startIndex={pagination.startIndex}
-              endIndex={pagination.endIndex}
-              accentColor={accent}
-              itemLabel="notifikasi"
-              onPageChange={(next) => {
-                pagination.setPage(next);
-                listRef.current?.scrollToOffset({ offset: 0, animated: true });
-              }}
-            />
-          }
-          ListEmptyComponent={
-            loading ? (
-              <View style={styles.loadingState}>
-                <ActivityIndicator size="large" color={accent} />
-                <Text style={styles.loadingText}>Memuat notifikasi...</Text>
-              </View>
-            ) : (
-              <EmptyState
-                title="Belum Ada Notifikasi"
-                message="Pemberitahuan sesi dibuka, perubahan jadwal, dan keputusan izin akan tampil di sini."
+        <Animated.View style={[{ flex: 1 }, pagination.transitionStyle]}>
+          <FlatList
+            ref={listRef}
+            data={pagination.paginatedItems}
+            extraData={pagination.page}
+            initialNumToRender={DEFAULT_PAGE_SIZE}
+            maxToRenderPerBatch={DEFAULT_PAGE_SIZE}
+            windowSize={5}
+            keyExtractor={(item) => item.id}
+            renderItem={renderItem}
+            ItemSeparatorComponent={ListItemSeparator10}
+            ListFooterComponent={
+              <PaginationControls
+                page={pagination.page}
+                totalPages={pagination.totalPages}
+                totalItems={pagination.totalItems}
+                startIndex={pagination.startIndex}
+                endIndex={pagination.endIndex}
+                accentColor={accent}
+                itemLabel="notifikasi"
+                onPageChange={(next) => pagination.setPageAndScrollTop(next, listRef)}
               />
-            )
-          }
-          refreshControl={
-            <RefreshControl
-              refreshing={loading}
-              onRefresh={() => {
-                void device.refresh();
-                void loadPermission();
-              }}
-            />
-          }
-          contentContainerStyle={styles.listContent}
-          showsVerticalScrollIndicator={false}
-        />
+            }
+            ListEmptyComponent={
+              loading ? (
+                <View style={styles.loadingState}>
+                  <ActivityIndicator size="large" color={accent} />
+                  <Text style={styles.loadingText}>Memuat notifikasi...</Text>
+                </View>
+              ) : (
+                <EmptyState
+                  title="Belum Ada Notifikasi"
+                  message="Pemberitahuan sesi dibuka, perubahan jadwal, dan keputusan izin akan tampil di sini."
+                />
+              )
+            }
+            refreshControl={
+              <RefreshControl
+                refreshing={loading}
+                onRefresh={() => {
+                  void device.refresh();
+                  void loadPermission();
+                }}
+              />
+            }
+            contentContainerStyle={styles.listContent}
+            showsVerticalScrollIndicator={false}
+          />
+        </Animated.View>
       </View>
     </View>
   );

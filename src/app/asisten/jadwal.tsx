@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
   ActivityIndicator,
+  Animated,
   FlatList,
   Platform,
   Pressable,
@@ -14,7 +15,7 @@ import {
 // Mengimpor navigasi Expo Router, hooks React, utilitas scroll header, dan komponen UI React Native
 
 import { EmptyState } from '@/components/empty-state';
-import { PaginationControls } from '@/components/pagination-controls';
+import { ListItemSeparator12, PaginationControls } from '@/components/pagination-controls';
 import { SesiCard } from '@/components/sesi-card';
 import { useAuth } from '@/context/auth-context';
 import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
@@ -491,33 +492,34 @@ export default function JadwalAsprakScreen() {
   return (
     <View style={styles.root}>
       {/* Wadah utama layar daftar jadwal sesi Asprak */}
-      <FlatList
-        ref={listRef}
-        data={pagination.paginatedItems}
-        extraData={`${filter}:${classFilter}:${labFilter}:${pagination.page}`}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        ListHeaderComponent={renderHeader()}
-        ListFooterComponent={
-          <PaginationControls
-            page={pagination.page}
-            totalPages={pagination.totalPages}
-            totalItems={pagination.totalItems}
-            startIndex={pagination.startIndex}
-            endIndex={pagination.endIndex}
-            accentColor="#0D9488"
-            itemLabel="sesi"
-            onPageChange={(next) => {
-              pagination.setPage(next);
-              listRef.current?.scrollToOffset({ offset: 0, animated: true });
-            }}
-          />
-        }
-        contentContainerStyle={styles.listContent}
-        onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
-        scrollEventThrottle={16}
-        ItemSeparatorComponent={() => <View style={{ height: 12 }} />}
-        ListEmptyComponent={
+      <Animated.View style={[styles.listAnimWrap, pagination.transitionStyle]}>
+        <FlatList
+          ref={listRef}
+          data={pagination.paginatedItems}
+          extraData={`${filter}:${classFilter}:${labFilter}:${pagination.page}`}
+          initialNumToRender={DEFAULT_PAGE_SIZE}
+          maxToRenderPerBatch={DEFAULT_PAGE_SIZE}
+          windowSize={5}
+          keyExtractor={(item) => item.id}
+          renderItem={renderItem}
+          ListHeaderComponent={renderHeader()}
+          ListFooterComponent={
+            <PaginationControls
+              page={pagination.page}
+              totalPages={pagination.totalPages}
+              totalItems={pagination.totalItems}
+              startIndex={pagination.startIndex}
+              endIndex={pagination.endIndex}
+              accentColor="#0D9488"
+              itemLabel="sesi"
+              onPageChange={(next) => pagination.setPageAndScrollTop(next, listRef)}
+            />
+          }
+          contentContainerStyle={styles.listContent}
+          onScroll={(e) => notifyHeaderScroll(e.nativeEvent.contentOffset.y)}
+          scrollEventThrottle={16}
+          ItemSeparatorComponent={ListItemSeparator12}
+          ListEmptyComponent={
           loadingSessions ? (
             <View style={styles.loadingWrap}>
               {/* Tampilan indikator loading saat sesi praktikum sedang dimuat */}
@@ -551,7 +553,8 @@ export default function JadwalAsprakScreen() {
             />
           )
         }
-      />
+        />
+      </Animated.View>
       {/* Daftar gulir sesi praktikum dengan header statistik, filter, dan status kosong */}
     </View>
   );
@@ -562,6 +565,9 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
     backgroundColor: '#F8FAFC',
+  },
+  listAnimWrap: {
+    flex: 1,
   },
   listContent: {
     maxWidth: 960,

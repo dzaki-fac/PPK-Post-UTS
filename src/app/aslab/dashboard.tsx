@@ -2,6 +2,7 @@ import { router, type Href } from 'expo-router';
 import React, { useEffect, useMemo, useState } from 'react';
 import { notifyHeaderScroll } from '@/utils/header-scroll';
 import {
+  Animated,
   Platform,
   Pressable,
   ScrollView,
@@ -203,9 +204,11 @@ export default function AslabDashboardScreen() {
                 />
               ) : (
                 <View style={styles.cardList}>
-                  {labStatusesPagination.paginatedItems.map((item) => (
-                    <LabStatusCard key={item.lab.id} item={item} />
-                  ))}
+                  <Animated.View style={[styles.cardList, labStatusesPagination.transitionStyle]}>
+                    {labStatusesPagination.paginatedItems.map((item) => (
+                      <LabStatusCard key={item.lab.id} item={item} />
+                    ))}
+                  </Animated.View>
                   <PaginationControls
                     page={labStatusesPagination.page}
                     totalPages={labStatusesPagination.totalPages}
@@ -241,24 +244,26 @@ export default function AslabDashboardScreen() {
                 />
               ) : (
                 <View style={styles.cardList}>
-                  {ongoingPagination.paginatedItems.map((sesi) => (
-                    <View key={sesi.id} style={styles.compactCard}>
-                      <View style={styles.compactTopRow}>
-                        <Text style={styles.compactTitle} numberOfLines={1}>
-                          {sesi.praktikum} • {sesi.kelas}
+                  <Animated.View style={[styles.cardList, ongoingPagination.transitionStyle]}>
+                    {ongoingPagination.paginatedItems.map((sesi) => (
+                      <View key={sesi.id} style={styles.compactCard}>
+                        <View style={styles.compactTopRow}>
+                          <Text style={styles.compactTitle} numberOfLines={1}>
+                            {sesi.praktikum} • {sesi.kelas}
+                          </Text>
+                          <StatusBadge status={sesi.status} size="small" />
+                        </View>
+                        <Text style={styles.compactMeta}>
+                          {sesi.ruang} • {sesi.tanggal} • {sesi.waktuMulai} - {sesi.waktuSelesai} WIB
                         </Text>
-                        <StatusBadge status={sesi.status} size="small" />
+                        {sesi.materi ? (
+                          <Text style={styles.compactSub} numberOfLines={1}>
+                            {sesi.materi}
+                          </Text>
+                        ) : null}
                       </View>
-                      <Text style={styles.compactMeta}>
-                        {sesi.ruang} • {sesi.tanggal} • {sesi.waktuMulai} - {sesi.waktuSelesai} WIB
-                      </Text>
-                      {sesi.materi ? (
-                        <Text style={styles.compactSub} numberOfLines={1}>
-                          {sesi.materi}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ))}
+                    ))}
+                  </Animated.View>
                   <PaginationControls
                     page={ongoingPagination.page}
                     totalPages={ongoingPagination.totalPages}
@@ -283,24 +288,26 @@ export default function AslabDashboardScreen() {
                 />
               ) : (
                 <View style={styles.cardList}>
-                  {upcomingPagination.paginatedItems.map((sesi) => (
-                    <View key={sesi.id} style={styles.compactCard}>
-                      <View style={styles.compactTopRow}>
-                        <Text style={styles.compactTitle} numberOfLines={1}>
-                          {sesi.praktikum} • {sesi.kelas}
+                  <Animated.View style={[styles.cardList, upcomingPagination.transitionStyle]}>
+                    {upcomingPagination.paginatedItems.map((sesi) => (
+                      <View key={sesi.id} style={styles.compactCard}>
+                        <View style={styles.compactTopRow}>
+                          <Text style={styles.compactTitle} numberOfLines={1}>
+                            {sesi.praktikum} • {sesi.kelas}
+                          </Text>
+                          <StatusBadge status={sesi.status} size="small" />
+                        </View>
+                        <Text style={styles.compactMeta}>
+                          {sesi.ruang} • {sesi.tanggal} • {sesi.waktuMulai} - {sesi.waktuSelesai} WIB
                         </Text>
-                        <StatusBadge status={sesi.status} size="small" />
+                        {sesi.materi ? (
+                          <Text style={styles.compactSub} numberOfLines={1}>
+                            {sesi.materi}
+                          </Text>
+                        ) : null}
                       </View>
-                      <Text style={styles.compactMeta}>
-                        {sesi.ruang} • {sesi.tanggal} • {sesi.waktuMulai} - {sesi.waktuSelesai} WIB
-                      </Text>
-                      {sesi.materi ? (
-                        <Text style={styles.compactSub} numberOfLines={1}>
-                          {sesi.materi}
-                        </Text>
-                      ) : null}
-                    </View>
-                  ))}
+                    ))}
+                  </Animated.View>
                   <PaginationControls
                     page={upcomingPagination.page}
                     totalPages={upcomingPagination.totalPages}
@@ -331,46 +338,48 @@ export default function AslabDashboardScreen() {
                 />
               ) : (
                 <View style={styles.cardList}>
-                  {historyPagination.paginatedItems.map((hist) => (
-                    <View key={hist.session.id} style={styles.compactCard}>
-                      <View style={styles.compactTopRow}>
-                        <Text style={styles.compactTitle} numberOfLines={1}>
-                          {hist.session.praktikum} • {hist.session.kelas}
+                  <Animated.View style={[styles.cardList, historyPagination.transitionStyle]}>
+                    {historyPagination.paginatedItems.map((hist) => (
+                      <View key={hist.session.id} style={styles.compactCard}>
+                        <View style={styles.compactTopRow}>
+                          <Text style={styles.compactTitle} numberOfLines={1}>
+                            {hist.session.praktikum} • {hist.session.kelas}
+                          </Text>
+                          <StatusBadge status="ditutup" size="small" />
+                        </View>
+                        <Text style={styles.compactMeta}>
+                          {hist.labName} • {hist.session.tanggal} • {hist.session.waktuMulai} -{' '}
+                          {hist.session.waktuSelesai} WIB
                         </Text>
-                        <StatusBadge status="ditutup" size="small" />
-                      </View>
-                      <Text style={styles.compactMeta}>
-                        {hist.labName} • {hist.session.tanggal} • {hist.session.waktuMulai} -{' '}
-                        {hist.session.waktuSelesai} WIB
-                      </Text>
-                      <Text style={styles.compactMeta}>
-                        Buka: {formatWib(hist.session.openedAt)} • Tutup:{' '}
-                        {formatWib(hist.session.closedAt)}
-                      </Text>
-                      <View style={styles.historyStatsRow}>
-                        <View style={[styles.pillCount, { backgroundColor: '#DCFCE7' }]}>
-                          <Text style={[styles.pillCountText, { color: '#15803D' }]}>
-                            {hist.hadirCount} Hadir
-                          </Text>
-                        </View>
-                        <View style={[styles.pillCount, { backgroundColor: '#FEF3C7' }]}>
-                          <Text style={[styles.pillCountText, { color: '#B45309' }]}>
-                            {hist.terlambatCount} Terlambat
-                          </Text>
-                        </View>
-                        <View style={[styles.pillCount, { backgroundColor: '#DBEAFE' }]}>
-                          <Text style={[styles.pillCountText, { color: '#1D4ED8' }]}>
-                            {hist.izinCount} Izin
-                          </Text>
-                        </View>
-                        <View style={[styles.pillCount, { backgroundColor: '#F1F5F9' }]}>
-                          <Text style={[styles.pillCountText, { color: '#475569' }]}>
-                            {hist.belumHadirCount} Belum Hadir
-                          </Text>
+                        <Text style={styles.compactMeta}>
+                          Buka: {formatWib(hist.session.openedAt)} • Tutup:{' '}
+                          {formatWib(hist.session.closedAt)}
+                        </Text>
+                        <View style={styles.historyStatsRow}>
+                          <View style={[styles.pillCount, { backgroundColor: '#DCFCE7' }]}>
+                            <Text style={[styles.pillCountText, { color: '#15803D' }]}>
+                              {hist.hadirCount} Hadir
+                            </Text>
+                          </View>
+                          <View style={[styles.pillCount, { backgroundColor: '#FEF3C7' }]}>
+                            <Text style={[styles.pillCountText, { color: '#B45309' }]}>
+                              {hist.terlambatCount} Terlambat
+                            </Text>
+                          </View>
+                          <View style={[styles.pillCount, { backgroundColor: '#DBEAFE' }]}>
+                            <Text style={[styles.pillCountText, { color: '#1D4ED8' }]}>
+                              {hist.izinCount} Izin
+                            </Text>
+                          </View>
+                          <View style={[styles.pillCount, { backgroundColor: '#F1F5F9' }]}>
+                            <Text style={[styles.pillCountText, { color: '#475569' }]}>
+                              {hist.belumHadirCount} Belum Hadir
+                            </Text>
+                          </View>
                         </View>
                       </View>
-                    </View>
-                  ))}
+                    ))}
+                  </Animated.View>
                   <PaginationControls
                     page={historyPagination.page}
                     totalPages={historyPagination.totalPages}
@@ -422,24 +431,26 @@ export default function AslabDashboardScreen() {
                 />
               ) : (
                 <View style={styles.cardList}>
-                  {transactionsPagination.paginatedItems.map((tx) => (
-                    <View key={tx.paymentId} style={styles.txCard}>
-                      <View style={styles.txLeft}>
-                        <Text style={styles.txStudent}>{tx.studentName}</Text>
-                        <Text style={styles.txMeta}>
-                          {tx.praktikum} • {tx.invoiceNumber}
-                        </Text>
-                        <Text style={styles.txTime}>
-                          {formatWib(tx.settledAt)}
-                          {tx.paymentType ? ` • ${tx.paymentType.toUpperCase()}` : ''}
-                        </Text>
+                  <Animated.View style={[styles.cardList, transactionsPagination.transitionStyle]}>
+                    {transactionsPagination.paginatedItems.map((tx) => (
+                      <View key={tx.paymentId} style={styles.txCard}>
+                        <View style={styles.txLeft}>
+                          <Text style={styles.txStudent}>{tx.studentName}</Text>
+                          <Text style={styles.txMeta}>
+                            {tx.praktikum} • {tx.invoiceNumber}
+                          </Text>
+                          <Text style={styles.txTime}>
+                            {formatWib(tx.settledAt)}
+                            {tx.paymentType ? ` • ${tx.paymentType.toUpperCase()}` : ''}
+                          </Text>
+                        </View>
+                        <View style={styles.txRight}>
+                          <Text style={styles.txAmount}>{formatRupiah(tx.amount)}</Text>
+                          <StatusBadge status="paid" size="small" />
+                        </View>
                       </View>
-                      <View style={styles.txRight}>
-                        <Text style={styles.txAmount}>{formatRupiah(tx.amount)}</Text>
-                        <StatusBadge status="paid" size="small" />
-                      </View>
-                    </View>
-                  ))}
+                    ))}
+                  </Animated.View>
                   <PaginationControls
                     page={transactionsPagination.page}
                     totalPages={transactionsPagination.totalPages}

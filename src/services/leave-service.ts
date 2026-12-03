@@ -652,11 +652,21 @@ export async function checkExistingLeaveRequest(
   sessionId: string,
   studentId: string
 ): Promise<boolean> {
-  // Cek memori lokal
-  const existsInLocal = inMemoryStore.some(
+  const status = await getExistingLeaveRequestStatus(sessionId, studentId);
+  return status !== null;
+}
+
+/**
+ * Mengambil status pengajuan izin terakhir praktikan untuk sesi tertentu (`null` jika belum ada).
+ */
+export async function getExistingLeaveRequestStatus(
+  sessionId: string,
+  studentId: string
+): Promise<LeaveStatus | null> {
+  const localMatch = inMemoryStore.find(
     (r) => r.sessionId === sessionId && r.studentId === studentId
   );
-  if (existsInLocal) return true;
+  if (localMatch) return localMatch.status;
 
   try {
     const colRef = collection(db, 'leave_requests');
@@ -666,9 +676,14 @@ export async function checkExistingLeaveRequest(
       where('studentId', '==', studentId)
     );
     const snap = await getDocs(q);
-    return !snap.empty;
+    if (snap.empty) return null;
+    const rawStatus = snap.docs[0]?.data()?.status;
+    if (rawStatus === 'disetujui' || rawStatus === 'ditolak' || rawStatus === 'menunggu') {
+      return rawStatus;
+    }
+    return 'menunggu';
   } catch {
-    return existsInLocal;
+    return null;
   }
 }
 

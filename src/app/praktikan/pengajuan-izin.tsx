@@ -30,8 +30,9 @@ import {
 } from '@/services/attachment-service';
 import { checkStudentSessionAttendanceExists } from '@/services/attendance-service';
 import {
-  checkExistingLeaveRequest,
+  LeaveStatus,
   createLeaveRequest,
+  getExistingLeaveRequestStatus,
 } from '@/services/leave-service';
 import { subscribeSessions } from '@/services/session-service';
 import { SessionDocument } from '@/types/praktikum';
@@ -132,6 +133,8 @@ export default function PengajuanIzinScreen() {
   // State penanda proses pengiriman pengajuan izin ke Firestore sedang berlangsung.
   const [isDuplicate, setIsDuplicate] = useState<boolean>(false);
   // State penanda apakah praktikan sudah pernah mengajukan izin untuk sesi terpilih.
+  const [existingLeaveStatus, setExistingLeaveStatus] = useState<LeaveStatus | null>(null);
+  // Status pengajuan izin yang sudah ada untuk menyesuaikan pesan informasi pada kartu peringatan.
   const [isAlreadyAttended, setIsAlreadyAttended] = useState<boolean>(false);
   // State penanda apakah praktikan sudah tercatat hadir pada sesi terpilih.
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -182,6 +185,16 @@ export default function PengajuanIzinScreen() {
     validSelectedSessionId || (availableSessions.length > 0 ? availableSessions[0].id : '');
   // Menentukan ID sesi aktif, fallback ke sesi pertama yang tersedia jika belum ada pilihan valid.
 
+  const checkKey =
+    activeSessionId && currentStudent ? `${activeSessionId}:${currentStudent.id}` : '';
+  const [prevCheckKey, setPrevCheckKey] = useState(checkKey);
+  if (checkKey !== prevCheckKey) {
+    setPrevCheckKey(checkKey);
+    setIsDuplicate(false);
+    setExistingLeaveStatus(null);
+    setIsAlreadyAttended(false);
+  }
+
   // Cek duplikasi izin dan riwayat presensi saat sesi berubah
   useEffect(() => {
     // Efek asinkron untuk memeriksa duplikasi izin dan status kehadiran pada sesi aktif.
@@ -193,23 +206,23 @@ export default function PengajuanIzinScreen() {
 
     (async () => {
       try {
-        const [exists, attended] = await Promise.all([
-          checkExistingLeaveRequest(activeSessionId, currentStudent.id),
+        const [leaveStatus, attended] = await Promise.all([
+          getExistingLeaveRequestStatus(activeSessionId, currentStudent.id),
           checkStudentSessionAttendanceExists(activeSessionId, currentStudent.id),
         ]);
-        // Memeriksa secara paralel apakah izin sudah pernah diajukan dan apakah presensi sudah tercatat.
+        // Memeriksa secara paralel apakah izin sudah pernah diajukan dan apakah presensi hadir/terlambat sudah tercatat.
         if (isMounted) {
-          setIsDuplicate(exists);
-          // Memperbarui status duplikasi pengajuan izin.
-          setIsAlreadyAttended(attended);
-          // Memperbarui status apakah praktikan sudah hadir pada sesi tersebut.
+          const hasLeave = leaveStatus !== null;
+          setIsDuplicate(hasLeave);
+          setExistingLeaveStatus(leaveStatus);
+          // Izin yang disetujui tidak dianggap sebagai kehadiran presensi.
+          setIsAlreadyAttended(!hasLeave && attended);
         }
       } catch {
         if (isMounted) {
           setIsDuplicate(false);
-          // Mereset flag duplikasi jika pengecekan mengalami galat.
+          setExistingLeaveStatus(null);
           setIsAlreadyAttended(false);
-          // Mereset flag kehadiran jika pengecekan mengalami galat.
         }
       }
     })();
@@ -399,7 +412,7 @@ export default function PengajuanIzinScreen() {
                 {/* Tampilan kartu sesi terkunci ketika pengguna datang langsung dari halaman detail sesi. */}
                 <View style={styles.labelRow}>
                   <Text style={styles.inputLabel}>
-                    Sesi Praktikum yang Diajukan Izin <Text style={styles.required}>*</Text>
+                    Sesi Praktikum <Text style={styles.required}>*</Text>
                   </Text>
                   <View style={styles.directTargetBadge}>
                     <Text style={styles.directTargetBadgeText}>Sesi Terpilih</Text>
@@ -518,25 +531,25 @@ export default function PengajuanIzinScreen() {
               </View>
             )}
 
-            {/* Peringatan jika sudah pernah mengajukan */}
+            {/* Peringatan jika sudah pernah mengajukan izin (atau sudah hadir/terlambat) */}
             {isDuplicate ? (
               <View style={styles.warningBox}>
                 {/* Kotak peringatan bahwa izin untuk sesi ini sudah pernah diajukan. */}
                 <Text style={styles.warningTitle}>Pengajuan Sudah Pernah Dilakukan</Text>
                 <Text style={styles.warningText}>
-                  Anda sudah pernah mengajukan permohonan izin untuk sesi praktikum ini.
-                  Silakan periksa status peninjauan di tab Riwayat.
+                  {existingLeaveStatus === 'disetujui'
+                    ? 'Izin Anda untuk sesi ini sudah disetujui. Detailnya bisa dilihat di tab Riwayat.'
+                    : existingLeaveStatus === 'menunggu'
+                    ? 'Izin untuk sesi ini sedang diperiksa asisten. Cek statusnya di tab Riwayat.'
+                    : 'Anda sudah pernah mengajukan izin untuk sesi ini. Cek statusnya di tab Riwayat.'}
                 </Text>
               </View>
-            ) : null}
-
-            {/* Peringatan jika mahasiswa sudah presensi (Issue 4) */}
-            {isAlreadyAttended ? (
+            ) : isAlreadyAttended ? (
               <View style={[styles.warningBox, { backgroundColor: '#FEF2F2', borderColor: '#FCA5A5' }]}>
                 {/* Kotak peringatan bahwa praktikan sudah tercatat hadir sehingga tidak bisa mengajukan izin. */}
-                <Text style={[styles.warningTitle, { color: '#B91C1C' }]}>Presensi Telah Tercatat</Text>
+                <Text style={[styles.warningTitle, { color: '#B91C1C' }]}>Sudah Tercatat Hadir</Text>
                 <Text style={[styles.warningText, { color: '#991B1B' }]}>
-                  Anda sudah tercatat hadir pada sesi praktikum ini. Pengajuan izin ketidakhadiran tidak dapat dilakukan untuk sesi yang telah dihadiri.
+                  Presensi Anda di sesi ini sudah tercatat hadir, jadi tidak perlu mengajukan izin lagi.
                 </Text>
               </View>
             ) : null}
@@ -546,7 +559,7 @@ export default function PengajuanIzinScreen() {
               {/* Kolom input teks multiline untuk menuliskan alasan ketidakhadiran minimal 10 karakter. */}
               <View style={styles.labelRow}>
                 <Text style={styles.inputLabel}>
-                  Alasan Berhalangan Hadir <Text style={styles.required}>*</Text>
+                  Alasan Tidak Hadir <Text style={styles.required}>*</Text>
                 </Text>
                 <Text
                   style={[
@@ -561,7 +574,7 @@ export default function PengajuanIzinScreen() {
                 numberOfLines={4}
                 value={alasan}
                 onChangeText={setAlasan}
-                placeholder="Contoh: Mohon izin tidak dapat hadir karena sakit demam tinggi dan harus rawat jalan di klinik."
+                placeholder="Contoh: Tidak bisa ikut praktikum karena sakit demam dan perlu istirahat."
                 placeholderTextColor="#94A3B8"
                 style={styles.textArea}
               />
@@ -584,7 +597,7 @@ export default function PengajuanIzinScreen() {
                     size="small"
                   />
                 ) : (
-                  <Text style={styles.aiPreviewHint}>Menunggu input alasan</Text>
+                  <Text style={styles.aiPreviewHint}>Ketik minimal 5 karakter</Text>
                 )}
               </View>
 
@@ -603,7 +616,7 @@ export default function PengajuanIzinScreen() {
             {/* Input Unggah Berkas / Gambar Bukti (Opsional) */}
             <View style={styles.inputGroup}>
               <Text style={styles.inputLabel}>
-                Berkas / Gambar Pendukung <Text style={styles.optional}>(Opsional)</Text>
+                Lampiran Bukti <Text style={styles.optional}>(Opsional)</Text>
               </Text>
 
               {!pickedFile ? (
@@ -621,10 +634,10 @@ export default function PengajuanIzinScreen() {
                   ) : (
                     <>
                       <Text style={styles.uploadDropzoneTitle}>
-                        Pilih File atau Gambar dari Perangkat
+                        Pilih File atau Gambar
                       </Text>
                       <Text style={styles.uploadDropzoneSub}>
-                        Format PDF, JPG, PNG, atau dokumen lain (maks. 2,5 MB)
+                        PDF, JPG, PNG, atau dokumen lain (maks. 2,5 MB)
                       </Text>
                     </>
                   )}
@@ -727,13 +740,13 @@ export default function PengajuanIzinScreen() {
             </View>
             <Text style={styles.modalTitle}>Pengajuan Izin Terkirim</Text>
             <Text style={styles.modalMessage}>
-              Permohonan izin Anda telah berhasil disimpan ke Cloud Firestore dengan status
-              awal <Text style={styles.bold}>Menunggu Verifikasi</Text>.
+              Pengajuan izin Anda sudah dikirim dan saat ini berstatus{' '}
+              <Text style={styles.bold}>Menunggu Verifikasi</Text>.
             </Text>
 
             {aiResult ? (
               <View style={styles.modalBadgeRow}>
-                <Text style={styles.modalBadgeLabel}>Rekomendasi AI Terlampir:</Text>
+                <Text style={styles.modalBadgeLabel}>Kategori Alasan (AI):</Text>
                 <AICategoryBadge
                   category={aiResult.kategori}
                   confidence={aiResult.confidence}

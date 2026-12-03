@@ -47,13 +47,13 @@ function getStatusConfig(status: BadgeStatusType): StatusStyleConfig {
     case 'unpaid':
       return { label: 'Belum Dibayar', bg: '#FEE2E2', text: '#B91C1C' };
     case 'pending':
-      return { label: 'Menunggu Pembayaran', bg: '#FEF3C7', text: '#B45309' };
+      return { label: 'Pending', bg: '#FEF3C7', text: '#B45309' };
     case 'paid':
       return { label: 'Lunas', bg: '#DCFCE7', text: '#15803D' };
     case 'success':
-      return { label: 'Berhasil', bg: '#DCFCE7', text: '#15803D' };
+      return { label: 'Success', bg: '#DCFCE7', text: '#15803D' };
     case 'failed':
-      return { label: 'Gagal', bg: '#FEE2E2', text: '#B91C1C' };
+      return { label: 'Failed', bg: '#FEE2E2', text: '#B91C1C' };
   }
 }
 

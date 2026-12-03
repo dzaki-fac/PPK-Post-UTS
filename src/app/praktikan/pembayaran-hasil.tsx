@@ -195,7 +195,7 @@ export default function PraktikanPembayaranHasilScreen() {
                 ? 'Pembayaran Berhasil'
                 : resolvedStatus === 'failed'
                 ? 'Pembayaran Gagal'
-                : 'Menunggu Verifikasi'}
+                : 'Pembayaran Pending'}
             </Text>
           </View>
           <StatusBadge status={resolvedStatus} />
@@ -231,6 +231,16 @@ export default function PraktikanPembayaranHasilScreen() {
           <Row
             label="Praktikum"
             value={payment?.praktikum || fine?.praktikum || '-'}
+          />
+          <Row
+            label="Tanggal Tagihan"
+            value={
+              fine?.createdAt
+                ? formatWib(fine.createdAt)
+                : payment?.fineCreatedAt
+                ? formatWib(payment.fineCreatedAt)
+                : fine?.sessionDate || payment?.sessionDate || '-'
+            }
           />
           <Row label="Order ID" value={payment?.id || '-'} />
           <Row

@@ -19,8 +19,8 @@ import { PaginationControls } from '@/components/pagination-controls';
 import { StatusBadge } from '@/components/status-badge';
 import { useAuth } from '@/context/auth-context';
 import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
-import { subscribeStudentPayments } from '@/services/payment-service';
-import { PaymentDocument, PaymentStatus } from '@/types/praktikum';
+import { subscribeStudentFines, subscribeStudentPayments } from '@/services/payment-service';
+import { FineDocument, PaymentDocument, PaymentStatus } from '@/types/praktikum';
 import { formatRupiah } from '@/utils/format';
 import { formatWib } from '@/utils/wib';
 // Mengimpor komponen UI, context auth, listener pembayaran praktikan, tipe dokumen, serta utilitas format rupiah dan WIB.
@@ -37,6 +37,8 @@ export default function PraktikanRiwayatPembayaranScreen() {
 
   const [payments, setPayments] = useState<PaymentDocument[]>([]);
   // State daftar seluruh transaksi pembayaran milik praktikan secara real-time.
+  const [fines, setFines] = useState<FineDocument[]>([]);
+  // State daftar tagihan denda milik praktikan untuk melengkapi tanggal tagihan pada tiap pembayaran.
   const [loading, setLoading] = useState(Boolean(studentUid));
   // State penanda proses pemuatan awal daftar transaksi pembayaran.
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -49,7 +51,7 @@ export default function PraktikanRiwayatPembayaranScreen() {
     if (!studentUid) return;
     // Menghentikan efek jika UID praktikan belum tersedia.
 
-    const unsub = subscribeStudentPayments(
+    const unsubPayments = subscribeStudentPayments(
       studentUid,
       (items) => {
         setPayments(items);
@@ -67,9 +69,21 @@ export default function PraktikanRiwayatPembayaranScreen() {
       }
     );
 
-    return () => unsub();
+    const unsubFines = subscribeStudentFines(studentUid, (items) => {
+      setFines(items);
+    });
+
+    return () => {
+      unsubPayments();
+      unsubFines();
+    };
     // Menghentikan listener Firestore saat komponen unmount atau studentUid berubah.
   }, [studentUid]);
+
+  const fineById = useMemo(
+    () => new Map(fines.map((fine) => [fine.id, fine])),
+    [fines]
+  );
 
   const metrics = useMemo(() => {
     // Menghitung ringkasan jumlah transaksi berhasil, menunggu, gagal, dan total nominal yang dibayarkan.
@@ -101,17 +115,17 @@ export default function PraktikanRiwayatPembayaranScreen() {
       },
       {
         key: 'success',
-        label: 'Berhasil',
+        label: 'Success',
         value: metrics.success,
         tone: 'success',
         hint: 'Settlement terverifikasi',
       },
       {
         key: 'pending',
-        label: 'Menunggu',
+        label: 'Pending',
         value: metrics.pending,
         tone: 'warning',
-        hint: 'Belum final',
+        hint: 'Menunggu pembayaran',
       },
       {
         key: 'paidTotal',
@@ -173,19 +187,19 @@ export default function PraktikanRiwayatPembayaranScreen() {
           onPress={() => setFilter('semua')}
         />
         <FilterChip
-          label="Berhasil"
+          label="Success"
           count={metrics.success}
           active={filter === 'success'}
           onPress={() => setFilter('success')}
         />
         <FilterChip
-          label="Menunggu"
+          label="Pending"
           count={metrics.pending}
           active={filter === 'pending'}
           onPress={() => setFilter('pending')}
         />
         <FilterChip
-          label="Gagal"
+          label="Failed"
           count={metrics.failed}
           active={filter === 'failed'}
           onPress={() => setFilter('failed')}
@@ -194,61 +208,73 @@ export default function PraktikanRiwayatPembayaranScreen() {
     </View>
   );
 
-  const renderPaymentItem = ({ item }: { item: PaymentDocument }) => (
-    // Fungsi render kartu untuk setiap item transaksi pembayaran pada FlatList.
-    <Pressable
-      accessibilityRole="button"
-      onPress={() =>
-        router.push(
-          `/praktikan/pembayaran-hasil?fineId=${encodeURIComponent(
-            item.fineId
-          )}&paymentId=${encodeURIComponent(item.id)}` as Href
-        )
-      }
-      style={({ pressed }) => [styles.itemCard, pressed && styles.pressed]}>
-      {/* Kartu transaksi interaktif yang membuka layar hasil & verifikasi pembayaran saat ditekan. */}
-      <View style={styles.itemHeader}>
-        {/* Baris nomor invoice, percobaan bayar, nama praktikum, dan badge status transaksi. */}
-        <View style={{ flex: 1, gap: 4 }}>
-          <Text style={styles.invoiceText}>
-            {item.invoiceNumber} • Percobaan #{item.attempt}
-          </Text>
-          <Text style={styles.praktikumText}>{item.praktikum}</Text>
-        </View>
-        <StatusBadge status={item.status} />
-      </View>
+  const renderPaymentItem = ({ item }: { item: PaymentDocument }) => {
+    const relatedFine = fineById.get(item.fineId);
+    const fineDateRaw = relatedFine?.createdAt || item.fineCreatedAt;
+    const fineDateLabel = fineDateRaw
+      ? formatWib(fineDateRaw)
+      : relatedFine?.sessionDate || item.sessionDate || '-';
 
-      <View style={styles.metaGrid}>
-        {/* Grid informasi nominal, metode pembayaran, dan waktu transaksi dibuat. */}
-        <View style={styles.metaCell}>
-          <Text style={styles.metaLabel}>Nominal</Text>
-          <Text style={styles.amountText}>{formatRupiah(item.amount)}</Text>
+    return (
+      // Fungsi render kartu untuk setiap item transaksi pembayaran pada FlatList.
+      <Pressable
+        accessibilityRole="button"
+        onPress={() =>
+          router.push(
+            `/praktikan/pembayaran-hasil?fineId=${encodeURIComponent(
+              item.fineId
+            )}&paymentId=${encodeURIComponent(item.id)}` as Href
+          )
+        }
+        style={({ pressed }) => [styles.itemCard, pressed && styles.pressed]}>
+        {/* Kartu transaksi interaktif yang membuka layar hasil & verifikasi pembayaran saat ditekan. */}
+        <View style={styles.itemHeader}>
+          {/* Baris nomor invoice, percobaan bayar, nama praktikum, dan badge status transaksi. */}
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={styles.invoiceText}>
+              {item.invoiceNumber} • Percobaan #{item.attempt}
+            </Text>
+            <Text style={styles.praktikumText}>{item.praktikum}</Text>
+          </View>
+          <StatusBadge status={item.status} />
         </View>
-        <View style={styles.metaCell}>
-          <Text style={styles.metaLabel}>Metode Pembayaran</Text>
-          <Text style={styles.metaValue}>
-            {item.paymentType ? item.paymentType.toUpperCase() : 'Menunggu pilihan'}
-          </Text>
-        </View>
-        <View style={styles.metaCell}>
-          <Text style={styles.metaLabel}>Waktu Dibuat</Text>
-          <Text style={styles.metaValue}>{formatWib(item.createdAt)}</Text>
-        </View>
-      </View>
 
-      <View style={styles.itemFooter}>
-        {/* Bagian bawah kartu menampilkan waktu pelunasan, alasan gagal, atau Order ID serta tautan cek status. */}
-        <Text style={styles.footerInfo}>
-          {item.settledAt
-            ? `Selesai pada ${formatWib(item.settledAt)}`
-            : item.failureReason
-            ? item.failureReason
-            : `Order ID: ${item.id}`}
-        </Text>
-        <Text style={styles.footerAction}>Cek Status</Text>
-      </View>
-    </Pressable>
-  );
+        <View style={styles.metaGrid}>
+          {/* Grid informasi tanggal tagihan, nominal, metode pembayaran, dan waktu transaksi. */}
+          <View style={styles.metaCell}>
+            <Text style={styles.metaLabel}>Tanggal Tagihan</Text>
+            <Text style={styles.metaValue}>{fineDateLabel}</Text>
+          </View>
+          <View style={styles.metaCell}>
+            <Text style={styles.metaLabel}>Nominal</Text>
+            <Text style={styles.amountText}>{formatRupiah(item.amount)}</Text>
+          </View>
+          <View style={styles.metaCell}>
+            <Text style={styles.metaLabel}>Waktu Transaksi</Text>
+            <Text style={styles.metaValue}>{formatWib(item.settledAt || item.createdAt)}</Text>
+          </View>
+          <View style={styles.metaCell}>
+            <Text style={styles.metaLabel}>Metode Pembayaran</Text>
+            <Text style={styles.metaValue}>
+              {item.paymentType ? item.paymentType.toUpperCase() : 'Menunggu pilihan'}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.itemFooter}>
+          {/* Bagian bawah kartu menampilkan waktu pelunasan, alasan gagal, atau Order ID serta tautan cek status. */}
+          <Text style={styles.footerInfo}>
+            {item.settledAt
+              ? `Lunas pada ${formatWib(item.settledAt)}`
+              : item.failureReason
+              ? item.failureReason
+              : `Order ID: ${item.id}`}
+          </Text>
+          <Text style={styles.footerAction}>Cek Status</Text>
+        </View>
+      </Pressable>
+    );
+  };
 
   return (
     <View style={styles.page}>

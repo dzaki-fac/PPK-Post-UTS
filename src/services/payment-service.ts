@@ -75,6 +75,8 @@ function mapPaymentSnapshot(id: string, raw: Record<string, unknown>): PaymentDo
     courseId: String(raw.courseId ?? ''),
     labId: String(raw.labId ?? ''),
     praktikum: String(raw.praktikum ?? 'Praktikum PPK'),
+    ...(raw.sessionDate ? { sessionDate: String(raw.sessionDate) } : {}),
+    ...(raw.fineCreatedAt ? { fineCreatedAt: String(raw.fineCreatedAt) } : {}),
     amount: Number(raw.amount ?? 0),
     status,
     ...(raw.midtransStatus ? { midtransStatus: String(raw.midtransStatus) } : {}),

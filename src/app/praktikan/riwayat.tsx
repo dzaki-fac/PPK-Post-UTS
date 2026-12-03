@@ -310,13 +310,13 @@ export default function PraktikanRiwayatScreen() {
     // Penanda status permohonan izin ditolak.
 
     return (
-      <Pressable
-        style={({ pressed }) => [styles.card, pressed && styles.cardPressed]}
-        onPress={() => setSelectedLeaveModal(item)}
-        accessibilityRole="button"
-        accessibilityLabel={`Buka detail pengajuan izin ${item.sessionName}`}>
-        {/* Kartu interaktif yang membuka modal detail permohonan izin saat ditekan. */}
-        <View style={styles.cardHeader}>
+      <View style={styles.card}>
+        {/* Kartu permohonan izin dengan pratinjau lampiran dan tombol lihat detail tanpa nested button. */}
+        <Pressable
+          style={({ pressed }) => [styles.cardHeader, pressed && styles.cardPressed]}
+          onPress={() => setSelectedLeaveModal(item)}
+          accessibilityRole="button"
+          accessibilityLabel={`Buka detail pengajuan izin ${item.sessionName}`}>
           {/* Baris judul sesi, kelas praktikan, dan pil status verifikasi izin. */}
           <View style={styles.titleWrap}>
             <Text style={styles.praktikumTitle} numberOfLines={2}>
@@ -347,7 +347,7 @@ export default function PraktikanRiwayatScreen() {
               {isRejected && 'Izin Ditolak'}
             </Text>
           </View>
-        </View>
+        </Pressable>
 
         {/* Alasan Tertulis */}
         <View style={styles.leaveReasonBox}>
@@ -415,8 +415,15 @@ export default function PraktikanRiwayatScreen() {
           <Text style={styles.leaveMetaText}>
             Diajukan: {formatDate(item.createdAt)} WIB
           </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Lihat detail izin ${item.sessionName}`}
+            onPress={() => setSelectedLeaveModal(item)}
+            style={({ pressed }) => [styles.leaveDetailBtn, pressed && styles.cardPressed]}>
+            <Text style={styles.leaveDetailBtnText}>Lihat Detail</Text>
+          </Pressable>
         </View>
-      </Pressable>
+      </View>
     );
   };
 
@@ -1205,6 +1212,19 @@ const styles = StyleSheet.create({
   leaveMetaText: {
     fontSize: 11,
     color: '#94A3B8',
+  },
+  leaveDetailBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 8,
+    backgroundColor: '#FFF7ED',
+    borderWidth: 1,
+    borderColor: '#FED7AA',
+  },
+  leaveDetailBtnText: {
+    fontSize: 11.5,
+    fontWeight: '700',
+    color: '#EA580C',
   },
   modalOverlay: {
     flex: 1,

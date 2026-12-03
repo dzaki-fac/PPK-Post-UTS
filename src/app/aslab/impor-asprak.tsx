@@ -105,7 +105,7 @@ export default function AslabImporAsprakScreen() {
       const savedName = await downloadImportTemplate('asprak', format);
       setBanner({
         type: 'success',
-        text: `Template ${savedName} siap. Kolom wajib: nama, email (nim & kode_lab opsional).`,
+        text: `Template ${savedName} siap. Kolom wajib: nama, email (password, kelas, nim & kode_lab opsional).`,
       });
     } catch (err) {
       setBanner({
@@ -323,10 +323,16 @@ export default function AslabImporAsprakScreen() {
         commitLabelPrefix="Simpan"
         headerTopContent={headerTopContent}
         emptyTitle="Belum Ada Draf Asprak"
-        emptyMessage="Unduh template asprak (nama, email, nim, kode_lab), lengkapi datanya, lalu unggah berkas atau klik Tambah Satu Baris."
+        emptyMessage="Unduh template asprak (nama, email, password, kelas, nim, kode_lab), lengkapi datanya, lalu unggah berkas (.xlsx/.csv) atau klik Tambah Satu Baris."
         renderFields={(item) => {
           const d = item.data;
           const missing = new Set(item.missingFields);
+          const selectedKelas =
+            d.kelas.trim().toUpperCase() === 'A'
+              ? 'A'
+              : d.kelas.trim().toUpperCase() === 'B'
+                ? 'B'
+                : 'all';
 
           return (
             <View style={styles.fieldGrid}>
@@ -361,20 +367,23 @@ export default function AslabImporAsprakScreen() {
 
               <View style={styles.rowTwo}>
                 <View style={styles.flexOne}>
-                  <Text style={styles.fieldLabel}>NIM (Opsional)</Text>
+                  <Text style={styles.fieldLabel}>NIM (14 Digit, Opsional)</Text>
                   <TextInput
-                    style={styles.input}
+                    style={[styles.input, missing.has('nim') && styles.inputMissing]}
                     value={d.nim}
                     keyboardType="numeric"
                     onChangeText={(val) =>
-                      draft.updateRow(item.rowNumber, (p) => ({ ...p, nim: val }))
+                      draft.updateRow(item.rowNumber, (p) => ({
+                        ...p,
+                        nim: val.replace(/[^0-9]/g, '').slice(0, 14),
+                      }))
                     }
                     placeholder="24060121130011"
                     placeholderTextColor="#94A3B8"
                   />
                 </View>
                 <View style={styles.flexOne}>
-                  <Text style={styles.fieldLabel}>Kode Lab (Opsional)</Text>
+                  <Text style={styles.fieldLabel}>Kode Lab Tujuan (Opsional)</Text>
                   <TextInput
                     style={[styles.input, missing.has('kodeLab') && styles.inputMissing]}
                     value={d.kodeLab}
@@ -385,7 +394,73 @@ export default function AslabImporAsprakScreen() {
                         kodeLab: val.toUpperCase(),
                       }))
                     }
-                    placeholder={targetLab?.kode || 'PPK-LAB-1'}
+                    placeholder={targetLab?.kode ? `${targetLab.kode} / LAB-1, LAB-2` : 'LAB-JAR'}
+                    placeholderTextColor="#94A3B8"
+                  />
+                </View>
+              </View>
+
+              <View style={styles.rowTwo}>
+                <View style={styles.flexOne}>
+                  <Text style={styles.fieldLabel}>Kelas Diampu</Text>
+                  <View
+                    style={[
+                      { flexDirection: 'row', gap: 5 },
+                      missing.has('kelas') && {
+                        borderWidth: 1,
+                        borderColor: '#DC2626',
+                        borderRadius: 10,
+                        padding: 3,
+                      },
+                    ]}>
+                    {(
+                      [
+                        { value: 'all', label: 'Semua' },
+                        { value: 'A', label: 'A' },
+                        { value: 'B', label: 'B' },
+                      ] as const
+                    ).map((opt) => {
+                      const active = selectedKelas === opt.value;
+                      return (
+                        <Pressable
+                          key={opt.value}
+                          onPress={() =>
+                            draft.updateRow(item.rowNumber, (p) => ({ ...p, kelas: opt.value }))
+                          }
+                          style={{
+                            flex: opt.value === 'all' ? 1.3 : 1,
+                            height: 40,
+                            borderRadius: 9,
+                            borderWidth: 1,
+                            borderColor: active ? '#1D4ED8' : '#CBD5E1',
+                            backgroundColor: active ? '#EFF6FF' : '#F8FAFC',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}>
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontWeight: '700',
+                              color: active ? '#1D4ED8' : '#475569',
+                            }}>
+                            {opt.label}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                </View>
+                <View style={styles.flexOne}>
+                  <Text style={styles.fieldLabel}>Kata Sandi Login (Opsional)</Text>
+                  <TextInput
+                    style={[styles.input, missing.has('password') && styles.inputMissing]}
+                    value={d.password}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    onChangeText={(val) =>
+                      draft.updateRow(item.rowNumber, (p) => ({ ...p, password: val }))
+                    }
+                    placeholder="Min. 6 karakter agar langsung bisa login"
                     placeholderTextColor="#94A3B8"
                   />
                 </View>

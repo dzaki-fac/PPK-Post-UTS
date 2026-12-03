@@ -22,12 +22,28 @@ export function normalizeHeaderKey(rawHeader: string): string {
     .replace(/^_|_$/g, '');
 }
 
+function formatSpreadsheetCellValue(value: unknown): string {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return '';
+    if (Number.isInteger(value)) {
+      return value.toFixed(0);
+    }
+    return String(value);
+  }
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return '';
+    return value.toISOString().slice(0, 10);
+  }
+  return String(value).trim();
+}
+
 function cleanRowObject(raw: Record<string, unknown>): Record<string, string> {
   const cleaned: Record<string, string> = {};
   for (const [k, v] of Object.entries(raw)) {
     const normKey = normalizeHeaderKey(k);
     if (!normKey) continue;
-    cleaned[normKey] = v === null || v === undefined ? '' : String(v).trim();
+    cleaned[normKey] = formatSpreadsheetCellValue(v);
   }
   return cleaned;
 }
@@ -62,9 +78,10 @@ export function parseWorkbookArrayBuffer(
     return { fileName, headers: [], rows: [] };
   }
   const sheet = workbook.Sheets[firstSheetName];
+  // Gunakan raw: true agar angka NIM 14 digit tidak diformat Excel/SheetJS menjadi notasi ilmiah (2.40601E+13)
   const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
     defval: '',
-    raw: false,
+    raw: true,
   });
 
   const headerSet = new Set<string>();

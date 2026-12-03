@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  expandFullScientificInteger,
   formatRupiah,
+  isTruncatedScientificNim,
   normalizeEmailLower,
   normalizeKodeLab,
   normalizeNim,
@@ -115,6 +117,12 @@ test('Formatting and key sanitization helpers normalize cleanly', () => {
   assert.equal(formatRupiah(Number.NaN), 'Rp 0');
   assert.equal(normalizeEmailLower('  User@Students.UNDIP.AC.ID '), 'user@students.undip.ac.id');
   assert.equal(normalizeNim(' 2406 0124 120026 '), '24060124120026');
+  assert.equal(normalizeNim(" '24060124120026 "), '24060124120026');
+  assert.equal(normalizeNim('2.4060124120026e+13'), '24060124120026');
+  assert.equal(normalizeNim('2.40601E+13'), '2.40601E+13');
+  assert.equal(expandFullScientificInteger('2.4060124120026E+13'), '24060124120026');
+  assert.equal(isTruncatedScientificNim('2.40601E+13'), true);
+  assert.equal(isTruncatedScientificNim('24060124120026'), false);
   assert.equal(sanitizeDocKey('user+1@test.com'), 'user_1_test.com');
   assert.equal(normalizeKodeLab(' lab sc '), 'LAB-SC');
 });

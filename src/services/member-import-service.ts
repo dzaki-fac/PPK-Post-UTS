@@ -1,6 +1,7 @@
 import {
   arrayUnion,
   collection,
+  deleteField,
   doc,
   getDocs,
   query,
@@ -16,6 +17,7 @@ import {
   buildPraktikanMemberId,
   LAB_MEMBERS_COLLECTION,
   LAB_TRANSFERS_COLLECTION,
+  provisionMemberAuthAccount,
   USERS_COLLECTION,
 } from '@/services/lab-member-service';
 import type {
@@ -26,32 +28,76 @@ import type {
   LabMemberDocument,
   LabTransferDocument,
 } from '@/types/praktikum';
-import { normalizeEmailLower, normalizeKodeLab, normalizeNim } from '@/utils/format';
+import {
+  isTruncatedScientificNim,
+  normalizeEmailLower,
+  normalizeKodeLab,
+  normalizeNim,
+} from '@/utils/format';
 
 export interface PraktikanImportDraftData {
   nim: string;
   nama: string;
   email: string;
+  password: string;
+  kelas: string;
   kodeLab: string;
 }
 
 export interface AsprakImportDraftData {
   nama: string;
   email: string;
+  password: string;
+  kelas: string;
   nim: string;
   kodeLab: string;
 }
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const NIM_IMPORT_REGEX = /^\d{14}$/;
+const MIN_PASSWORD_LENGTH = 6;
 
-export function createEmptyPraktikanDraftRow(defaultKodeLab = ''): PraktikanImportDraftData {
-  return { nim: '', nama: '', email: '', kodeLab: defaultKodeLab };
+function parsePraktikanKelasInput(raw: string): string {
+  const cleaned = raw.trim().toUpperCase().replace(/^KELAS\s+/i, '');
+  if (!cleaned) return '';
+  if (cleaned === 'A' || cleaned === 'B') return cleaned;
+  return raw.trim();
+}
+
+function parseAsprakKelasInput(raw: string): string {
+  const cleaned = raw.trim().toUpperCase().replace(/^KELAS\s+/i, '');
+  if (!cleaned || cleaned === 'ALL' || cleaned === 'SEMUA' || cleaned === 'SEMUA KELAS' || cleaned === '-') {
+    return 'all';
+  }
+  if (cleaned === 'A' || cleaned === 'B') return cleaned;
+  return raw.trim();
+}
+
+export function createEmptyPraktikanDraftRow(
+  defaultKodeLab = '',
+  defaultKelas: 'A' | 'B' = 'A'
+): PraktikanImportDraftData {
+  return { nim: '', nama: '', email: '', password: '', kelas: defaultKelas, kodeLab: defaultKodeLab };
 }
 
 export function createEmptyAsprakDraftRow(defaultKodeLab = ''): AsprakImportDraftData {
-  return { nama: '', email: '', nim: '', kodeLab: defaultKodeLab };
+  return { nama: '', email: '', password: '', kelas: 'all', nim: '', kodeLab: defaultKodeLab };
 }
+
+function pickFirstField(raw: Record<string, string>, keys: string[]): string {
+  for (const k of keys) {
+    const val = raw[k];
+    if (typeof val === 'string' && val.trim()) {
+      return val.trim();
+    }
+  }
+  return '';
+}
+
+const PASSWORD_KEYS = ['password', 'kata_sandi', 'kata_sandi_login', 'sandi', 'pass'];
+const EMAIL_KEYS = ['email', 'email_mahasiswa', 'email_praktikan', 'email_asprak', 'email_asisten', 'e_mail', 'mail'];
+const NIM_KEYS = ['nim', 'nim_mahasiswa', 'nim_praktikan', 'nim_asprak', 'no_induk', 'nomor_induk'];
+const LAB_KEYS = ['kode_lab', 'kode', 'lab', 'laboratorium', 'laboratorium_tujuan', 'laboratorium_diampu'];
 
 export function parsePraktikanSpreadsheetRows(
   rows: Record<string, string>[]
@@ -59,10 +105,24 @@ export function parsePraktikanSpreadsheetRows(
   return rows.map((raw) => ({
     raw,
     data: {
-      nim: normalizeNim(raw.nim || raw.nim_mahasiswa || ''),
-      nama: (raw.nama || raw.nama_lengkap || raw.nama_mahasiswa || '').trim(),
-      email: normalizeEmailLower(raw.email || raw.email_mahasiswa || ''),
-      kodeLab: (raw.kode_lab || raw.kode || raw.lab || '').trim().toUpperCase(),
+      nim: normalizeNim(pickFirstField(raw, NIM_KEYS)),
+      nama: pickFirstField(raw, [
+        'nama',
+        'nama_lengkap',
+        'nama_mahasiswa',
+        'nama_praktikan',
+        'nama_anggota',
+        'nama_user',
+        'full_name',
+        'fullname',
+        'name',
+        'mahasiswa',
+        'praktikan',
+      ]),
+      email: normalizeEmailLower(pickFirstField(raw, EMAIL_KEYS)),
+      password: pickFirstField(raw, PASSWORD_KEYS),
+      kelas: parsePraktikanKelasInput(pickFirstField(raw, ['kelas', 'kelas_praktikum'])),
+      kodeLab: pickFirstField(raw, LAB_KEYS).toUpperCase(),
     },
   }));
 }
@@ -73,10 +133,24 @@ export function parseAsprakSpreadsheetRows(
   return rows.map((raw) => ({
     raw,
     data: {
-      nama: (raw.nama || raw.nama_lengkap || raw.nama_asprak || '').trim(),
-      email: normalizeEmailLower(raw.email || raw.email_asprak || ''),
-      nim: normalizeNim(raw.nim || ''),
-      kodeLab: (raw.kode_lab || raw.kode || raw.lab || '').trim().toUpperCase(),
+      nama: pickFirstField(raw, [
+        'nama',
+        'nama_lengkap',
+        'nama_asprak',
+        'nama_asisten',
+        'nama_anggota',
+        'nama_user',
+        'full_name',
+        'fullname',
+        'name',
+        'asprak',
+        'asisten',
+      ]),
+      email: normalizeEmailLower(pickFirstField(raw, EMAIL_KEYS)),
+      password: pickFirstField(raw, PASSWORD_KEYS),
+      kelas: parseAsprakKelasInput(pickFirstField(raw, ['kelas', 'kelas_diampu'])),
+      nim: normalizeNim(pickFirstField(raw, NIM_KEYS)),
+      kodeLab: pickFirstField(raw, LAB_KEYS).toUpperCase(),
     },
   }));
 }
@@ -103,6 +177,52 @@ function resolveLabFromRow(
     };
   }
   return { lab: matched };
+}
+
+function resolveLabsFromRow(
+  kodeLab: string,
+  targetLab: LabLocationDocument | null,
+  courseLabs: LabLocationDocument[]
+): { labs: LabLocationDocument[]; error?: string } {
+  const tokens = kodeLab
+    .split(/[,;]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+  if (tokens.length === 0) {
+    return { labs: targetLab ? [targetLab] : [] };
+  }
+
+  const resolved: LabLocationDocument[] = [];
+  const seenIds = new Set<string>();
+
+  for (const token of tokens) {
+    const { lab, error } = resolveLabFromRow(token, null, courseLabs);
+    if (error || !lab) {
+      return { labs: [], error: error || `Kode lab "${token}" tidak valid.` };
+    }
+    if (!seenIds.has(lab.id)) {
+      seenIds.add(lab.id);
+      resolved.push(lab);
+    }
+  }
+
+  return { labs: resolved };
+}
+
+function validateNimText(nim: string, isRequired: boolean): string | null {
+  if (!nim) {
+    return isRequired ? null : null;
+  }
+  if (isTruncatedScientificNim(nim)) {
+    return `NIM terbaca notasi ilmiah (${nim}) dan digit terakhir terpotong Excel. Format kolom NIM sebagai Text atau pakai file .XLSX.`;
+  }
+  if (!NIM_IMPORT_REGEX.test(nim)) {
+    return isRequired
+      ? 'NIM harus berupa 14 digit angka.'
+      : 'NIM opsional harus berupa 14 digit angka bila diisi.';
+  }
+  return null;
 }
 
 export function validatePraktikanImportRows(
@@ -132,10 +252,13 @@ export function validatePraktikanImportRows(
     const nim = normalizeNim(d.nim);
     const email = normalizeEmailLower(d.email);
     const nama = d.nama.trim();
+    const password = d.password.trim();
+    const kelas = parsePraktikanKelasInput(d.kelas);
 
     if (!nim) missingFields.push('nim');
     if (!nama) missingFields.push('nama');
     if (!email) missingFields.push('email');
+    if (!kelas) missingFields.push('kelas');
 
     const { lab: resolvedLab, error: labError } = resolveLabFromRow(
       d.kodeLab,
@@ -145,20 +268,21 @@ export function validatePraktikanImportRows(
     if (labError) errors.push(labError);
     else if (!resolvedLab) missingFields.push('kodeLab');
 
-    if (nim && !NIM_IMPORT_REGEX.test(nim)) {
-      errors.push('NIM harus berupa 14 digit angka.');
+    const nimErr = validateNimText(nim, true);
+    if (nimErr) errors.push(nimErr);
+    if (nama && nama.length < 2) errors.push('Nama minimal 2 karakter.');
+    if (email && !EMAIL_REGEX.test(email)) errors.push('Format email tidak valid.');
+    if (kelas && kelas !== 'A' && kelas !== 'B') {
+      errors.push('Kelas praktikan harus A atau B.');
     }
-    if (nama && nama.length < 2) {
-      errors.push('Nama minimal 2 karakter.');
-    }
-    if (email && !EMAIL_REGEX.test(email)) {
-      errors.push('Format email tidak valid.');
+    if (password && password.length < MIN_PASSWORD_LENGTH) {
+      errors.push(`Kata sandi minimal ${MIN_PASSWORD_LENGTH} karakter agar bisa digunakan untuk login.`);
     }
 
     let isDuplicate = false;
     let conflictInfo = item.conflictInfo;
 
-    if (nim) {
+    if (nim && !nimErr) {
       const firstRow = seenNimInFile.get(nim);
       if (firstRow !== undefined) {
         isDuplicate = true;
@@ -246,45 +370,55 @@ export function validateAsprakImportRows(
     const nama = d.nama.trim();
     const email = normalizeEmailLower(d.email);
     const nim = normalizeNim(d.nim);
+    const password = d.password.trim();
+    const kelas = parseAsprakKelasInput(d.kelas);
 
     if (!nama) missingFields.push('nama');
     if (!email) missingFields.push('email');
 
-    const { lab: resolvedLab, error: labError } = resolveLabFromRow(
+    const { labs: resolvedLabs, error: labError } = resolveLabsFromRow(
       d.kodeLab,
       context.targetLab,
       context.courseLabs
     );
     if (labError) errors.push(labError);
-    else if (!resolvedLab) missingFields.push('kodeLab');
+    else if (resolvedLabs.length === 0) missingFields.push('kodeLab');
 
     if (nama && nama.length < 2) errors.push('Nama minimal 2 karakter.');
     if (email && !EMAIL_REGEX.test(email)) errors.push('Format email tidak valid.');
-    if (nim && !NIM_IMPORT_REGEX.test(nim)) {
-      errors.push('NIM opsional harus berupa 14 digit angka bila diisi.');
+    if (kelas !== 'all' && kelas !== 'A' && kelas !== 'B') {
+      errors.push('Kelas asprak harus A, B, atau kosong/Semua.');
+    }
+    if (password && password.length < MIN_PASSWORD_LENGTH) {
+      errors.push(`Kata sandi minimal ${MIN_PASSWORD_LENGTH} karakter agar bisa digunakan untuk login.`);
     }
 
+    const nimErr = validateNimText(nim, false);
+    if (nimErr) errors.push(nimErr);
+
     let isDuplicate = false;
-    if (email && resolvedLab) {
-      const composite = `${email}::${resolvedLab.id}`;
-      const firstRow = seenEmailLabInFile.get(composite);
-      if (firstRow !== undefined) {
-        isDuplicate = true;
-        errors.push(`Email ${email} duplikat untuk ${resolvedLab.nama} (Baris #${firstRow}).`);
-      } else {
-        seenEmailLabInFile.set(composite, item.rowNumber);
-        const existingEntries = existingAsprakByEmail.get(email) ?? [];
-        const sameLab = existingEntries.find((e) => e.labId === resolvedLab.id);
-        if (sameLab) {
+    if (email && resolvedLabs.length > 0) {
+      for (const lab of resolvedLabs) {
+        const composite = `${email}::${lab.id}`;
+        const firstRow = seenEmailLabInFile.get(composite);
+        if (firstRow !== undefined) {
           isDuplicate = true;
-          errors.push(`Asprak ${email} sudah terdaftar aktif di ${resolvedLab.nama}.`);
-        } else if (existingEntries.length > 0) {
-          const otherNames = existingEntries
-            .map((e) => labNameById.get(e.labId) ?? e.labId)
-            .join(', ');
-          warnings.push(
-            `Informasi: Asprak ini juga mengampu lab lain (${otherNames}). Multi-lab diperbolehkan.`
-          );
+          errors.push(`Email ${email} duplikat untuk ${lab.nama} (Baris #${firstRow}).`);
+        } else {
+          seenEmailLabInFile.set(composite, item.rowNumber);
+          const existingEntries = existingAsprakByEmail.get(email) ?? [];
+          const sameLab = existingEntries.find((e) => e.labId === lab.id);
+          if (sameLab) {
+            isDuplicate = true;
+            errors.push(`Asprak ${email} sudah terdaftar aktif di ${lab.nama}.`);
+          } else if (existingEntries.length > 0) {
+            const otherNames = existingEntries
+              .map((e) => labNameById.get(e.labId) ?? e.labId)
+              .join(', ');
+            warnings.push(
+              `Informasi: Asprak ini juga mengampu lab lain (${otherNames}). Multi-lab diperbolehkan.`
+            );
+          }
         }
       }
     }
@@ -367,6 +501,7 @@ export async function commitPraktikanImportBatch(params: {
   for (let i = 0; i < acceptedRows.length; i += IMPORT_BATCH_SIZE) {
     const chunk = acceptedRows.slice(i, i + IMPORT_BATCH_SIZE);
     const batch = writeBatch(db);
+    const stagedRows: ImportRowItem<PraktikanImportDraftData>[] = [];
 
     for (const row of chunk) {
       const { lab } = resolveLabFromRow(row.data.kodeLab, params.targetLab, params.courseLabs);
@@ -378,8 +513,36 @@ export async function commitPraktikanImportBatch(params: {
 
       const nim = normalizeNim(row.data.nim);
       const emailLower = normalizeEmailLower(row.data.email);
+      const password = row.data.password.trim();
+      const kelasParsed = parsePraktikanKelasInput(row.data.kelas);
+      const kelasValue: 'A' | 'B' = kelasParsed === 'B' ? 'B' : 'A';
       const memberId = buildPraktikanMemberId(params.course.id, nim);
-      const matchedUid = emailToUid.get(emailLower) ?? null;
+
+      let matchedUid = emailToUid.get(emailLower) ?? null;
+      let newlyProvisioned = false;
+
+      if (password) {
+        try {
+          matchedUid = await provisionMemberAuthAccount({
+            email: emailLower,
+            password,
+            nama: row.data.nama.trim(),
+            role: 'praktikan',
+            nim,
+            kelas: kelasValue,
+            labId: lab.id,
+          });
+          emailToUid.set(emailLower, matchedUid);
+          newlyProvisioned = true;
+        } catch (err) {
+          failedRowNumbers.add(row.rowNumber);
+          errorByRow.set(
+            row.rowNumber,
+            err instanceof Error ? err.message : 'Gagal membuat akun login praktikan.'
+          );
+          continue;
+        }
+      }
 
       const memberDoc: LabMemberDocument = {
         id: memberId,
@@ -387,6 +550,7 @@ export async function commitPraktikanImportBatch(params: {
         labId: lab.id,
         role: 'praktikan',
         nim,
+        kelas: kelasValue,
         nama: row.data.nama.trim(),
         email: emailLower,
         emailLower,
@@ -400,9 +564,11 @@ export async function commitPraktikanImportBatch(params: {
 
       batch.set(doc(db, LAB_MEMBERS_COLLECTION, memberId), memberDoc, { merge: true });
 
-      if (matchedUid) {
+      if (matchedUid && !newlyProvisioned) {
         batch.update(doc(db, USERS_COLLECTION, matchedUid), {
           labId: lab.id,
+          kelas: kelasValue,
+          nim,
           updatedAt: now,
         });
       }
@@ -422,21 +588,23 @@ export async function commitPraktikanImportBatch(params: {
         };
         batch.set(transferRef, transferLog);
       }
+
+      stagedRows.push(row);
     }
 
-    try {
-      await batch.commit();
-      chunk.forEach((r) => {
-        if (!failedRowNumbers.has(r.rowNumber)) {
+    if (stagedRows.length > 0) {
+      try {
+        await batch.commit();
+        stagedRows.forEach((r) => {
           savedRowNumbers.add(r.rowNumber);
-        }
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal menyimpan batch praktikan.';
-      chunk.forEach((r) => {
-        failedRowNumbers.add(r.rowNumber);
-        errorByRow.set(r.rowNumber, msg);
-      });
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Gagal menyimpan batch praktikan.';
+        stagedRows.forEach((r) => {
+          failedRowNumbers.add(r.rowNumber);
+          errorByRow.set(r.rowNumber, msg);
+        });
+      }
     }
   }
 
@@ -486,6 +654,7 @@ export async function commitAsprakImportBatch(params: {
   }
 
   const emailToUid = await lookupUidsByEmails(acceptedRows.map((r) => r.data.email));
+  const provisionedThisRun = new Set<string>();
   const now = new Date().toISOString();
   const batchRef = doc(collection(db, IMPORT_BATCHES_COLLECTION));
   const savedRowNumbers = new Set<number>();
@@ -495,10 +664,11 @@ export async function commitAsprakImportBatch(params: {
   for (let i = 0; i < acceptedRows.length; i += IMPORT_BATCH_SIZE) {
     const chunk = acceptedRows.slice(i, i + IMPORT_BATCH_SIZE);
     const batch = writeBatch(db);
+    const stagedRows: ImportRowItem<AsprakImportDraftData>[] = [];
 
     for (const row of chunk) {
-      const { lab } = resolveLabFromRow(row.data.kodeLab, params.targetLab, params.courseLabs);
-      if (!lab) {
+      const { labs } = resolveLabsFromRow(row.data.kodeLab, params.targetLab, params.courseLabs);
+      if (labs.length === 0) {
         failedRowNumbers.add(row.rowNumber);
         errorByRow.set(row.rowNumber, 'Lab tujuan tidak valid.');
         continue;
@@ -506,49 +676,85 @@ export async function commitAsprakImportBatch(params: {
 
       const emailLower = normalizeEmailLower(row.data.email);
       const nim = normalizeNim(row.data.nim);
-      const memberId = buildAsprakMemberId(lab.id, emailLower);
-      const matchedUid = emailToUid.get(emailLower) ?? null;
+      const password = row.data.password.trim();
+      const kelasParsed = parseAsprakKelasInput(row.data.kelas);
+      const kelasValue: 'A' | 'B' | null =
+        kelasParsed === 'A' || kelasParsed === 'B' ? kelasParsed : null;
 
-      const memberDoc: LabMemberDocument = {
-        id: memberId,
-        courseId: params.course.id,
-        labId: lab.id,
-        role: 'asprak',
-        ...(nim ? { nim } : {}),
-        nama: row.data.nama.trim(),
-        email: emailLower,
-        emailLower,
-        uid: matchedUid,
-        status: 'active',
-        importBatchId: batchRef.id,
-        createdBy: params.actorUid,
-        createdAt: now,
-        updatedAt: now,
-      };
+      let matchedUid = emailToUid.get(emailLower) ?? null;
+      let justProvisionedNow = false;
 
-      batch.set(doc(db, LAB_MEMBERS_COLLECTION, memberId), memberDoc, { merge: true });
+      if (password && !provisionedThisRun.has(emailLower)) {
+        try {
+          matchedUid = await provisionMemberAuthAccount({
+            email: emailLower,
+            password,
+            nama: row.data.nama.trim(),
+            role: 'asprak',
+            nim: nim || undefined,
+            kelas: kelasValue,
+            labIds: labs.map((l) => l.id),
+          });
+          emailToUid.set(emailLower, matchedUid);
+          provisionedThisRun.add(emailLower);
+          justProvisionedNow = true;
+        } catch (err) {
+          failedRowNumbers.add(row.rowNumber);
+          errorByRow.set(
+            row.rowNumber,
+            err instanceof Error ? err.message : 'Gagal membuat akun login asprak.'
+          );
+          continue;
+        }
+      }
 
-      if (matchedUid) {
+      for (const lab of labs) {
+        const memberId = buildAsprakMemberId(lab.id, emailLower);
+        const memberDoc: LabMemberDocument = {
+          id: memberId,
+          courseId: params.course.id,
+          labId: lab.id,
+          role: 'asprak',
+          ...(nim ? { nim } : {}),
+          ...(kelasValue ? { kelas: kelasValue } : {}),
+          nama: row.data.nama.trim(),
+          email: emailLower,
+          emailLower,
+          uid: matchedUid,
+          status: 'active',
+          importBatchId: batchRef.id,
+          createdBy: params.actorUid,
+          createdAt: now,
+          updatedAt: now,
+        };
+        batch.set(doc(db, LAB_MEMBERS_COLLECTION, memberId), memberDoc, { merge: true });
+      }
+
+      if (matchedUid && !justProvisionedNow) {
         batch.update(doc(db, USERS_COLLECTION, matchedUid), {
-          labIds: arrayUnion(lab.id),
+          labIds: arrayUnion(...labs.map((l) => l.id)),
+          kelas: kelasValue ?? deleteField(),
+          ...(nim ? { nim } : {}),
           updatedAt: now,
         });
       }
+
+      stagedRows.push(row);
     }
 
-    try {
-      await batch.commit();
-      chunk.forEach((r) => {
-        if (!failedRowNumbers.has(r.rowNumber)) {
+    if (stagedRows.length > 0) {
+      try {
+        await batch.commit();
+        stagedRows.forEach((r) => {
           savedRowNumbers.add(r.rowNumber);
-        }
-      });
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Gagal menyimpan batch asprak.';
-      chunk.forEach((r) => {
-        failedRowNumbers.add(r.rowNumber);
-        errorByRow.set(r.rowNumber, msg);
-      });
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Gagal menyimpan batch asprak.';
+        stagedRows.forEach((r) => {
+          failedRowNumbers.add(r.rowNumber);
+          errorByRow.set(r.rowNumber, msg);
+        });
+      }
     }
   }
 

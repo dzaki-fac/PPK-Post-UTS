@@ -14,6 +14,7 @@ const sourceFiles = [
   'src/utils/pagination.ts',
   'src/utils/qr-payload.ts',
   'src/utils/role.ts',
+  'src/utils/spreadsheet-parser.ts',
   'tests/core.test.ts',
 ];
 

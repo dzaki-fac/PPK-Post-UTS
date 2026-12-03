@@ -71,7 +71,9 @@ export const IMPORT_TEMPLATES: Record<ImportBatchType, TemplateDefinition> = {
     columns: [
       { key: 'nim', required: true, description: 'NIM mahasiswa numerik 14 digit (unik per mata kuliah)', example: '24060123140001' },
       { key: 'nama', required: true, description: 'Nama lengkap mahasiswa', example: 'Bima Pratama' },
-      { key: 'email', required: true, description: 'Email mahasiswa (kunci auto-link akun)', example: 'bima@students.undip.ac.id' },
+      { key: 'email', required: true, description: 'Email mahasiswa (digunakan untuk login)', example: 'bima@students.undip.ac.id' },
+      { key: 'password', required: false, description: 'Kata sandi login min. 6 karakter agar akun langsung aktif', example: 'mhs12345' },
+      { key: 'kelas', required: true, description: 'Kelas praktikum (A atau B)', example: 'A' },
       { key: 'kode_lab', required: false, description: 'Opsional; jika kosong memakai lab tujuan terpilih', example: 'PPK-LAB-1' },
     ],
     sampleRows: [
@@ -79,12 +81,16 @@ export const IMPORT_TEMPLATES: Record<ImportBatchType, TemplateDefinition> = {
         nim: '24060123140001',
         nama: 'Bima Pratama',
         email: 'bima@students.undip.ac.id',
+        password: 'mhs12345',
+        kelas: 'A',
         kode_lab: 'PPK-LAB-1',
       },
       {
         nim: '24060123140002',
         nama: 'Citra Maharani',
         email: 'citra@students.undip.ac.id',
+        password: 'mhs12345',
+        kelas: 'B',
         kode_lab: '',
       },
     ],
@@ -95,20 +101,26 @@ export const IMPORT_TEMPLATES: Record<ImportBatchType, TemplateDefinition> = {
     title: 'Template Impor Asisten Praktikum',
     columns: [
       { key: 'nama', required: true, description: 'Nama lengkap Asprak', example: 'Dimas Wijaya' },
-      { key: 'email', required: true, description: 'Email Asprak (kunci auto-link akun)', example: 'dimas.asprak@students.undip.ac.id' },
-      { key: 'nim', required: false, description: 'NIM Asprak (opsional)', example: '24060121130011' },
-      { key: 'kode_lab', required: false, description: 'Opsional; jika kosong memakai lab tujuan terpilih', example: 'PPK-LAB-1' },
+      { key: 'email', required: true, description: 'Email Asprak (digunakan untuk login)', example: 'dimas.asprak@students.undip.ac.id' },
+      { key: 'password', required: false, description: 'Kata sandi login min. 6 karakter agar akun langsung aktif', example: 'asprak123' },
+      { key: 'kelas', required: false, description: 'Kelas diampu (A, B, atau kosong untuk Semua Kelas)', example: 'A' },
+      { key: 'nim', required: false, description: 'NIM Asprak 14 digit angka (opsional)', example: '24060121130011' },
+      { key: 'kode_lab', required: false, description: 'Opsional (pisah koma untuk multi-lab); kosong = lab terpilih', example: 'PPK-LAB-1' },
     ],
     sampleRows: [
       {
         nama: 'Dimas Wijaya',
         email: 'dimas.asprak@students.undip.ac.id',
+        password: 'asprak123',
+        kelas: 'A',
         nim: '24060121130011',
         kode_lab: 'PPK-LAB-1',
       },
       {
         nama: 'Nadia Kusuma',
         email: 'nadia.asprak@students.undip.ac.id',
+        password: 'asprak123',
+        kelas: '',
         nim: '24060121130012',
         kode_lab: '',
       },
@@ -152,7 +164,34 @@ export function buildXlsxTemplateBytes(type: ImportBatchType): Uint8Array {
 
   const wb = XLSX.utils.book_new();
   const wsData = XLSX.utils.aoa_to_sheet(templateAoA);
+  const textKeys = new Set(['nim', 'password', 'kode_lab', 'kelas', 'email']);
+  wsData['!cols'] = headers.map((h) => ({
+    wch: h === 'email' ? 32 : h === 'nama' || h === 'nama_lab' ? 24 : h === 'nim' ? 20 : 16,
+  }));
+
+  // Paksa format sel Text ('@') untuk kolom NIM & password hingga baris ke-100 agar Excel tidak mengubah NIM 14 digit ke 2.40601E+13
+  for (let colIdx = 0; colIdx < headers.length; colIdx += 1) {
+    if (!textKeys.has(headers[colIdx])) continue;
+    for (let rowIdx = 1; rowIdx <= 100; rowIdx += 1) {
+      const addr = XLSX.utils.encode_cell({ r: rowIdx, c: colIdx });
+      const existing = wsData[addr];
+      if (existing) {
+        existing.t = 's';
+        existing.z = '@';
+      } else {
+        wsData[addr] = { t: 's', v: '', z: '@' };
+      }
+    }
+  }
+  const ref = wsData['!ref'];
+  if (ref) {
+    const decoded = XLSX.utils.decode_range(ref);
+    decoded.e.r = Math.max(decoded.e.r, 100);
+    wsData['!ref'] = XLSX.utils.encode_range(decoded);
+  }
+
   const wsGuide = XLSX.utils.aoa_to_sheet(guideAoA);
+  wsGuide['!cols'] = [{ wch: 16 }, { wch: 12 }, { wch: 48 }, { wch: 28 }];
   XLSX.utils.book_append_sheet(wb, wsData, 'Template');
   XLSX.utils.book_append_sheet(wb, wsGuide, 'Panduan');
 

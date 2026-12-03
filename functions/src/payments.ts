@@ -140,6 +140,12 @@ export async function createPaymentForStudent(params: {
       courseId: String(fine.courseId ?? ''),
       labId: String(fine.labId ?? ''),
       praktikum,
+      ...(typeof fine.sessionDate === 'string' && fine.sessionDate
+        ? { sessionDate: fine.sessionDate }
+        : {}),
+      ...(typeof fine.createdAt === 'string' && fine.createdAt
+        ? { fineCreatedAt: fine.createdAt }
+        : {}),
       amount,
       status: 'pending',
       midtransStatus: 'pending',

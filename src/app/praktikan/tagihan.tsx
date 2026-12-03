@@ -160,7 +160,7 @@ export default function PraktikanTagihanScreen() {
       },
       {
         key: 'pending',
-        label: 'Menunggu',
+        label: 'Pending',
         value: fineMetrics.pending,
         tone: 'warning',
         hint: 'Proses pembayaran',
@@ -207,17 +207,17 @@ export default function PraktikanTagihanScreen() {
       },
       {
         key: 'success',
-        label: 'Berhasil',
+        label: 'Success',
         value: paymentMetrics.success,
         tone: 'success',
         hint: 'Settlement terverifikasi',
       },
       {
         key: 'pending',
-        label: 'Menunggu',
+        label: 'Pending',
         value: paymentMetrics.pending,
         tone: 'warning',
-        hint: 'Belum final',
+        hint: 'Menunggu penyelesaian',
       },
       {
         key: 'paidTotal',
@@ -367,19 +367,19 @@ export default function PraktikanTagihanScreen() {
               onPress={() => setPaymentFilter('semua')}
             />
             <FilterChip
-              label="Berhasil"
+              label="Success"
               count={paymentMetrics.success}
               active={paymentFilter === 'success'}
               onPress={() => setPaymentFilter('success')}
             />
             <FilterChip
-              label="Menunggu"
+              label="Pending"
               count={paymentMetrics.pending}
               active={paymentFilter === 'pending'}
               onPress={() => setPaymentFilter('pending')}
             />
             <FilterChip
-              label="Gagal"
+              label="Failed"
               count={paymentMetrics.failed}
               active={paymentFilter === 'failed'}
               onPress={() => setPaymentFilter('failed')}
@@ -388,6 +388,11 @@ export default function PraktikanTagihanScreen() {
         </>
       )}
     </View>
+  );
+
+  const fineById = useMemo(
+    () => new Map(fines.map((fine) => [fine.id, fine])),
+    [fines]
   );
 
   const renderFineCard = ({ item }: { item: FineDocument }) => {
@@ -460,63 +465,75 @@ export default function PraktikanTagihanScreen() {
     );
   };
 
-  const renderPaymentCard = ({ item }: { item: PaymentDocument }) => (
-    // Fungsi render kartu untuk setiap item riwayat transaksi pembayaran Midtrans.
-    <Pressable
-      accessibilityRole="button"
-      onPress={() =>
-        router.push(
-          `/praktikan/pembayaran-hasil?fineId=${encodeURIComponent(
-            item.fineId
-          )}&paymentId=${encodeURIComponent(item.id)}` as Href
-        )
-      }
-      style={({ pressed }) => [styles.fineCard, pressed && styles.pressed]}>
-      {/* Kartu transaksi yang membuka halaman verifikasi hasil pembayaran saat ditekan. */}
-      <View style={styles.cardTopRow}>
-        {/* Baris nomor invoice, nomor percobaan, nama praktikum, dan badge status transaksi. */}
-        <View style={styles.invoiceWrap}>
-          <Text style={styles.invoiceLabel}>
-            {item.invoiceNumber} • Percobaan #{item.attempt}
-          </Text>
-          <Text style={styles.praktikumTitle} numberOfLines={2}>
-            {item.praktikum}
-          </Text>
-        </View>
-        <StatusBadge status={item.status} />
-      </View>
+  const renderPaymentCard = ({ item }: { item: PaymentDocument }) => {
+    const relatedFine = fineById.get(item.fineId);
+    const fineDateRaw = relatedFine?.createdAt || item.fineCreatedAt;
+    const fineDateLabel = fineDateRaw
+      ? formatWib(fineDateRaw)
+      : relatedFine?.sessionDate || item.sessionDate || '-';
 
-      <View style={styles.metaGrid}>
-        {/* Grid informasi nominal, metode pembayaran, dan waktu transaksi dibuat. */}
-        <View style={styles.metaItem}>
-          <Text style={styles.metaLabel}>Nominal</Text>
-          <Text style={styles.amountText}>{formatRupiah(item.amount)}</Text>
+    return (
+      // Fungsi render kartu untuk setiap item riwayat transaksi pembayaran Midtrans.
+      <Pressable
+        accessibilityRole="button"
+        onPress={() =>
+          router.push(
+            `/praktikan/pembayaran-hasil?fineId=${encodeURIComponent(
+              item.fineId
+            )}&paymentId=${encodeURIComponent(item.id)}` as Href
+          )
+        }
+        style={({ pressed }) => [styles.fineCard, pressed && styles.pressed]}>
+        {/* Kartu transaksi yang membuka halaman verifikasi hasil pembayaran saat ditekan. */}
+        <View style={styles.cardTopRow}>
+          {/* Baris nomor invoice, nomor percobaan, nama praktikum, dan badge status transaksi. */}
+          <View style={styles.invoiceWrap}>
+            <Text style={styles.invoiceLabel}>
+              {item.invoiceNumber} • Percobaan #{item.attempt}
+            </Text>
+            <Text style={styles.praktikumTitle} numberOfLines={2}>
+              {item.praktikum}
+            </Text>
+          </View>
+          <StatusBadge status={item.status} />
         </View>
-        <View style={styles.metaItem}>
-          <Text style={styles.metaLabel}>Metode Pembayaran</Text>
-          <Text style={styles.metaValue}>
-            {item.paymentType ? item.paymentType.toUpperCase() : 'Menunggu pilihan'}
-          </Text>
-        </View>
-        <View style={styles.metaItem}>
-          <Text style={styles.metaLabel}>Waktu Dibuat</Text>
-          <Text style={styles.metaValue}>{formatWib(item.createdAt)}</Text>
-        </View>
-      </View>
 
-      <View style={styles.cardFooter}>
-        {/* Bagian bawah kartu berisi waktu selesai, alasan gagal, atau Order ID beserta tautan cek status. */}
-        <Text style={styles.timestampText}>
-          {item.settledAt
-            ? `Selesai pada ${formatWib(item.settledAt)}`
-            : item.failureReason
-            ? item.failureReason
-            : `Order ID: ${item.id}`}
-        </Text>
-        <Text style={styles.footerAction}>Cek Status</Text>
-      </View>
-    </Pressable>
-  );
+        <View style={styles.metaGrid}>
+          {/* Grid informasi tanggal tagihan, nominal, metode pembayaran, dan waktu transaksi. */}
+          <View style={styles.metaItem}>
+            <Text style={styles.metaLabel}>Tanggal Tagihan</Text>
+            <Text style={styles.metaValue}>{fineDateLabel}</Text>
+          </View>
+          <View style={styles.metaItem}>
+            <Text style={styles.metaLabel}>Nominal</Text>
+            <Text style={styles.amountText}>{formatRupiah(item.amount)}</Text>
+          </View>
+          <View style={styles.metaItem}>
+            <Text style={styles.metaLabel}>Waktu Transaksi</Text>
+            <Text style={styles.metaValue}>{formatWib(item.settledAt || item.createdAt)}</Text>
+          </View>
+          <View style={styles.metaItem}>
+            <Text style={styles.metaLabel}>Metode Pembayaran</Text>
+            <Text style={styles.metaValue}>
+              {item.paymentType ? item.paymentType.toUpperCase() : 'Menunggu pilihan'}
+            </Text>
+          </View>
+        </View>
+
+        <View style={styles.cardFooter}>
+          {/* Bagian bawah kartu berisi waktu selesai, alasan gagal, atau Order ID beserta tautan cek status. */}
+          <Text style={styles.timestampText}>
+            {item.settledAt
+              ? `Lunas pada ${formatWib(item.settledAt)}`
+              : item.failureReason
+              ? item.failureReason
+              : `Order ID: ${item.id}`}
+          </Text>
+          <Text style={styles.footerAction}>Cek Status</Text>
+        </View>
+      </Pressable>
+    );
+  };
 
   const isLoading = activeTab === 'tagihan' ? loadingFines : loadingPayments;
   // Menentukan status pemuatan berdasarkan sub-tab yang sedang aktif.

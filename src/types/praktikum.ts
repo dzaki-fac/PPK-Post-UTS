@@ -315,6 +315,8 @@ export interface PaymentDocument {
   courseId: string;
   labId: string;
   praktikum: string;
+  sessionDate?: string;
+  fineCreatedAt?: string;
   amount: number;
   status: PaymentStatus;
   midtransStatus?: string;

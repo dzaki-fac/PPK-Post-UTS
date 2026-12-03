@@ -1,100 +1,15 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File } from 'expo-file-system';
-import Papa from 'papaparse';
 import { Platform } from 'react-native';
-import * as XLSX from 'xlsx';
 
-export interface ParsedSpreadsheetResult {
-  fileName: string;
-  headers: string[];
-  rows: Record<string, string>[];
-}
+import {
+  normalizeHeaderKey,
+  parseCsvText,
+  parseWorkbookArrayBuffer,
+  type ParsedSpreadsheetResult,
+} from '@/utils/spreadsheet-parser';
 
-export function normalizeHeaderKey(rawHeader: string): string {
-  return rawHeader
-    .replace(/^\uFEFF/, '')
-    .replace(/\*/g, '')
-    .replace(/\(opsional\)/gi, '')
-    .trim()
-    .toLowerCase()
-    .replace(/[\s-]+/g, '_')
-    .replace(/_+/g, '_')
-    .replace(/^_|_$/g, '');
-}
-
-function formatSpreadsheetCellValue(value: unknown): string {
-  if (value === null || value === undefined) return '';
-  if (typeof value === 'number') {
-    if (!Number.isFinite(value)) return '';
-    if (Number.isInteger(value)) {
-      return value.toFixed(0);
-    }
-    return String(value);
-  }
-  if (value instanceof Date) {
-    if (Number.isNaN(value.getTime())) return '';
-    return value.toISOString().slice(0, 10);
-  }
-  return String(value).trim();
-}
-
-function cleanRowObject(raw: Record<string, unknown>): Record<string, string> {
-  const cleaned: Record<string, string> = {};
-  for (const [k, v] of Object.entries(raw)) {
-    const normKey = normalizeHeaderKey(k);
-    if (!normKey) continue;
-    cleaned[normKey] = formatSpreadsheetCellValue(v);
-  }
-  return cleaned;
-}
-
-function isEmptyOrCommentRow(row: Record<string, string>): boolean {
-  const values = Object.values(row);
-  if (values.every((v) => !v.trim())) return true;
-  const firstNonEmpty = values.find((v) => v.trim().length > 0) ?? '';
-  return firstNonEmpty.trim().startsWith('#');
-}
-
-export function parseCsvText(csvText: string, fileName = 'data.csv'): ParsedSpreadsheetResult {
-  const cleanText = csvText.replace(/^\uFEFF/, '');
-  const parsed = Papa.parse<Record<string, unknown>>(cleanText, {
-    header: true,
-    skipEmptyLines: 'greedy',
-    transformHeader: (h) => normalizeHeaderKey(h),
-  });
-
-  const headers = (parsed.meta.fields ?? []).map(normalizeHeaderKey).filter(Boolean);
-  const rows = parsed.data.map(cleanRowObject).filter((row) => !isEmptyOrCommentRow(row));
-  return { fileName, headers, rows };
-}
-
-export function parseWorkbookArrayBuffer(
-  buffer: ArrayBuffer,
-  fileName = 'data.xlsx'
-): ParsedSpreadsheetResult {
-  const workbook = XLSX.read(buffer, { type: 'array' });
-  const firstSheetName = workbook.SheetNames[0];
-  if (!firstSheetName) {
-    return { fileName, headers: [], rows: [] };
-  }
-  const sheet = workbook.Sheets[firstSheetName];
-  // Gunakan raw: true agar angka NIM 14 digit tidak diformat Excel/SheetJS menjadi notasi ilmiah (2.40601E+13)
-  const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
-    defval: '',
-    raw: true,
-  });
-
-  const headerSet = new Set<string>();
-  const rows = rawRows
-    .map((raw) => {
-      const cleaned = cleanRowObject(raw);
-      Object.keys(cleaned).forEach((k) => headerSet.add(k));
-      return cleaned;
-    })
-    .filter((row) => !isEmptyOrCommentRow(row));
-
-  return { fileName, headers: Array.from(headerSet), rows };
-}
+export { normalizeHeaderKey, parseCsvText, parseWorkbookArrayBuffer, type ParsedSpreadsheetResult };
 
 /**
  * Membuka pemilih dokumen sistem (.csv / .xlsx / .xls) dan mem-parsing datanya lintas platform.

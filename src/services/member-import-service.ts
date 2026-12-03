@@ -84,18 +84,45 @@ export function createEmptyAsprakDraftRow(defaultKodeLab = ''): AsprakImportDraf
   return { nama: '', email: '', password: '', kelas: 'all', nim: '', kodeLab: defaultKodeLab };
 }
 
+function pickFirstField(raw: Record<string, string>, keys: string[]): string {
+  for (const k of keys) {
+    const val = raw[k];
+    if (typeof val === 'string' && val.trim()) {
+      return val.trim();
+    }
+  }
+  return '';
+}
+
+const PASSWORD_KEYS = ['password', 'kata_sandi', 'kata_sandi_login', 'sandi', 'pass'];
+const EMAIL_KEYS = ['email', 'email_mahasiswa', 'email_praktikan', 'email_asprak', 'email_asisten', 'e_mail', 'mail'];
+const NIM_KEYS = ['nim', 'nim_mahasiswa', 'nim_praktikan', 'nim_asprak', 'no_induk', 'nomor_induk'];
+const LAB_KEYS = ['kode_lab', 'kode', 'lab', 'laboratorium', 'laboratorium_tujuan', 'laboratorium_diampu'];
+
 export function parsePraktikanSpreadsheetRows(
   rows: Record<string, string>[]
 ): { raw: Record<string, string>; data: PraktikanImportDraftData }[] {
   return rows.map((raw) => ({
     raw,
     data: {
-      nim: normalizeNim(raw.nim || raw.nim_mahasiswa || ''),
-      nama: (raw.nama || raw.nama_lengkap || raw.nama_mahasiswa || '').trim(),
-      email: normalizeEmailLower(raw.email || raw.email_mahasiswa || ''),
-      password: (raw.password || raw.kata_sandi || raw.kata_sandi_login || raw.sandi || raw.pass || '').trim(),
-      kelas: parsePraktikanKelasInput(raw.kelas || raw.kelas_praktikum || ''),
-      kodeLab: (raw.kode_lab || raw.kode || raw.lab || raw.laboratorium || raw.laboratorium_tujuan || '').trim().toUpperCase(),
+      nim: normalizeNim(pickFirstField(raw, NIM_KEYS)),
+      nama: pickFirstField(raw, [
+        'nama',
+        'nama_lengkap',
+        'nama_mahasiswa',
+        'nama_praktikan',
+        'nama_anggota',
+        'nama_user',
+        'full_name',
+        'fullname',
+        'name',
+        'mahasiswa',
+        'praktikan',
+      ]),
+      email: normalizeEmailLower(pickFirstField(raw, EMAIL_KEYS)),
+      password: pickFirstField(raw, PASSWORD_KEYS),
+      kelas: parsePraktikanKelasInput(pickFirstField(raw, ['kelas', 'kelas_praktikum'])),
+      kodeLab: pickFirstField(raw, LAB_KEYS).toUpperCase(),
     },
   }));
 }
@@ -106,12 +133,24 @@ export function parseAsprakSpreadsheetRows(
   return rows.map((raw) => ({
     raw,
     data: {
-      nama: (raw.nama || raw.nama_lengkap || raw.nama_asprak || '').trim(),
-      email: normalizeEmailLower(raw.email || raw.email_asprak || ''),
-      password: (raw.password || raw.kata_sandi || raw.kata_sandi_login || raw.sandi || raw.pass || '').trim(),
-      kelas: parseAsprakKelasInput(raw.kelas || raw.kelas_diampu || ''),
-      nim: normalizeNim(raw.nim || ''),
-      kodeLab: (raw.kode_lab || raw.kode || raw.lab || raw.laboratorium || raw.laboratorium_diampu || '').trim().toUpperCase(),
+      nama: pickFirstField(raw, [
+        'nama',
+        'nama_lengkap',
+        'nama_asprak',
+        'nama_asisten',
+        'nama_anggota',
+        'nama_user',
+        'full_name',
+        'fullname',
+        'name',
+        'asprak',
+        'asisten',
+      ]),
+      email: normalizeEmailLower(pickFirstField(raw, EMAIL_KEYS)),
+      password: pickFirstField(raw, PASSWORD_KEYS),
+      kelas: parseAsprakKelasInput(pickFirstField(raw, ['kelas', 'kelas_diampu'])),
+      nim: normalizeNim(pickFirstField(raw, NIM_KEYS)),
+      kodeLab: pickFirstField(raw, LAB_KEYS).toUpperCase(),
     },
   }));
 }

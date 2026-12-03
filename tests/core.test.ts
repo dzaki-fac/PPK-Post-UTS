@@ -15,6 +15,12 @@ import { computePagination, getPaginationPageNumbers } from '@/utils/pagination'
 import { buildSessionQrPayload, parseSessionQrPayload } from '@/utils/qr-payload';
 import { getHomeRouteByRole, normalizeRole, tryNormalizeRole } from '@/utils/role';
 import {
+  normalizeHeaderKey,
+  parseCsvText,
+  parseWorkbookArrayBuffer,
+} from '@/utils/spreadsheet-parser';
+import * as XLSX from 'xlsx';
+import {
   formatWib,
   formatWibWithSeconds,
   getWibPeriodRange,
@@ -154,4 +160,32 @@ test('Pagination helpers slice 10 items per page, clamp bounds, and compact page
   assert.deepEqual(getPaginationPageNumbers(2, 4), [1, 2, 3, 4]);
   assert.deepEqual(getPaginationPageNumbers(1, 10), [1, 2, 'ellipsis', 10]);
   assert.deepEqual(getPaginationPageNumbers(5, 10), [1, 'ellipsis', 4, 5, 6, 'ellipsis', 10]);
+});
+
+test('Spreadsheet parser handles CSV BOM, sep= directive, comments, semicolons, headers, and 14-digit XLSX NIM', () => {
+  assert.equal(normalizeHeaderKey('\uFEFFNama Lengkap (Wajib):*'), 'nama_lengkap');
+  assert.equal(normalizeHeaderKey('NIM (Opsional)'), 'nim');
+
+  const csvWithDirectives =
+    '\uFEFF# Catatan template\nsep=;\nNama Lengkap *;Email;NIM;Kelas;Password;Kode Lab\nFarrel;farrel@students.undip.ac.id;24060124120026;A;pass1234;LAB-JAR\n';
+  const parsedCsv = parseCsvText(csvWithDirectives, 'asprak.csv');
+  assert.equal(parsedCsv.rows.length, 1);
+  assert.equal(parsedCsv.rows[0].nama_lengkap, 'Farrel');
+  assert.equal(parsedCsv.rows[0].email, 'farrel@students.undip.ac.id');
+  assert.equal(parsedCsv.rows[0].nim, '24060124120026');
+  assert.equal(parsedCsv.rows[0].kelas, 'A');
+  assert.equal(parsedCsv.rows[0].password, 'pass1234');
+  assert.equal(parsedCsv.rows[0].kode_lab, 'LAB-JAR');
+
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet([
+    ['nama', 'email', 'password', 'kelas', 'nim', 'kode_lab'],
+    ['Farrel', 'farrel@students.undip.ac.id', 'pass1234', 'A', 24060124120026, 'LAB-JAR'],
+  ]);
+  XLSX.utils.book_append_sheet(wb, ws, 'Template');
+  const xlsxBytes = XLSX.write(wb, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+  const parsedXlsx = parseWorkbookArrayBuffer(xlsxBytes, 'asprak.xlsx');
+  assert.equal(parsedXlsx.rows.length, 1);
+  assert.equal(parsedXlsx.rows[0].nama, 'Farrel');
+  assert.equal(parsedXlsx.rows[0].nim, '24060124120026');
 });

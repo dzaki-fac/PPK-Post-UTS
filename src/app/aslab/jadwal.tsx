@@ -173,11 +173,12 @@ export default function AslabJadwalScreen() {
   const totalDitutup = scopedSessions.filter((s) => s.status === 'ditutup').length;
 
   const openAddModal = () => {
+    const initialLab = scopedLabs[0] ?? null;
     setEditingSession(null);
-    setPraktikum('Praktikum PPK');
+    setPraktikum(initialLab?.courseNama || 'Praktikum PPK');
     setMateri('');
     setKelas('Kelas A');
-    setLabId(scopedLabs[0]?.id ?? '');
+    setLabId(initialLab?.id ?? '');
     setTanggal(toWibDateString(new Date()));
     setWaktuMulai('07:30');
     setWaktuSelesai('09:30');
@@ -595,7 +596,18 @@ export default function AslabJadwalScreen() {
                   return (
                     <Pressable
                       key={l.id}
-                      onPress={() => setLabId(l.id)}
+                      onPress={() => {
+                        const prevLab = scopedLabs.find((item) => item.id === labId);
+                        setLabId(l.id);
+                        if (
+                          !editingSession &&
+                          (!praktikum.trim() ||
+                            praktikum === 'Praktikum PPK' ||
+                            praktikum === prevLab?.courseNama)
+                        ) {
+                          setPraktikum(l.courseNama || 'Praktikum PPK');
+                        }
+                      }}
                       style={[
                         styles.labOptionChip,
                         selected && styles.labOptionChipActive,

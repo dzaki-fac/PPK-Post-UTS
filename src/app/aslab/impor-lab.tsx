@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 
+import { CreateCourseModal } from '@/components/create-course-modal';
 import { ImportReviewList } from '@/components/import-review-list';
 import {
   DEFAULT_FINE_AMOUNT,
@@ -44,6 +45,7 @@ export default function AslabImporLabScreen() {
   const [banner, setBanner] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const [generatorVisible, setGeneratorVisible] = useState(false);
+  const [courseModalVisible, setCourseModalVisible] = useState(false);
   const [genCount, setGenCount] = useState('3');
   const [genNamaPrefix, setGenNamaPrefix] = useState('PPK Lab');
   const [genKodePrefix, setGenKodePrefix] = useState('PPK-LAB');
@@ -255,13 +257,33 @@ export default function AslabImporLabScreen() {
               </Pressable>
             );
           })}
+          <Pressable
+            style={[
+              styles.chip,
+              {
+                borderStyle: 'dashed',
+                borderColor: Colors.aslabAccent,
+                backgroundColor: Colors.aslabTint,
+              },
+            ]}
+            onPress={() => setCourseModalVisible(true)}>
+            <Text style={[styles.chipText, { color: Colors.aslabAccent }]}>
+              + Tambah Mata Kuliah
+            </Text>
+          </Pressable>
         </ScrollView>
 
         <Text style={[styles.panelTitle, { marginTop: 4 }]}>2. Sumber Data Laboratorium</Text>
         <View style={styles.actionGrid}>
           <Pressable
             style={({ pressed }) => [styles.btnIndigo, pressed && styles.pressed]}
-            onPress={() => setGeneratorVisible(true)}>
+            onPress={() => {
+              if (selectedCourse?.kode) {
+                setGenNamaPrefix(`Lab ${selectedCourse.kode}`);
+                setGenKodePrefix(`${selectedCourse.kode}-LAB`);
+              }
+              setGeneratorVisible(true);
+            }}>
             <Text style={styles.btnIndigoText}>Generator Cepat N Lab</Text>
           </Pressable>
           <Pressable
@@ -575,6 +597,19 @@ export default function AslabImporLabScreen() {
           </View>
         </View>
       </Modal>
+
+      <CreateCourseModal
+        visible={courseModalVisible}
+        aslabUid={userDoc?.uid ?? ''}
+        onClose={() => setCourseModalVisible(false)}
+        onCreated={(created) => {
+          setSelectedCourseId(created.id);
+          setBanner({
+            type: 'success',
+            text: `Mata kuliah "${created.kode} - ${created.nama}" ditambahkan dan dipilih sebagai tujuan impor lab.`,
+          });
+        }}
+      />
     </View>
   );
 }

@@ -17,10 +17,12 @@ import {
 } from 'react-native';
 
 import { ConfirmationModal } from '@/components/confirmation-modal';
+import { CreateCourseModal } from '@/components/create-course-modal';
 import { EmptyState } from '@/components/empty-state';
 import { MetricsGrid, type MetricGridItem } from '@/components/metrics-grid';
 import { PaginationControls } from '@/components/pagination-controls';
 import {
+  DEFAULT_COURSE_SEMESTER,
   DEFAULT_FINE_AMOUNT,
   DEFAULT_GRACE_MINUTES,
   DEFAULT_RADIUS_METER,
@@ -28,7 +30,11 @@ import {
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
-import { ensureDefaultCourse, subscribeManagedCourses } from '@/services/course-service';
+import {
+  createCourse,
+  ensureDefaultCourse,
+  subscribeManagedCourses,
+} from '@/services/course-service';
 import { subscribeAllActiveMembers } from '@/services/lab-member-service';
 import { createLab, deleteLab, subscribeLabs, updateLab } from '@/services/lab-service';
 import {
@@ -79,6 +85,15 @@ export default function AslabLaboratoriumScreen() {
   const [deleteTarget, setDeleteTarget] = useState<LabLocationDocument | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [deactivateOffer, setDeactivateOffer] = useState<string | null>(null);
+
+  // Modal Tambah Mata Kuliah & tambah MK inline di form lab
+  const [courseModalVisible, setCourseModalVisible] = useState(false);
+  const [inlineCourseVisible, setInlineCourseVisible] = useState(false);
+  const [inlineCourseKode, setInlineCourseKode] = useState('');
+  const [inlineCourseNama, setInlineCourseNama] = useState('');
+  const [inlineCourseSemester, setInlineCourseSemester] = useState(DEFAULT_COURSE_SEMESTER);
+  const [savingInlineCourse, setSavingInlineCourse] = useState(false);
+  const [inlineCourseError, setInlineCourseError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!userDoc?.uid) return;
@@ -177,6 +192,11 @@ export default function AslabLaboratoriumScreen() {
     setFormError(null);
     setGpsNotice(null);
     setGpsNeedsSettings(false);
+    setInlineCourseVisible(false);
+    setInlineCourseKode('');
+    setInlineCourseNama('');
+    setInlineCourseSemester(DEFAULT_COURSE_SEMESTER);
+    setInlineCourseError(null);
     setFormVisible(true);
   };
 
@@ -198,7 +218,34 @@ export default function AslabLaboratoriumScreen() {
     setFormError(null);
     setGpsNotice(null);
     setGpsNeedsSettings(false);
+    setInlineCourseVisible(false);
+    setInlineCourseError(null);
     setFormVisible(true);
+  };
+
+  const handleSaveInlineCourse = async () => {
+    if (!userDoc?.uid) return;
+    setInlineCourseError(null);
+    setSavingInlineCourse(true);
+    try {
+      const created = await createCourse({
+        kode: inlineCourseKode,
+        nama: inlineCourseNama,
+        semester: inlineCourseSemester,
+        aslabUid: userDoc.uid,
+      });
+      setCourseIdInput(created.id);
+      setInlineCourseVisible(false);
+      setInlineCourseKode('');
+      setInlineCourseNama('');
+      setInlineCourseSemester(DEFAULT_COURSE_SEMESTER);
+    } catch (err) {
+      setInlineCourseError(
+        err instanceof Error ? err.message : 'Gagal menambahkan mata kuliah baru.'
+      );
+    } finally {
+      setSavingInlineCourse(false);
+    }
   };
 
   const handleCaptureLocation = async () => {
@@ -425,6 +472,11 @@ export default function AslabLaboratoriumScreen() {
               </Pressable>
               <Pressable
                 style={({ pressed }) => [styles.btnOutlineIndigo, pressed && styles.pressed]}
+                onPress={() => setCourseModalVisible(true)}>
+                <Text style={styles.btnOutlineIndigoText}>+ Mata Kuliah</Text>
+              </Pressable>
+              <Pressable
+                style={({ pressed }) => [styles.btnOutlineIndigo, pressed && styles.pressed]}
                 onPress={() => router.push('/aslab/impor-lab' as Href)}>
                 <Text style={styles.btnOutlineIndigoText}>Impor Lab</Text>
               </Pressable>
@@ -555,33 +607,118 @@ export default function AslabLaboratoriumScreen() {
                 </View>
               ) : null}
 
-              {courses.length > 0 ? (
-                <View style={styles.fieldGroup}>
-                  <Text style={styles.label}>Mata Kuliah</Text>
-                  <ScrollView
-                    horizontal
-                    showsHorizontalScrollIndicator={false}
-                    contentContainerStyle={styles.filterChipRow}>
-                    {courses.map((c) => {
-                      const active = courseIdInput === c.id;
-                      return (
-                        <Pressable
-                          key={c.id}
-                          style={[styles.filterChip, active && styles.filterChipActive]}
-                          onPress={() => setCourseIdInput(c.id)}>
-                          <Text
-                            style={[
-                              styles.filterChipText,
-                              active && styles.filterChipTextActive,
-                            ]}>
-                            {c.kode} - {c.nama}
-                          </Text>
-                        </Pressable>
-                      );
-                    })}
-                  </ScrollView>
-                </View>
-              ) : null}
+              <View style={styles.fieldGroup}>
+                <Text style={styles.label}>Mata Kuliah</Text>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.filterChipRow}>
+                  {courses.map((c) => {
+                    const active = courseIdInput === c.id;
+                    return (
+                      <Pressable
+                        key={c.id}
+                        style={[styles.filterChip, active && styles.filterChipActive]}
+                        onPress={() => setCourseIdInput(c.id)}>
+                        <Text
+                          style={[
+                            styles.filterChipText,
+                            active && styles.filterChipTextActive,
+                          ]}>
+                          {c.kode} - {c.nama}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                  <Pressable
+                    style={[
+                      styles.filterChip,
+                      {
+                        borderStyle: 'dashed',
+                        borderColor: Colors.aslabAccent,
+                        backgroundColor: Colors.aslabTint,
+                      },
+                    ]}
+                    onPress={() => {
+                      setInlineCourseError(null);
+                      setInlineCourseVisible((prev) => !prev);
+                    }}>
+                    <Text style={[styles.filterChipText, { color: Colors.aslabAccent }]}>
+                      {inlineCourseVisible ? 'Tutup Form MK' : '+ Tambah Mata Kuliah'}
+                    </Text>
+                  </Pressable>
+                </ScrollView>
+
+                {inlineCourseVisible ? (
+                  <View style={styles.inlineCoursePanel}>
+                    <Text style={styles.inlineCourseTitle}>
+                      Buat Mata Kuliah Baru (Selain PPK)
+                    </Text>
+                    {inlineCourseError ? (
+                      <Text style={styles.inlineCourseErrorText}>{inlineCourseError}</Text>
+                    ) : null}
+                    <View style={styles.rowTwo}>
+                      <View style={styles.flexOne}>
+                        <Text style={styles.label}>Kode MK *</Text>
+                        <TextInput
+                          style={styles.input}
+                          value={inlineCourseKode}
+                          onChangeText={(val) => setInlineCourseKode(val.toUpperCase())}
+                          autoCapitalize="characters"
+                          placeholder="PAIK6020 / JARKOM"
+                          placeholderTextColor="#94A3B8"
+                        />
+                      </View>
+                      <View style={styles.flexOne}>
+                        <Text style={styles.label}>Semester</Text>
+                        <TextInput
+                          style={styles.input}
+                          value={inlineCourseSemester}
+                          onChangeText={setInlineCourseSemester}
+                          placeholder={DEFAULT_COURSE_SEMESTER}
+                          placeholderTextColor="#94A3B8"
+                        />
+                      </View>
+                    </View>
+                    <View style={styles.fieldGroup}>
+                      <Text style={styles.label}>Nama Mata Kuliah *</Text>
+                      <TextInput
+                        style={styles.input}
+                        value={inlineCourseNama}
+                        onChangeText={setInlineCourseNama}
+                        placeholder="Contoh: Praktikum Jaringan Komputer"
+                        placeholderTextColor="#94A3B8"
+                      />
+                    </View>
+                    <View style={styles.rowTwo}>
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.btnSecondary,
+                          styles.flexOne,
+                          pressed && styles.pressed,
+                        ]}
+                        disabled={savingInlineCourse}
+                        onPress={() => setInlineCourseVisible(false)}>
+                        <Text style={styles.btnSecondaryText}>Batal</Text>
+                      </Pressable>
+                      <Pressable
+                        style={({ pressed }) => [
+                          styles.btnPrimary,
+                          styles.flexOne,
+                          pressed && styles.pressed,
+                        ]}
+                        disabled={savingInlineCourse}
+                        onPress={() => void handleSaveInlineCourse()}>
+                        {savingInlineCourse ? (
+                          <ActivityIndicator size="small" color="#FFFFFF" />
+                        ) : (
+                          <Text style={styles.btnPrimaryText}>Simpan & Pilih MK</Text>
+                        )}
+                      </Pressable>
+                    </View>
+                  </View>
+                ) : null}
+              </View>
 
               <View style={styles.fieldGroup}>
                 <Text style={styles.label}>Nama Laboratorium *</Text>
@@ -589,7 +726,11 @@ export default function AslabLaboratoriumScreen() {
                   style={styles.input}
                   value={nama}
                   onChangeText={setNama}
-                  placeholder="Contoh: Lab Komputasi 1"
+                  placeholder={
+                    courses.find((c) => c.id === courseIdInput)
+                      ? `Contoh: Lab ${courses.find((c) => c.id === courseIdInput)?.kode}`
+                      : 'Contoh: Lab Komputasi 1'
+                  }
                   placeholderTextColor="#94A3B8"
                 />
               </View>
@@ -602,7 +743,11 @@ export default function AslabLaboratoriumScreen() {
                     value={kode}
                     onChangeText={setKode}
                     autoCapitalize="characters"
-                    placeholder="PPK-LAB-1"
+                    placeholder={
+                      courses.find((c) => c.id === courseIdInput)
+                        ? `${courses.find((c) => c.id === courseIdInput)?.kode}-LAB-1`
+                        : 'LAB-1'
+                    }
                     placeholderTextColor="#94A3B8"
                   />
                 </View>
@@ -785,6 +930,19 @@ export default function AslabLaboratoriumScreen() {
         onCancel={() => {
           setDeleteTarget(null);
           setDeactivateOffer(null);
+        }}
+      />
+
+      <CreateCourseModal
+        visible={courseModalVisible}
+        aslabUid={userDoc?.uid ?? ''}
+        onClose={() => setCourseModalVisible(false)}
+        onCreated={(created) => {
+          setSelectedCourseId(created.id);
+          setBannerMsg({
+            type: 'success',
+            text: `Mata kuliah "${created.kode} - ${created.nama}" ditambahkan. Sekarang Anda dapat menambahkan lab untuk mata kuliah ini.`,
+          });
         }}
       />
     </View>
@@ -1021,4 +1179,15 @@ const styles = StyleSheet.create({
     borderTopColor: '#E2E8F0',
     backgroundColor: '#FFFFFF',
   },
+  inlineCoursePanel: {
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: Colors.aslabBorder,
+    borderRadius: 12,
+    padding: 12,
+    gap: 10,
+    marginTop: 6,
+  },
+  inlineCourseTitle: { fontSize: 12.5, fontWeight: '800', color: Colors.aslabAccent },
+  inlineCourseErrorText: { fontSize: 12, fontWeight: '600', color: '#DC2626' },
 });

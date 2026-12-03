@@ -26,7 +26,9 @@ function filterCoursesForAslab(
   const activeOnly = courses.filter((c) => c.isActive !== false);
   if (managedCourseIds && managedCourseIds.length > 0) {
     const allowed = new Set(managedCourseIds);
-    const matched = activeOnly.filter((c) => allowed.has(c.id));
+    const matched = activeOnly.filter(
+      (c) => allowed.has(c.id) || c.aslabIds?.includes(aslabUid)
+    );
     if (matched.length > 0) return matched;
   }
   const byAslab = activeOnly.filter((c) => c.aslabIds?.includes(aslabUid));
@@ -92,10 +94,29 @@ export async function createCourse(input: {
   semester?: string;
   aslabUid: string;
 }): Promise<CourseDocument> {
-  const kode = input.kode.trim().toUpperCase();
+  const kode = input.kode.trim().toUpperCase().replace(/\s+/g, '');
   const nama = input.nama.trim();
   if (!kode || !nama) {
     throw new Error('Kode dan nama mata kuliah wajib diisi.');
+  }
+  if (kode.length < 2) {
+    throw new Error('Kode mata kuliah minimal 2 karakter.');
+  }
+  if (nama.length < 3) {
+    throw new Error('Nama mata kuliah minimal 3 karakter.');
+  }
+
+  const existingSnap = await getDocs(collection(db, COURSES_COLLECTION));
+  const duplicate = existingSnap.docs.find((d) => {
+    const data = d.data() as Partial<CourseDocument>;
+    const existingCode = String(data.kode ?? '')
+      .trim()
+      .toUpperCase()
+      .replace(/\s+/g, '');
+    return existingCode === kode && data.isActive !== false;
+  });
+  if (duplicate) {
+    throw new Error(`Mata kuliah dengan kode "${kode}" sudah terdaftar.`);
   }
 
   const now = new Date().toISOString();

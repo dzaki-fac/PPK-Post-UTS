@@ -525,8 +525,8 @@ const styles = StyleSheet.create({
     borderColor: '#99F6E4',
   },
   legendAslab: {
-    backgroundColor: '#EEF2FF',
-    borderColor: '#C7D2FE',
+    backgroundColor: '#EFF6FC',
+    borderColor: '#BFD7ED',
   },
   legendText: {
     fontSize: 11.5,
@@ -539,7 +539,7 @@ const styles = StyleSheet.create({
     color: '#0D9488',
   },
   legendAslabText: {
-    color: '#4F46E5',
+    color: '#0F4C81',
   },
   pressed: {
     opacity: 0.85,

@@ -15,23 +15,35 @@ import { LabMapView, UserLocationState } from '@/components/lab-map-view';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { useDeviceResilience } from '@/hooks/use-device-resilience';
+import { subscribeManagedCourses } from '@/services/course-service';
 import { subscribeLabActivities } from '@/services/lab-activity-service';
 import { calculateDistanceMeters } from '@/services/location-service';
-import { LabWithActivity } from '@/types/praktikum';
+import { CourseDocument, LabWithActivity } from '@/types/praktikum';
 
 export default function AslabPetaLabScreen() {
   const { userDoc } = useAuth();
   const device = useDeviceResilience({ checkLocation: false });
+  const [courses, setCourses] = useState<CourseDocument[]>([]);
   const [activities, setActivities] = useState<LabWithActivity[]>([]);
   const [selectedLabId, setSelectedLabId] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [userLocation, setUserLocation] = useState<UserLocationState | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | 'ongoing' | 'idle'>('all');
 
-  const managedCourseIds = useMemo(
-    () => userDoc?.managedCourseIds ?? [],
-    [userDoc?.managedCourseIds]
-  );
+  useEffect(() => {
+    if (!userDoc?.uid) return;
+    return subscribeManagedCourses(userDoc.uid, userDoc.managedCourseIds, (list) =>
+      setCourses(list)
+    );
+  }, [userDoc?.uid, userDoc?.managedCourseIds]);
+
+  const managedCourseIds = useMemo(() => {
+    const base = userDoc?.managedCourseIds ?? [];
+    if (base.length === 0) return [];
+    const merged = new Set(base);
+    courses.forEach((c) => merged.add(c.id));
+    return Array.from(merged);
+  }, [userDoc?.managedCourseIds, courses]);
 
   const userCoordsRef = useRef<UserLocationState | null>(null);
 

@@ -498,7 +498,7 @@ export default function AslabAnggotaScreen() {
         <FlatList
           ref={listRef}
           data={pagination.paginatedItems}
-          extraData={`${selectedCourseId}:${roleFilter}:${selectedLabId}:${classFilter}:${searchQuery}:${pagination.page}`}
+          extraData={`${selectedCourseId}:${roleFilter}:${selectedLabId}:${classFilter}:${searchQuery}:${pagination.page}:${labs.length}`}
           initialNumToRender={DEFAULT_PAGE_SIZE}
           maxToRenderPerBatch={DEFAULT_PAGE_SIZE}
           windowSize={5}

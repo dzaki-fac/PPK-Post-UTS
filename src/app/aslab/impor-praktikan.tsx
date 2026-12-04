@@ -198,9 +198,6 @@ export default function AslabImporPraktikanScreen() {
       </Pressable>
 
       <Text style={styles.title}>Impor Praktikan</Text>
-      <Text style={styles.subtitle}>
-        Impor daftar praktikan ke laboratorium tertentu. Satu NIM hanya dapat aktif pada satu lab dalam mata kuliah yang sama.
-      </Text>
 
       {banner ? (
         <View
@@ -236,7 +233,7 @@ export default function AslabImporPraktikanScreen() {
           })}
         </ScrollView>
 
-        <Text style={styles.helperLabel}>Lab Tujuan Default (jika kolom kode_lab di berkas kosong):</Text>
+        <Text style={styles.helperLabel}>Lab Tujuan Default:</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
           {courseLabs.map((lab) => {
             const active = targetLab?.id === lab.id;
@@ -323,7 +320,7 @@ export default function AslabImporPraktikanScreen() {
         commitLabelPrefix="Simpan"
         headerTopContent={headerTopContent}
         emptyTitle="Belum Ada Draf Praktikan"
-        emptyMessage="Unduh template praktikan (nim, nama, email, password, kelas, kode_lab), lengkapi datanya, lalu unggah berkas (.xlsx/.csv) atau klik Tambah Satu Baris."
+        emptyMessage=""
         renderFields={(item) => {
           const d = item.data;
           const missing = new Set(item.missingFields);

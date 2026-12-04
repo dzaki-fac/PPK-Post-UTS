@@ -136,7 +136,7 @@ export function LeaveCard({
           </Text>
           <Text style={styles.aiMetaSeparator}>•</Text>
           <Text style={styles.aiMetaTag}>
-            {request.aiClassification.isFallback ? 'Metode Cadangan' : 'Inferensi Lokal JS (Offline)'}
+            {request.aiClassification.isFallback ? 'Klasifikasi standar' : 'Klasifikasi otomatis'}
           </Text>
         </View>
       </View>

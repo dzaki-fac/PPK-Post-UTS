@@ -15,6 +15,7 @@ interface SesiCardProps {
   role?: 'praktikan' | 'asisten' | 'asprak' | 'aslab';
   onPress: () => void;
   onPresensiPress?: () => void;
+  footerRight?: React.ReactNode;
 }
 
 export function SesiCard({
@@ -28,6 +29,7 @@ export function SesiCard({
   role = 'praktikan',
   onPress,
   onPresensiPress,
+  footerRight,
 }: SesiCardProps) {
   const isAsisten = role === 'asisten' || role === 'asprak' || role === 'aslab';
 
@@ -79,8 +81,8 @@ export function SesiCard({
           </View>
         ) : null}
 
-        {/* Asisten metadata banner */}
-        {isAsisten ? (
+        {/* Asisten metadata banner (inside Pressable when no custom footer actions) */}
+        {isAsisten && !footerRight ? (
           <View style={styles.asistenFooter}>
             <View style={styles.asistenFooterLeft}>
               <View style={styles.attendanceCountBadge}>
@@ -166,12 +168,37 @@ export function SesiCard({
                   : 'Izin Tidak Disetujui'}
               </Text>
               {leaveCategory ? (
-                <Text style={styles.leaveSub}>Kategori AI: {leaveCategory}</Text>
+                <Text style={styles.leaveSub}>Kategori: {leaveCategory}</Text>
               ) : null}
             </View>
           </View>
         ) : null}
       </Pressable>
+
+      {/* Asisten footer with interactive right-side actions outside main Pressable */}
+      {isAsisten && footerRight ? (
+        <View style={styles.asistenFooter}>
+          <View style={styles.asistenFooterLeft}>
+            <View style={styles.attendanceCountBadge}>
+              <Text style={styles.attendanceCountText}>
+                {totalHadir !== undefined ? `${totalHadir} Hadir` : 'Kelola'}
+              </Text>
+            </View>
+            {totalIzin && totalIzin > 0 ? (
+              <View style={styles.izinCountBadge}>
+                <Text style={styles.izinCountText}>{totalIzin} Izin</Text>
+              </View>
+            ) : null}
+            {sesi.status === 'dibuka' && sesi.kodeSesi ? (
+              <View style={styles.codePill}>
+                <Text style={styles.codePillLabel}>Kode:</Text>
+                <Text style={styles.codePillValue}>{sesi.kodeSesi}</Text>
+              </View>
+            ) : null}
+          </View>
+          <View style={styles.actionHintWrap}>{footerRight}</View>
+        </View>
+      ) : null}
 
       {/* Praktikan quick CTA to dedicated Geofencing Attendance Page */}
       {!isAsisten && !isHadir && !leaveStatus && sesi.status === 'dibuka' && onPresensiPress ? (

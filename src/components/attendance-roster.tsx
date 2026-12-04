@@ -232,7 +232,7 @@ export function AttendanceRoster({
                         </Text>
                         {item.aiCategory ? (
                           <Text style={[styles.badgeMeta, { color: '#1E40AF' }]}>
-                            AI: {item.aiCategory}
+                            Izin: {item.aiCategory}
                           </Text>
                         ) : null}
                       </View>

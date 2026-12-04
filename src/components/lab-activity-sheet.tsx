@@ -33,9 +33,9 @@ export function LabActivitySheet({
   const { lab, ongoingSession, nextSession, distanceMeters, isUserInsideRadius } = activity;
   const isPraktikan = role === 'praktikan';
   const isAslab = role === 'aslab';
-  const accentColor = isPraktikan ? '#EA580C' : isAslab ? '#4F46E5' : '#0D9488';
-  const accentTint = isPraktikan ? '#FFF7ED' : isAslab ? '#EEF2FF' : '#F0FDFA';
-  const accentBorder = isPraktikan ? '#FED7AA' : isAslab ? '#C7D2FE' : '#99F6E4';
+  const accentColor = isPraktikan ? '#EA580C' : isAslab ? '#0F4C81' : '#0D9488';
+  const accentTint = isPraktikan ? '#FFF7ED' : isAslab ? '#EFF6FC' : '#F0FDFA';
+  const accentBorder = isPraktikan ? '#FED7AA' : isAslab ? '#BFD7ED' : '#99F6E4';
 
   const handleOpenSession = (sessionId: string) => {
     if (onNavigateToSession) {

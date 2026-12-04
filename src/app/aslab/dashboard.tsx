@@ -19,16 +19,19 @@ import { StatusBadge } from '@/components/status-badge';
 import { Colors } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
+import { subscribeManagedCourses } from '@/services/course-service';
 import {
   DashboardRawData,
   buildDashboardSnapshot,
   subscribeAslabDashboardData,
 } from '@/services/dashboard-service';
+import { CourseDocument } from '@/types/praktikum';
 import { formatRupiah } from '@/utils/format';
 import { DashboardPeriodType, formatWib, shiftWibAnchor } from '@/utils/wib';
 
 export default function AslabDashboardScreen() {
   const { userDoc } = useAuth();
+  const [courses, setCourses] = useState<CourseDocument[]>([]);
   const [period, setPeriod] = useState<DashboardPeriodType>('hari');
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
   const [loading, setLoading] = useState(true);
@@ -42,10 +45,20 @@ export default function AslabDashboardScreen() {
     payments: [],
   });
 
-  const managedCourseIds = useMemo(
-    () => userDoc?.managedCourseIds ?? [],
-    [userDoc?.managedCourseIds]
-  );
+  useEffect(() => {
+    if (!userDoc?.uid) return;
+    return subscribeManagedCourses(userDoc.uid, userDoc.managedCourseIds, (list) =>
+      setCourses(list)
+    );
+  }, [userDoc?.uid, userDoc?.managedCourseIds]);
+
+  const managedCourseIds = useMemo(() => {
+    const base = userDoc?.managedCourseIds ?? [];
+    if (base.length === 0) return [];
+    const merged = new Set(base);
+    courses.forEach((c) => merged.add(c.id));
+    return Array.from(merged);
+  }, [userDoc?.managedCourseIds, courses]);
 
   useEffect(() => {
     const unsub = subscribeAslabDashboardData(managedCourseIds, (next) => {
@@ -574,9 +587,9 @@ const styles = StyleSheet.create({
   },
   metricCard: {
     flex: 1,
-    minWidth: 145,
+    minWidth: 135,
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     padding: 14,
@@ -587,8 +600,8 @@ const styles = StyleSheet.create({
     borderColor: '#BBF7D0',
   },
   metricVal: {
-    fontSize: 24,
-    fontWeight: '900',
+    fontSize: 22,
+    fontWeight: '800',
     color: '#0F172A',
   },
   metricLbl: {

@@ -48,6 +48,7 @@ export default function AslabLaboratoriumScreen() {
   const { userDoc } = useAuth();
   const [courses, setCourses] = useState<CourseDocument[]>([]);
   const [selectedCourseId, setSelectedCourseId] = useState<string>('ALL');
+  const [selectedLabId, setSelectedLabId] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
   const [labs, setLabs] = useState<LabLocationDocument[]>([]);
   const [members, setMembers] = useState<LabMemberDocument[]>([]);
@@ -120,22 +121,39 @@ export default function AslabLaboratoriumScreen() {
     };
   }, [userDoc?.uid, userDoc?.managedCourseIds]);
 
-  const managedCourseIds = useMemo(
-    () => userDoc?.managedCourseIds ?? [],
-    [userDoc?.managedCourseIds]
-  );
+  const effectiveManagedCourseIds = useMemo(() => {
+    const base = userDoc?.managedCourseIds ?? [];
+    if (base.length === 0) return [];
+    const merged = new Set(base);
+    courses.forEach((c) => merged.add(c.id));
+    return Array.from(merged);
+  }, [userDoc?.managedCourseIds, courses]);
 
-  const filteredLabs = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    const managedSet = new Set(managedCourseIds);
+  const courseScopedLabs = useMemo(() => {
+    const managedSet = new Set(effectiveManagedCourseIds);
     return labs.filter((lab) => {
       if (selectedCourseId === 'ALL') {
         if (managedSet.size > 0 && lab.courseId && !managedSet.has(lab.courseId)) {
           return false;
         }
-      } else if (lab.courseId !== selectedCourseId) {
-        return false;
+        return true;
       }
+      return lab.courseId === selectedCourseId;
+    });
+  }, [labs, selectedCourseId, effectiveManagedCourseIds]);
+
+  const effectiveSelectedLabId = useMemo(
+    () =>
+      selectedLabId !== 'ALL' && courseScopedLabs.some((l) => l.id === selectedLabId)
+        ? selectedLabId
+        : 'ALL',
+    [courseScopedLabs, selectedLabId]
+  );
+
+  const filteredLabs = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return courseScopedLabs.filter((lab) => {
+      if (effectiveSelectedLabId !== 'ALL' && lab.id !== effectiveSelectedLabId) return false;
       if (statusFilter === 'active' && !lab.isActive) return false;
       if (statusFilter === 'inactive' && lab.isActive) return false;
       if (!q) return true;
@@ -146,13 +164,13 @@ export default function AslabLaboratoriumScreen() {
         (lab.courseNama ?? '').toLowerCase().includes(q)
       );
     });
-  }, [labs, selectedCourseId, statusFilter, searchQuery, managedCourseIds]);
+  }, [courseScopedLabs, effectiveSelectedLabId, statusFilter, searchQuery]);
 
   const listRef = useRef<FlatList<LabLocationDocument>>(null);
   const pagination = usePagination(
     filteredLabs,
     DEFAULT_PAGE_SIZE,
-    `${selectedCourseId}:${statusFilter}:${searchQuery}`
+    `${selectedCourseId}:${effectiveSelectedLabId}:${statusFilter}:${searchQuery}`
   );
 
   const metrics: MetricGridItem[] = useMemo(() => {
@@ -437,7 +455,7 @@ export default function AslabLaboratoriumScreen() {
         <FlatList
           ref={listRef}
           data={pagination.paginatedItems}
-          extraData={`${selectedCourseId}:${statusFilter}:${searchQuery}:${pagination.page}`}
+          extraData={`${selectedCourseId}:${effectiveSelectedLabId}:${statusFilter}:${searchQuery}:${pagination.page}:${courses.length}:${courseScopedLabs.length}`}
           initialNumToRender={DEFAULT_PAGE_SIZE}
           maxToRenderPerBatch={DEFAULT_PAGE_SIZE}
           windowSize={5}
@@ -530,6 +548,40 @@ export default function AslabLaboratoriumScreen() {
                         active && styles.filterChipTextActive,
                       ]}>
                       {c.kode} - {c.nama}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filterChipRow}>
+              <Pressable
+                style={[styles.filterChip, effectiveSelectedLabId === 'ALL' && styles.filterChipActive]}
+                onPress={() => setSelectedLabId('ALL')}>
+                <Text
+                  style={[
+                    styles.filterChipText,
+                    effectiveSelectedLabId === 'ALL' && styles.filterChipTextActive,
+                  ]}>
+                  Semua Lab ({courseScopedLabs.length})
+                </Text>
+              </Pressable>
+              {courseScopedLabs.map((lab) => {
+                const active = effectiveSelectedLabId === lab.id;
+                return (
+                  <Pressable
+                    key={lab.id}
+                    style={[styles.filterChip, active && styles.filterChipActive]}
+                    onPress={() => setSelectedLabId(lab.id)}>
+                    <Text
+                      style={[
+                        styles.filterChipText,
+                        active && styles.filterChipTextActive,
+                      ]}>
+                      {lab.nama}
                     </Text>
                   </Pressable>
                 );

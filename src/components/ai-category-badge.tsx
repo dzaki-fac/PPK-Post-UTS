@@ -25,9 +25,9 @@ const CATEGORY_THEMES: Record<
     border: '#BFDBFE',
   },
   Keluarga: {
-    bg: '#F3E8FF',
-    text: '#7C3AED',
-    border: '#E9D5FF',
+    bg: '#FEF3C7',
+    text: '#B45309',
+    border: '#FDE68A',
   },
   Lainnya: {
     bg: '#F1F5F9',
@@ -65,7 +65,7 @@ export function AICategoryBadge({
         style,
       ]}
       accessibilityRole="text"
-      accessibilityLabel={`Rekomendasi AI: Kategori ${normalizedCategory}, keyakinan ${percent} persen`}>
+      accessibilityLabel={`Kategori izin ${normalizedCategory}, tingkat keyakinan ${percent} persen`}>
       <Text
         style={[
           styles.text,
@@ -74,7 +74,7 @@ export function AICategoryBadge({
             fontSize: isSmall ? 10 : 12,
           },
         ]}>
-        AI: {normalizedCategory} • {percent}%
+        {normalizedCategory} • {percent}%
       </Text>
     </View>
   );

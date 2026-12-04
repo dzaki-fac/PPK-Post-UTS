@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 interface EmptyStateProps {
   icon?: string;
   title: string;
-  message: string;
+  message?: string;
   actionText?: string;
   onAction?: () => void;
   accentColor?: string;
@@ -23,7 +23,7 @@ export function EmptyState({
         <Text style={styles.indicatorText}>Ø</Text>
       </View>
       <Text style={styles.title}>{title}</Text>
-      <Text style={styles.message}>{message}</Text>
+      {message ? <Text style={styles.message}>{message}</Text> : null}
       {actionText && onAction ? (
         <Pressable
           style={({ pressed }) => [

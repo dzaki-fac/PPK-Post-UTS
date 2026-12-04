@@ -52,19 +52,8 @@ export function LeaveCard({
   return (
     <View style={styles.card}>
       {/* 1. Header: Avatar + Student Meta + Class & Status on Right */}
-      <View style={styles.headerRow}>
-        <View style={styles.studentInfoWrap}>
-          <View style={styles.avatar}>
-            <Text style={styles.avatarText}>{avatarInitial}</Text>
-          </View>
-          <View style={styles.nameWrap}>
-            <Text style={styles.studentName}>{request.studentName}</Text>
-            <Text style={styles.studentNim}>NIM: {request.studentNim}</Text>
-          </View>
-        </View>
-
-        {/* Class & Status Badges */}
-        <View style={styles.headerBadges}>
+      <View style={styles.headerBlock}>
+        <View style={styles.badgeTopRow}>
           <View
             style={[
               styles.statusPill,
@@ -93,6 +82,16 @@ export function LeaveCard({
               </Text>
             </View>
           ) : null}
+        </View>
+
+        <View style={styles.studentInfoWrap}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{avatarInitial}</Text>
+          </View>
+          <View style={styles.nameWrap}>
+            <Text style={styles.studentName}>{request.studentName}</Text>
+            <Text style={styles.studentNim}>NIM: {request.studentNim}</Text>
+          </View>
         </View>
       </View>
 
@@ -235,24 +234,19 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 2 },
     elevation: 2,
   },
-  headerRow: {
+  headerBlock: {
+    gap: 10,
+  },
+  badgeTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 10,
+    alignItems: 'center',
+    gap: 8,
   },
   studentInfoWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
-    flex: 1,
-    flexShrink: 1,
-  },
-  headerBadges: {
-    flexDirection: 'column',
-    alignItems: 'flex-end',
-    gap: 4,
-    flexShrink: 0,
   },
   avatar: {
     width: 42,

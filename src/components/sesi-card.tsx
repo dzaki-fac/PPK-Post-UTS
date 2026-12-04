@@ -40,17 +40,13 @@ export function SesiCard({
         onPress={onPress}
         accessibilityRole="button"
         accessibilityLabel={`Sesi ${sesi.praktikum}, status ${sesi.status}`}>
-        <View style={styles.headerRow}>
-          <Text style={styles.praktikumTitle}>{sesi.praktikum}</Text>
-          <View style={styles.headerBadges}>
-            <View>
-              <StatusBadge status={sesi.status} size="small" />
-            </View>
-            <View style={styles.kelasChip}>
-              <Text style={styles.kelasText}>{sesi.kelas}</Text>
-            </View>
+        <View style={styles.badgeTopRow}>
+          <StatusBadge status={sesi.status} size="small" />
+          <View style={styles.kelasChip}>
+            <Text style={styles.kelasText}>{sesi.kelas}</Text>
           </View>
         </View>
+        <Text style={styles.praktikumTitle}>{sesi.praktikum}</Text>
 
         {sesi.materi ? (
           <Text style={styles.materiText} numberOfLines={2}>
@@ -231,21 +227,14 @@ const styles = StyleSheet.create({
     opacity: 0.92,
     borderColor: '#CBD5E1',
   },
-  headerRow: {
+  badgeTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  headerBadges: {
-    flexDirection: 'column',
-    alignItems: 'flex-end',
-    gap: 4,
-    flexShrink: 0,
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
   },
   praktikumTitle: {
-    flex: 1,
-    flexShrink: 1,
     fontSize: 16,
     fontWeight: '700',
     color: '#0F172A',
@@ -267,7 +256,7 @@ const styles = StyleSheet.create({
   materiText: {
     fontSize: 13,
     color: '#475569',
-    marginTop: 8,
+    marginTop: 4,
     lineHeight: 19,
   },
   metaDivider: {

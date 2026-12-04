@@ -294,15 +294,13 @@ export default function AslabDashboardScreen() {
                     <Animated.View style={[styles.cardList, ongoingPagination.transitionStyle]}>
                       {ongoingPagination.paginatedItems.map((sesi) => (
                         <View key={sesi.id} style={styles.compactCard}>
-                          <View style={styles.compactTopRow}>
-                            <Text style={styles.compactTitle}>{sesi.praktikum}</Text>
-                            <View style={styles.compactBadges}>
-                              <View style={styles.kelasChip}>
-                                <Text style={styles.kelasChipText}>{sesi.kelas}</Text>
-                              </View>
-                              <StatusBadge status={sesi.status} size="small" />
+                          <View style={styles.badgeTopRow}>
+                            <StatusBadge status={sesi.status} size="small" />
+                            <View style={styles.kelasChip}>
+                              <Text style={styles.kelasChipText}>{sesi.kelas}</Text>
                             </View>
                           </View>
+                          <Text style={styles.compactTitle}>{sesi.praktikum}</Text>
                           <Text style={styles.compactMeta}>
                             {sesi.ruang} • {sesi.tanggal} • {sesi.waktuMulai} - {sesi.waktuSelesai}{' '}
                             WIB
@@ -339,15 +337,13 @@ export default function AslabDashboardScreen() {
                     <Animated.View style={[styles.cardList, upcomingPagination.transitionStyle]}>
                       {upcomingPagination.paginatedItems.map((sesi) => (
                         <View key={sesi.id} style={styles.compactCard}>
-                          <View style={styles.compactTopRow}>
-                            <Text style={styles.compactTitle}>{sesi.praktikum}</Text>
-                            <View style={styles.compactBadges}>
-                              <View style={styles.kelasChip}>
-                                <Text style={styles.kelasChipText}>{sesi.kelas}</Text>
-                              </View>
-                              <StatusBadge status={sesi.status} size="small" />
+                          <View style={styles.badgeTopRow}>
+                            <StatusBadge status={sesi.status} size="small" />
+                            <View style={styles.kelasChip}>
+                              <Text style={styles.kelasChipText}>{sesi.kelas}</Text>
                             </View>
                           </View>
+                          <Text style={styles.compactTitle}>{sesi.praktikum}</Text>
                           <Text style={styles.compactMeta}>
                             {sesi.ruang} • {sesi.tanggal} • {sesi.waktuMulai} - {sesi.waktuSelesai}{' '}
                             WIB
@@ -393,15 +389,13 @@ export default function AslabDashboardScreen() {
                     <Animated.View style={[styles.cardList, historyPagination.transitionStyle]}>
                       {historyPagination.paginatedItems.map((hist) => (
                         <View key={hist.session.id} style={styles.compactCard}>
-                          <View style={styles.compactTopRow}>
-                            <Text style={styles.compactTitle}>{hist.session.praktikum}</Text>
-                            <View style={styles.compactBadges}>
-                              <View style={styles.kelasChip}>
-                                <Text style={styles.kelasChipText}>{hist.session.kelas}</Text>
-                              </View>
-                              <StatusBadge status="ditutup" size="small" />
+                          <View style={styles.badgeTopRow}>
+                            <StatusBadge status="ditutup" size="small" />
+                            <View style={styles.kelasChip}>
+                              <Text style={styles.kelasChipText}>{hist.session.kelas}</Text>
                             </View>
                           </View>
+                          <Text style={styles.compactTitle}>{hist.session.praktikum}</Text>
                           <Text style={styles.compactMeta}>
                             {hist.labName} • {hist.session.tanggal} • {hist.session.waktuMulai} -{' '}
                             {hist.session.waktuSelesai} WIB
@@ -842,17 +836,12 @@ const styles = StyleSheet.create({
     padding: 14,
     gap: 5,
   },
-  compactTopRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  compactBadges: {
+  badgeTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    flexShrink: 0,
+    justifyContent: 'space-between',
+    gap: 8,
+    marginBottom: 2,
   },
   kelasChip: {
     backgroundColor: '#F1F5F9',
@@ -868,11 +857,9 @@ const styles = StyleSheet.create({
     color: '#475569',
   },
   compactTitle: {
-    fontSize: 14,
+    fontSize: 14.5,
     fontWeight: '800',
     color: '#0F172A',
-    flex: 1,
-    flexShrink: 1,
     lineHeight: 20,
   },
   compactMeta: {

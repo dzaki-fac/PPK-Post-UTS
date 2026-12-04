@@ -770,16 +770,14 @@ export default function PraktikanPresensiScreen() {
           {/* Session Detail Summary Card */}
           <View style={styles.card}>
             {/* Kartu ringkasan informasi sesi aktif: judul praktikum, kelas, status, materi, dan jadwal */}
-            <View style={styles.sessionHeaderRow}>
-              <Text style={styles.praktikumName}>{activeSession.praktikum}</Text>
-              <View style={styles.headerBadges}>
-                <View>
-                  <StatusBadge status={activeSession.status} size="small" />
-                </View>
+            <View style={styles.sessionHeaderBlock}>
+              <View style={styles.badgeTopRow}>
+                <StatusBadge status={activeSession.status} size="small" />
                 <View style={styles.kelasChip}>
                   <Text style={styles.kelasChipText}>{activeSession.kelas}</Text>
                 </View>
               </View>
+              <Text style={styles.praktikumName}>{activeSession.praktikum}</Text>
             </View>
 
             {activeSession.materi ? (
@@ -1491,25 +1489,20 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
     gap: 12,
   },
-  sessionHeaderRow: {
+  sessionHeaderBlock: {
+    gap: 8,
+  },
+  badgeTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  headerBadges: {
-    flexDirection: 'column',
-    alignItems: 'flex-end',
-    gap: 5,
-    flexShrink: 0,
+    alignItems: 'center',
+    gap: 8,
   },
   praktikumName: {
-    flex: 1,
-    flexShrink: 1,
-    fontSize: 16.5,
+    fontSize: 17,
     fontWeight: '700',
     color: '#0F172A',
-    lineHeight: 22,
+    lineHeight: 23,
   },
   kelasChip: {
     backgroundColor: '#F1F5F9',

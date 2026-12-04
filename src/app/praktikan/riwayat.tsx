@@ -243,27 +243,24 @@ export default function PraktikanRiwayatScreen() {
         accessibilityRole="button"
         accessibilityLabel={`Riwayat presensi ${item.sesi?.praktikum ?? 'Praktikum'}`}>
         {/* Kartu interaktif yang membuka modal bukti kehadiran presensi saat ditekan. */}
-        <View style={styles.cardHeader}>
-          <Text style={styles.praktikumTitle}>
-            {item.sesi?.praktikum ?? 'Praktikum'}
-          </Text>
-          <View style={styles.headerBadges}>
-            <View>
-              <StatusBadge status={item.attendanceStatus ?? 'hadir'} size="small" />
-            </View>
+        <View style={styles.cardHeaderBlock}>
+          <View style={styles.badgeTopRow}>
+            <StatusBadge status={item.attendanceStatus ?? 'hadir'} size="small" />
             {item.sesi?.kelas ? (
               <View style={styles.kelasChip}>
                 <Text style={styles.kelasText}>{item.sesi.kelas}</Text>
               </View>
             ) : null}
           </View>
-        </View>
-
-        {item.sesi?.materi ? (
-          <Text style={styles.materiText} numberOfLines={2}>
-            {item.sesi.materi}
+          <Text style={styles.praktikumTitle}>
+            {item.sesi?.praktikum ?? 'Praktikum'}
           </Text>
-        ) : null}
+          {item.sesi?.materi ? (
+            <Text style={styles.materiText} numberOfLines={2}>
+              {item.sesi.materi}
+            </Text>
+          ) : null}
+        </View>
 
         <View style={styles.divider} />
 
@@ -327,18 +324,14 @@ export default function PraktikanRiwayatScreen() {
       <View style={styles.card}>
         {/* Kartu permohonan izin dengan pratinjau lampiran dan tombol lihat detail tanpa nested button. */}
         <Pressable
-          style={({ pressed }) => [styles.cardHeader, pressed && styles.cardPressed]}
+          style={({ pressed }) => [styles.cardHeaderBlock, pressed && styles.cardPressed]}
           onPress={() => setSelectedLeaveModal(item)}
           accessibilityRole="button"
           accessibilityLabel={`Buka detail pengajuan izin ${item.sessionName}`}>
-          <Text style={styles.praktikumTitle}>{item.sessionName}</Text>
-
-          {/* Badge Kelas & Status di Kanan */}
-          <View style={styles.headerBadges}>
+          <View style={styles.badgeTopRow}>
             <View
               style={[
                 styles.leaveStatusPill,
-                { alignSelf: 'flex-end' },
                 isPending && styles.leaveStatusPending,
                 isApproved && styles.leaveStatusApproved,
                 isRejected && styles.leaveStatusRejected,
@@ -365,6 +358,7 @@ export default function PraktikanRiwayatScreen() {
               </View>
             ) : null}
           </View>
+          <Text style={styles.praktikumTitle}>{item.sessionName}</Text>
         </Pressable>
 
         {/* Alasan Tertulis */}
@@ -1113,22 +1107,18 @@ const styles = StyleSheet.create({
     opacity: 0.9,
     transform: [{ scale: 0.995 }],
   },
-  cardHeader: {
+  cardHeaderBlock: {
+    gap: 4,
+  },
+  badgeTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  headerBadges: {
-    flexDirection: 'column',
-    alignItems: 'flex-end',
-    gap: 4,
-    flexShrink: 0,
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
   },
   praktikumTitle: {
-    flex: 1,
-    flexShrink: 1,
-    fontSize: 15,
+    fontSize: 15.5,
     fontWeight: '700',
     color: '#0F172A',
     lineHeight: 21,

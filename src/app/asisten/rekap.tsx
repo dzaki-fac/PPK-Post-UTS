@@ -357,23 +357,20 @@ export default function RekapAsistenScreen() {
           style={styles.cardHeaderPressable}
           onPress={() => toggleExpand(item.sesi.id)}>
           {/* Header kartu yang dapat ditekan untuk menampilkan/menyembunyikan roster */}
-          <View style={styles.cardHeaderTop}>
-            <Text style={styles.praktikumTitle}>{item.sesi.praktikum}</Text>
-            <View style={styles.headerBadges}>
-              <View>
-                <StatusBadge status={item.sesi.status} size="small" />
-              </View>
-              <View style={styles.kelasChip}>
-                <Text style={styles.kelasText}>{item.sesi.kelas}</Text>
-              </View>
+          <View style={styles.badgeTopRow}>
+            <StatusBadge status={item.sesi.status} size="small" />
+            <View style={styles.kelasChip}>
+              <Text style={styles.kelasText}>{item.sesi.kelas}</Text>
             </View>
           </View>
-
-          {item.sesi.materi ? (
-            <Text style={styles.materiText} numberOfLines={2}>
-              {item.sesi.materi}
-            </Text>
-          ) : null}
+          <View style={styles.titleBlock}>
+            <Text style={styles.praktikumTitle}>{item.sesi.praktikum}</Text>
+            {item.sesi.materi ? (
+              <Text style={styles.materiText} numberOfLines={2}>
+                {item.sesi.materi}
+              </Text>
+            ) : null}
+          </View>
 
           {/* Quick Stats Row */}
           <View style={styles.quickStatsRow}>
@@ -783,21 +780,16 @@ const styles = StyleSheet.create({
   cardHeaderPressable: {
     gap: 8,
   },
-  cardHeaderTop: {
+  badgeTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 10,
+    alignItems: 'center',
+    gap: 8,
   },
-  headerBadges: {
-    flexDirection: 'column',
-    alignItems: 'flex-end',
-    gap: 4,
-    flexShrink: 0,
+  titleBlock: {
+    gap: 3,
   },
   praktikumTitle: {
-    flex: 1,
-    flexShrink: 1,
     fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',

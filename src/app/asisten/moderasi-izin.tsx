@@ -804,7 +804,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   metricCard: {
-    flex: 1,
+    flexBasis: '47%',
+    flexGrow: 1,
+    flexShrink: 0,
     minWidth: 140,
     backgroundColor: '#FFFFFF',
     borderRadius: 14,

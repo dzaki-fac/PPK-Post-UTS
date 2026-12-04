@@ -463,23 +463,30 @@ export default function PengajuanIzinScreen() {
                     pressed && styles.pressed,
                   ]}>
                   <View style={styles.dropdownTriggerTextWrap}>
-                    <Text style={styles.dropdownTriggerTitle} numberOfLines={1}>
+                    <Text style={styles.dropdownTriggerTitle}>
                       {selectedSession
-                        ? `${selectedSession.praktikum} (${selectedSession.kelas})`
+                        ? selectedSession.praktikum
                         : availableSessions.length === 0
                         ? 'Belum ada sesi tersedia'
                         : 'Pilih sesi praktikum'}
                     </Text>
                     {selectedSession ? (
-                      <Text style={styles.dropdownTriggerSub} numberOfLines={1}>
+                      <Text style={styles.dropdownTriggerSub}>
                         {selectedSession.tanggal} • {selectedSession.waktuMulai} -{' '}
                         {selectedSession.waktuSelesai} WIB
                       </Text>
                     ) : null}
                   </View>
-                  <Text style={styles.dropdownChevron}>
-                    {sessionDropdownOpen ? '▲' : '▼'}
-                  </Text>
+                  <View style={styles.dropdownTriggerRight}>
+                    {selectedSession ? (
+                      <View style={styles.sessionKelasChip}>
+                        <Text style={styles.sessionKelasText}>{selectedSession.kelas}</Text>
+                      </View>
+                    ) : null}
+                    <Text style={styles.dropdownChevron}>
+                      {sessionDropdownOpen ? '▲' : '▼'}
+                    </Text>
+                  </View>
                 </Pressable>
 
                 {sessionDropdownOpen && availableSessions.length > 0 ? (
@@ -511,13 +518,20 @@ export default function PengajuanIzinScreen() {
                                 style={[
                                   styles.dropdownItemTitle,
                                   isSelected && styles.dropdownItemTitleSelected,
-                                ]}
-                                numberOfLines={1}>
-                                {sesi.praktikum} ({sesi.kelas})
+                                ]}>
+                                {sesi.praktikum}
                               </Text>
-                              <Text style={styles.dropdownItemSub} numberOfLines={1}>
+                              <Text style={styles.dropdownItemSub}>
                                 {sesi.tanggal} • {sesi.waktuMulai} - {sesi.waktuSelesai} WIB
                               </Text>
+                            </View>
+                            <View style={styles.dropdownItemRight}>
+                              <View style={styles.sessionKelasChip}>
+                                <Text style={styles.sessionKelasText}>{sesi.kelas}</Text>
+                              </View>
+                              {isSelected ? (
+                                <Text style={styles.dropdownCheck}>✓</Text>
+                              ) : null}
                             </View>
                             {isSelected ? (
                               <Text style={styles.dropdownCheck}>✓</Text>
@@ -886,14 +900,18 @@ const styles = StyleSheet.create({
   identityNameRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 8,
   },
   identityName: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 15,
     fontWeight: '700',
     color: '#0F172A',
   },
   classChip: {
+    flexShrink: 0,
     backgroundColor: '#FFF7ED',
     borderWidth: 1,
     borderColor: '#FED7AA',
@@ -973,12 +991,39 @@ const styles = StyleSheet.create({
   },
   dropdownTriggerTextWrap: {
     flex: 1,
+    flexShrink: 1,
     gap: 2,
+  },
+  dropdownTriggerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 0,
+  },
+  dropdownItemRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+  },
+  sessionKelasChip: {
+    backgroundColor: '#F1F5F9',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  sessionKelasText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
   },
   dropdownTriggerTitle: {
     fontSize: 13.5,
     fontWeight: '600',
     color: '#0F172A',
+    lineHeight: 19,
   },
   dropdownTriggerSub: {
     fontSize: 11.5,

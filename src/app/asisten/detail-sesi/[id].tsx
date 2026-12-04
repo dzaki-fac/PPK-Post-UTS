@@ -466,14 +466,14 @@ export default function DetailSesiAsprakScreen() {
           <View style={styles.card}>
             {/* Kartu informasi utama sesi praktikum, jadwal, ruang, dan progres kehadiran */}
             <View style={styles.cardHeader}>
-              {/* Bagian atas kartu berisi nama praktikum, chip kelas, dan lencana status */}
-              <View style={styles.cardTitleWrap}>
-                <Text style={styles.praktikumTitle}>{sesi.praktikum}</Text>
+              {/* Bagian atas kartu berisi nama praktikum di kiri, chip kelas dan lencana status di kanan */}
+              <Text style={styles.praktikumTitle}>{sesi.praktikum}</Text>
+              <View style={styles.headerBadges}>
                 <View style={styles.kelasChip}>
                   <Text style={styles.kelasChipText}>{sesi.kelas}</Text>
                 </View>
+                <StatusBadge status={sesi.status} />
               </View>
-              <StatusBadge status={sesi.status} />
             </View>
 
             {sesi.materi ? (
@@ -784,20 +784,22 @@ const styles = StyleSheet.create({
   cardHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     gap: 10,
-    flexWrap: 'wrap',
   },
-  cardTitleWrap: {
+  headerBadges: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    flex: 1,
+    gap: 6,
+    flexShrink: 0,
   },
   praktikumTitle: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 17,
     fontWeight: '800',
     color: '#0F172A',
+    lineHeight: 23,
   },
   kelasChip: {
     backgroundColor: '#F0FDFA',
@@ -841,7 +843,9 @@ const styles = StyleSheet.create({
   },
   gridItem: {
     minWidth: 140,
-    flex: 1,
+    flexBasis: '45%',
+    flexGrow: 1,
+    flexShrink: 0,
     gap: 2,
   },
   gridLabel: {

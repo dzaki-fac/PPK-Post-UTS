@@ -14,6 +14,7 @@ import {
 import { LabStatusCard } from '@/components/dashboard/lab-status-card';
 import { PeriodFilterBar } from '@/components/dashboard/period-filter-bar';
 import { EmptyState } from '@/components/empty-state';
+import { MetricsGrid } from '@/components/metrics-grid';
 import { PaginationControls } from '@/components/pagination-controls';
 import { StatusBadge } from '@/components/status-badge';
 import { Colors } from '@/constants/theme';
@@ -102,40 +103,40 @@ export default function AslabDashboardScreen() {
         {/* Header Judul — diselaraskan dengan header utama Praktikan & Asprak */}
         <Text style={styles.screenTitle}>Dasbor Laboratorium</Text>
 
-        {/* 4 Kartu Metrik Ringkasan */}
-        <View style={styles.metricsGrid}>
-          <View style={styles.metricCard}>
-            <Text style={[styles.metricVal, { color: Colors.aslabPrimary }]}>
-              {snapshot.metrics.totalLabs}
-            </Text>
-            <Text style={styles.metricLbl}>Total Laboratorium</Text>
-            <Text style={styles.metricDesc}>Lab aktif terkelola</Text>
-          </View>
-
-          <View style={styles.metricCard}>
-            <Text style={[styles.metricVal, { color: '#0F172A' }]}>
-              {snapshot.metrics.totalPraktikan}
-            </Text>
-            <Text style={styles.metricLbl}>Total Praktikan</Text>
-            <Text style={styles.metricDesc}>Terdaftar di lab</Text>
-          </View>
-
-          <View style={styles.metricCard}>
-            <Text style={[styles.metricVal, { color: '#0D9488' }]}>
-              {snapshot.metrics.totalAsprak}
-            </Text>
-            <Text style={styles.metricLbl}>Total Asprak</Text>
-            <Text style={styles.metricDesc}>Pengampu sesi aktif</Text>
-          </View>
-
-          <View style={styles.metricCard}>
-            <Text style={[styles.metricVal, { color: '#16A34A' }]}>
-              {snapshot.metrics.ongoingSessionsCount}
-            </Text>
-            <Text style={styles.metricLbl}>Sesi Berlangsung</Text>
-            <Text style={styles.metricDesc}>Presensi sedang dibuka</Text>
-          </View>
-        </View>
+        {/* 4 Kartu Metrik Ringkasan — memakai MetricsGrid aman lintas platform */}
+        <MetricsGrid
+          accentColor={Colors.aslabPrimary}
+          items={[
+            {
+              key: 'labs',
+              label: 'Total Laboratorium',
+              value: snapshot.metrics.totalLabs,
+              tone: 'primary',
+              hint: 'Lab aktif terkelola',
+            },
+            {
+              key: 'praktikan',
+              label: 'Total Praktikan',
+              value: snapshot.metrics.totalPraktikan,
+              tone: 'default',
+              hint: 'Terdaftar di lab',
+            },
+            {
+              key: 'asprak',
+              label: 'Total Asprak',
+              value: snapshot.metrics.totalAsprak,
+              tone: 'info',
+              hint: 'Pengampu sesi aktif',
+            },
+            {
+              key: 'ongoing',
+              label: 'Sesi Berlangsung',
+              value: snapshot.metrics.ongoingSessionsCount,
+              tone: 'success',
+              hint: 'Presensi sedang dibuka',
+            },
+          ]}
+        />
 
         {/* Pintasan Peta Lab — seragam dengan Praktikan & Asprak */}
         <Pressable
@@ -294,19 +295,20 @@ export default function AslabDashboardScreen() {
                       {ongoingPagination.paginatedItems.map((sesi) => (
                         <View key={sesi.id} style={styles.compactCard}>
                           <View style={styles.compactTopRow}>
-                            <Text style={styles.compactTitle} numberOfLines={1}>
-                              {sesi.praktikum} • {sesi.kelas}
-                            </Text>
-                            <StatusBadge status={sesi.status} size="small" />
+                            <Text style={styles.compactTitle}>{sesi.praktikum}</Text>
+                            <View style={styles.compactBadges}>
+                              <View style={styles.kelasChip}>
+                                <Text style={styles.kelasChipText}>{sesi.kelas}</Text>
+                              </View>
+                              <StatusBadge status={sesi.status} size="small" />
+                            </View>
                           </View>
                           <Text style={styles.compactMeta}>
                             {sesi.ruang} • {sesi.tanggal} • {sesi.waktuMulai} - {sesi.waktuSelesai}{' '}
                             WIB
                           </Text>
                           {sesi.materi ? (
-                            <Text style={styles.compactSub} numberOfLines={1}>
-                              {sesi.materi}
-                            </Text>
+                            <Text style={styles.compactSub}>{sesi.materi}</Text>
                           ) : null}
                         </View>
                       ))}
@@ -338,19 +340,20 @@ export default function AslabDashboardScreen() {
                       {upcomingPagination.paginatedItems.map((sesi) => (
                         <View key={sesi.id} style={styles.compactCard}>
                           <View style={styles.compactTopRow}>
-                            <Text style={styles.compactTitle} numberOfLines={1}>
-                              {sesi.praktikum} • {sesi.kelas}
-                            </Text>
-                            <StatusBadge status={sesi.status} size="small" />
+                            <Text style={styles.compactTitle}>{sesi.praktikum}</Text>
+                            <View style={styles.compactBadges}>
+                              <View style={styles.kelasChip}>
+                                <Text style={styles.kelasChipText}>{sesi.kelas}</Text>
+                              </View>
+                              <StatusBadge status={sesi.status} size="small" />
+                            </View>
                           </View>
                           <Text style={styles.compactMeta}>
                             {sesi.ruang} • {sesi.tanggal} • {sesi.waktuMulai} - {sesi.waktuSelesai}{' '}
                             WIB
                           </Text>
                           {sesi.materi ? (
-                            <Text style={styles.compactSub} numberOfLines={1}>
-                              {sesi.materi}
-                            </Text>
+                            <Text style={styles.compactSub}>{sesi.materi}</Text>
                           ) : null}
                         </View>
                       ))}
@@ -391,10 +394,13 @@ export default function AslabDashboardScreen() {
                       {historyPagination.paginatedItems.map((hist) => (
                         <View key={hist.session.id} style={styles.compactCard}>
                           <View style={styles.compactTopRow}>
-                            <Text style={styles.compactTitle} numberOfLines={1}>
-                              {hist.session.praktikum} • {hist.session.kelas}
-                            </Text>
-                            <StatusBadge status="ditutup" size="small" />
+                            <Text style={styles.compactTitle}>{hist.session.praktikum}</Text>
+                            <View style={styles.compactBadges}>
+                              <View style={styles.kelasChip}>
+                                <Text style={styles.kelasChipText}>{hist.session.kelas}</Text>
+                              </View>
+                              <StatusBadge status="ditutup" size="small" />
+                            </View>
                           </View>
                           <Text style={styles.compactMeta}>
                             {hist.labName} • {hist.session.tanggal} • {hist.session.waktuMulai} -{' '}
@@ -838,15 +844,36 @@ const styles = StyleSheet.create({
   },
   compactTopRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: 8,
+  },
+  compactBadges: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
+  },
+  kelasChip: {
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 6,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+  },
+  kelasChipText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
   },
   compactTitle: {
     fontSize: 14,
     fontWeight: '800',
     color: '#0F172A',
     flex: 1,
+    flexShrink: 1,
+    lineHeight: 20,
   },
   compactMeta: {
     fontSize: 12,
@@ -879,8 +906,10 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   financeCard: {
-    flex: 1,
-    minWidth: 160,
+    flexBasis: '47%',
+    flexGrow: 1,
+    flexShrink: 0,
+    minWidth: 150,
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,

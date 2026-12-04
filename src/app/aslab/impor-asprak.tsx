@@ -581,6 +581,6 @@ const styles = StyleSheet.create({
   },
   inputMissing: { borderColor: '#F59E0B', backgroundColor: '#FFFBEB' },
   rowTwo: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  flexOne: { flex: 1, minWidth: 140 },
+  flexOne: { flexBasis: '46%', flexGrow: 1, flexShrink: 0, minWidth: 140 },
   pressed: { opacity: 0.85 },
 });

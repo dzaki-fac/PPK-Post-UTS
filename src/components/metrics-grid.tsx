@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Colors } from '@/constants/theme';
 
@@ -26,48 +26,66 @@ const TONE_COLOR: Record<NonNullable<MetricGridItem['tone']>, string> = {
 };
 
 /**
- * Strip metrik 4-kolom responsif (1 baris pada layar lebar, 2x2 pada layar sempit) sesuai DESIGN.md.
+ * Grid metrik responsif dengan baris eksplisit (4 kolom di layar lebar, 2 kolom per baris di mobile).
+ * Menghindari kombinasi flex: 1 + flexWrap: 'wrap' yang dapat menyebabkan overlap tinggi di Yoga Android.
  */
 export function MetricsGrid({ items, accentColor = Colors.aslabAccent }: MetricsGridProps) {
+  const { width } = useWindowDimensions();
+  const isWide = width >= 680;
+
+  const rows: MetricGridItem[][] = [];
+  if (isWide) {
+    rows.push(items);
+  } else {
+    for (let i = 0; i < items.length; i += 2) {
+      rows.push(items.slice(i, i + 2));
+    }
+  }
+
   return (
     <View style={styles.container}>
-      {items.map((item) => {
-        const valueColor =
-          item.tone === 'primary'
-            ? accentColor
-            : TONE_COLOR[item.tone ?? 'default'];
+      {rows.map((row, rowIndex) => (
+        <View key={`row-${rowIndex}`} style={styles.row}>
+          {row.map((item) => {
+            const valueColor =
+              item.tone === 'primary'
+                ? accentColor
+                : TONE_COLOR[item.tone ?? 'default'];
 
-        return (
-          <View key={item.key} style={styles.card}>
-            <Text style={[styles.value, { color: valueColor }]} numberOfLines={1}>
-              {item.value}
-            </Text>
-            <Text style={styles.label} numberOfLines={1}>
-              {item.label}
-            </Text>
-            {item.hint ? (
-              <Text style={styles.hint} numberOfLines={1}>
-                {item.hint}
-              </Text>
-            ) : null}
-          </View>
-        );
-      })}
+            return (
+              <View key={item.key} style={styles.card}>
+                <Text style={[styles.value, { color: valueColor }]} numberOfLines={1}>
+                  {item.value}
+                </Text>
+                <Text style={styles.label} numberOfLines={1}>
+                  {item.label}
+                </Text>
+                {item.hint ? (
+                  <Text style={styles.hint} numberOfLines={1}>
+                    {item.hint}
+                  </Text>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
     gap: 12,
     marginTop: 4,
     marginBottom: 14,
   },
+  row: {
+    flexDirection: 'row',
+    gap: 12,
+  },
   card: {
     flex: 1,
-    minWidth: 140,
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,

@@ -226,13 +226,13 @@ export default function PraktikanDetailSesiScreen() {
           <View style={styles.card}>
             {/* Kartu informasi utama sesi: nama praktikum, kelas, status, materi, dan jadwal */}
           <View style={styles.cardHeader}>
-            <View style={styles.cardTitleWrap}>
-              <Text style={styles.praktikumTitle}>{sesi.praktikum}</Text>
+            <Text style={styles.praktikumTitle}>{sesi.praktikum}</Text>
+            <View style={styles.headerBadges}>
               <View style={styles.kelasChip}>
                 <Text style={styles.kelasChipText}>{sesi.kelas}</Text>
               </View>
+              <StatusBadge status={sesi.status} />
             </View>
-            <StatusBadge status={sesi.status} />
           </View>
 
           {sesi.materi ? (
@@ -703,19 +703,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    gap: 12,
+    gap: 10,
   },
-  cardTitleWrap: {
-    flex: 1,
+  headerBadges: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
+    flexShrink: 0,
   },
   praktikumTitle: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 18,
     fontWeight: '800',
     color: '#0F172A',
+    lineHeight: 24,
   },
   kelasChip: {
     backgroundColor: '#F1F5F9',

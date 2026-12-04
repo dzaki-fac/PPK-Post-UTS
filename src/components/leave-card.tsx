@@ -51,44 +51,48 @@ export function LeaveCard({
 
   return (
     <View style={styles.card}>
-      {/* 1. Header: Avatar + Student Meta + Status */}
+      {/* 1. Header: Avatar + Student Meta + Class & Status on Right */}
       <View style={styles.headerRow}>
         <View style={styles.studentInfoWrap}>
           <View style={styles.avatar}>
             <Text style={styles.avatarText}>{avatarInitial}</Text>
           </View>
           <View style={styles.nameWrap}>
-            <View style={styles.nameClassRow}>
-              <Text style={styles.studentName} numberOfLines={1}>
-                {request.studentName}
-              </Text>
-              <View style={styles.classChip}>
-                <Text style={styles.classText}>{request.studentClass}</Text>
-              </View>
-            </View>
+            <Text style={styles.studentName}>{request.studentName}</Text>
             <Text style={styles.studentNim}>NIM: {request.studentNim}</Text>
           </View>
         </View>
 
-        {/* Status Badge */}
-        <View
-          style={[
-            styles.statusPill,
-            isPending && styles.statusPillPending,
-            isApproved && styles.statusPillApproved,
-            isRejected && styles.statusPillRejected,
-          ]}>
-          <Text
+        {/* Class & Status Badges */}
+        <View style={styles.headerBadges}>
+          {request.studentClass ? (
+            <View style={styles.classChip}>
+              <Text style={styles.classText}>
+                {request.studentClass.toLowerCase().startsWith('kelas')
+                  ? request.studentClass
+                  : `Kelas ${request.studentClass}`}
+              </Text>
+            </View>
+          ) : null}
+          <View
             style={[
-              styles.statusText,
-              isPending && { color: '#B45309' },
-              isApproved && { color: '#15803D' },
-              isRejected && { color: '#B91C1C' },
+              styles.statusPill,
+              isPending && styles.statusPillPending,
+              isApproved && styles.statusPillApproved,
+              isRejected && styles.statusPillRejected,
             ]}>
-            {isPending && 'Menunggu Verifikasi'}
-            {isApproved && 'Izin Disetujui'}
-            {isRejected && 'Izin Ditolak'}
-          </Text>
+            <Text
+              style={[
+                styles.statusText,
+                isPending && { color: '#B45309' },
+                isApproved && { color: '#15803D' },
+                isRejected && { color: '#B91C1C' },
+              ]}>
+              {isPending && 'Menunggu Verifikasi'}
+              {isApproved && 'Izin Disetujui'}
+              {isRejected && 'Izin Ditolak'}
+            </Text>
+          </View>
         </View>
       </View>
 
@@ -236,14 +240,19 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'flex-start',
     gap: 10,
-    flexWrap: 'wrap',
   },
   studentInfoWrap: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
     flex: 1,
-    minWidth: 140,
+    flexShrink: 1,
+  },
+  headerBadges: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
   },
   avatar: {
     width: 42,
@@ -260,13 +269,8 @@ const styles = StyleSheet.create({
   },
   nameWrap: {
     flex: 1,
+    flexShrink: 1,
     gap: 2,
-  },
-  nameClassRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    flexWrap: 'wrap',
   },
   studentName: {
     fontSize: 15,

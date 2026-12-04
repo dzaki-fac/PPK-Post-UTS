@@ -360,10 +360,12 @@ export default function RekapAsistenScreen() {
           <View style={styles.cardHeaderTop}>
             <Text style={styles.praktikumTitle}>{item.sesi.praktikum}</Text>
             <View style={styles.headerBadges}>
+              <View>
+                <StatusBadge status={item.sesi.status} size="small" />
+              </View>
               <View style={styles.kelasChip}>
                 <Text style={styles.kelasText}>{item.sesi.kelas}</Text>
               </View>
-              <StatusBadge status={item.sesi.status} size="small" />
             </View>
           </View>
 
@@ -788,9 +790,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   headerBadges: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: 4,
     flexShrink: 0,
   },
   praktikumTitle: {

@@ -12,7 +12,7 @@ Untuk mempermudah pemahaman arsitektur dan kolaborasi pengembang, dokumentasi pr
 
 | Berkas | Fokus Utama | Tautan |
 |---|---|:---:|
-| **`DESIGN.md`** | **Single Source of Truth Desain:** Token warna resmi 3 peran (`#EA580C`, `#0D9488`, `#4F46E5`), navbar 2 baris responsif, ukuran seragam pill `← Kembali ...`, kontrol peta rapi, serta larangan emoji & titik bulat status dekoratif (*anti-slop*). | [Baca DESIGN.md](./DESIGN.md) |
+| **`DESIGN.md`** | **Single Source of Truth Desain:** Token warna resmi 3 peran (`#EA580C`, `#0D9488`, `#1E4E79`), navbar 2 baris responsif, ukuran seragam pill `← Kembali ...`, kontrol peta rapi, sinkronisasi gaya dashboard lintas peran, serta larangan emoji & titik bulat status dekoratif (*anti-slop*). | [Baca DESIGN.md](./DESIGN.md) |
 | **`SRS.md`** | **Spesifikasi Kebutuhan Sprint 1:** Antarmuka, tata letak Flexbox, navigasi Expo Router, simulasi alur asisten & praktikan, state runtime in-memory, dan pembagian tugas 2 programmer. | [Baca SRS.md](./SRS.md) |
 | **`SRS2.md`** | **Spesifikasi Kebutuhan Sprint 2:** Integrasi Firebase Authentication multi-metode, Cloud Firestore real-time, modul pengajuan izin, klasifikasi AI Model EDOM, dan pembagian tugas 2 programmer. | [Baca SRS2.md](./SRS2.md) |
 | **`SRS3.md`** | **Spesifikasi Kebutuhan Sprint 3:** Validasi lokasi presensi (*geofencing*) & QR Code, pengelolaan koordinat lab, peta laboratorium interaktif + live tracking & rute, push notification berbasis peristiwa, serta ketahanan perangkat. | [Baca SRS3.md](./SRS3.md) |
@@ -59,8 +59,8 @@ Aplikasi dirancang secara adaptif dari perspektif peran pengguna:
 * **Ketahanan Izin & Kondisi Perangkat (`src/hooks/use-device-resilience.ts`, `src/components/device-status-banner.tsx`):** Penanganan terpadu saat izin lokasi/notifikasi ditolak, layanan GPS nonaktif, lokasi belum tersedia, atau perangkat offline (`@react-native-community/netinfo`), lengkap dengan tombol pintasan buka pengaturan perangkat.
 
 ### D. Manajemen Lab Aslab, Dashboard, Denda & Midtrans Sandbox (Sprint 4 — Selesai & Terintegrasi)
-* **Manajemen Laboratorium oleh Aslab (`feature/sprint4-aslab-lab-management`):** Peran baru `aslab`, tiga alur *bulk/single insert* terpisah (laboratorium per mata kuliah, praktikan ke lab, asprak ke lab) dengan template `.csv`/`.xlsx` dan daftar tinjauan scroll fleksibel (*accept/deny/edit/isi kosong*), pemindahan anggota antar lab tanpa memindahkan jadwal, serta pengaturan radius & batas keterlambatan (*grace period*).
-* **Dashboard Lab & Sesi Asprak (`feature/sprint4-dashboard-asprak-session`):** Dashboard keberlangsungan laboratorium dengan filter Hari/Minggu/Bulan dari Firestore, pengelolaan jadwal oleh Aslab, portal Asprak terfokus pada lab yang diampu (`lab_members`), pencatatan izin sebagai *excused absence* (bebas denda), dan finalisasi UI lintas peran.
+* **Manajemen Laboratorium & Multi-Mata Kuliah oleh Aslab (`feature/sprint4-aslab-lab-management`):** Peran `aslab`, pembuatan & pemilihan **mata kuliah baru selain PPK** langsung dari Manajemen Lab, form Tambah Lab, maupun Impor Lab (`src/components/create-course-modal.tsx`, `src/services/course-service.ts`), tiga alur *bulk/single insert* terpisah (laboratorium per mata kuliah, praktikan ke lab, asprak ke lab) dengan template `.csv`/`.xlsx` yang menjaga keutuhan **NIM 14 digit**, mendukung direktif CSV (`sep=`, komentar `#`, delimiter `;`) & alias header, serta mendukung kolom `password` dan `kelas` untuk aktivasi akun login langsung maupun penautan login pertama.
+* **Dashboard Lab & Sinkronisasi UI Lintas Peran (`feature/sprint4-dashboard-asprak-session`):** Dashboard Aslab dengan filter periode Hari/Minggu/Bulan dan filter bagian (`Status Lab`, `Jadwal`, `Riwayat`, `Keuangan`), disinkronkan secara visual dengan dashboard **Praktikan** dan **Asprak** (kartu metrik putih seragam, pintasan `Peta Lab`, filter chip konsisten, dan palet warna riwayat kegiatan yang lebih kalem). Pengelolaan jadwal oleh Aslab, portal Asprak terfokus pada lab yang diampu (`lab_members`), serta pencatatan izin bebas denda.
 * **Keterlambatan, Denda & Midtrans Sandbox (`feature/sprint4-midtrans-fines-payment`):** Perhitungan keterlambatan berbasis *grace period*, penerbitan satu tagihan nominal tetap per kejadian (`fines/{attendanceId}`), integrasi pembayaran **Midtrans Sandbox** melalui backend tepercaya + verifikasi webhook (tanpa menyimpan *secret key* di aplikasi), dukungan **ganti metode pembayaran** (`forceNew` membatalkan transaksi `pending` lama dan menerbitkan Snap baru), notifikasi tagihan/pembayaran via FCM & Expo Push, serta riwayat pembayaran persisten.
 
 ---
@@ -98,7 +98,7 @@ PPK-Post-UTS/
 │   └── src/
 │       ├── attachments.ts            # Upload & baca berkas lampiran izin (chunked Firestore hingga 2,5 MB)
 │       ├── config.ts                 # Inisialisasi Admin SDK & env Midtrans Sandbox
-│       ├── index.ts                  # Server Express (/health, /api/attendances/*, /api/leaves/attachments, /api/notifications/dispatch, /api/payments/*)
+│       ├── index.ts                  # Server Express (/health, /api/attendances/*, /api/leaves/attachments, /api/notifications/dispatch, /api/payments/*, /api/admin/delete-user)
 │       ├── lateness.ts               # Evaluasi keterlambatan server & penerbitan fines/{attendanceId}
 │       ├── midtrans.ts               # Klien Snap API, Status API, Cancel API & verifikasi SHA-512
 │       ├── notify.ts                 # Dispatcher FCM + Expo Push API & log /notifications
@@ -118,17 +118,17 @@ PPK-Post-UTS/
     │   ├── register.tsx              # Layar Daftar Baru (Praktikan / Asprak Lab)
     │   ├── notifikasi.tsx            # Pusat Notifikasi in-app real-time (/notifications)
     │   ├── test-ai.tsx               # Layar uji coba klasifikasi AI EDOM
-    │   ├── aslab/                    # Portal Asisten Laboratorium (Aksen Indigo #4F46E5)
+    │   ├── aslab/                    # Portal Asisten Laboratorium (Aksen Biru Slate #1E4E79)
     │   │   ├── _layout.tsx           # Tab navigator Aslab (5 tab utama + 5 rute tersembunyi)
-    │   │   ├── dashboard.tsx         # Dashboard keberlangsungan lab, filter periode & keuangan
+    │   │   ├── dashboard.tsx         # Dashboard keberlangsungan lab, filter periode/bagian & keuangan
     │   │   ├── jadwal.tsx            # CRUD jadwal sesi lab dengan startAt & labId wajib
-    │   │   ├── laboratorium.tsx      # Manajemen lab per mata kuliah (radius, grace period, denda)
-    │   │   ├── anggota.tsx           # Daftar anggota per lab (Praktikan & Asprak)
-    │   │   ├── impor-lab.tsx         # Bulk/single insert laboratorium + Generator Cepat & template
-    │   │   ├── impor-praktikan.tsx   # Bulk/single insert praktikan ke lab + deteksi konflik NIM
-    │   │   ├── impor-asprak.tsx      # Bulk/single insert asprak ke lab + template
+    │   │   ├── laboratorium.tsx      # Manajemen lab & tambah mata kuliah selain PPK
+    │   │   ├── anggota.tsx           # Daftar anggota per lab (Praktikan & Asprak) + provisioning login
+    │   │   ├── impor-lab.tsx         # Bulk/single insert laboratorium + Generator Cepat & tambah mata kuliah
+    │   │   ├── impor-praktikan.tsx   # Bulk/single insert praktikan (.csv/.xlsx) + NIM 14 digit, kelas & password
+    │   │   ├── impor-asprak.tsx      # Bulk/single insert asprak (.csv/.xlsx) + NIM 14 digit, kelas & password
     │   │   ├── pindah-anggota.tsx    # Pemindahan praktikan/asprak antar lab (tanpa pindah jadwal)
-    │   │   ├── peta-lab.tsx          # Peta laboratorium interaktif aksen Indigo
+    │   │   ├── peta-lab.tsx          # Peta laboratorium interaktif aksen Biru Slate
     │   │   └── notifikasi.tsx        # Shortcut Pusat Notifikasi di portal Aslab
     │   ├── asisten/                  # Portal Asprak (legacy path, aksen Teal #0D9488)
     │   │   ├── _layout.tsx           # Tab navigator Asprak terfokus (lokasi-lab disembunyikan)
@@ -155,6 +155,7 @@ PPK-Post-UTS/
     │   ├── ai-category-badge.tsx     # Badge rekomendasi AI (Kategori & Tingkat Keyakinan)
     │   ├── attendance-roster.tsx     # Roster presensi Hadir/Terlambat/Izin/Belum Hadir & entri manual
     │   ├── confirmation-modal.tsx    # Dialog modal konfirmasi aksi & feedback
+    │   ├── create-course-modal.tsx   # Dialog modal tambah mata kuliah baru selain PPK
     │   ├── dashboard/                # Kartu status lab & filter periode Hari/Minggu/Bulan
     │   ├── device-status-banner.tsx  # Banner kondisi perangkat (izin, GPS, notifikasi, jaringan)
     │   ├── empty-state.tsx           # Tampilan terstruktur saat data kosong
@@ -176,7 +177,7 @@ PPK-Post-UTS/
     │   └── tab-icons.tsx             # Komponen ikon vektor murni untuk bottom navigation bar
     ├── constants/
     │   ├── praktikum-config.ts       # Default radius (50m), grace (15m), denda (Rp 10.000), WIB
-    │   └── theme.ts                  # Token tema 3 peran (termasuk Aslab Indigo #4F46E5)
+    │   └── theme.ts                  # Token tema 3 peran (Praktikan #EA580C, Asprak #0D9488, Aslab #1E4E79)
     ├── context/
     │   ├── auth-context.tsx          # Manajemen sesi Firebase Auth, 3 peran & member linking
     │   └── praktikum-context.tsx     # State runtime fallback & cache sesi
@@ -220,6 +221,7 @@ PPK-Post-UTS/
         ├── pagination.ts             # Helper batas halaman & nomor halaman ringkas (10 item/hal.)
         ├── qr-payload.ts             # Pembentuk & parser payload QR Code presensi sesi
         ├── role.ts                   # Normalisasi 3 peran (normalizeRole, getHomeRouteByRole)
+        ├── spreadsheet-parser.ts     # Parser murni CSV/XLSX (penjagaan NIM 14 digit, BOM, sep=, komentar #)
         └── wib.ts                    # Parsing & pemformatan waktu WIB + rentang periode dashboard
 ```
 
@@ -287,12 +289,11 @@ npx eas-cli@latest build -p android --profile preview
 ```
 
 #### Tautan Build APK Terbaru (`bedoprabo` — Rilis Preview):
-- **Build ID Terbaru (2 Des 2026 — `bb00b25`):** [expo.dev/@bedoprabo/ppk-post-uts/builds/e0a9b9b1-a209-45b9-9217-34b295628c0b](https://expo.dev/accounts/bedoprabo/projects/ppk-post-uts/builds/e0a9b9b1-a209-45b9-9217-34b295628c0b)
-- **Tautan Unduhan APK Terbaru:** [Download LabPortal (UsBadw5f... .apk)](https://expo.dev/artifacts/eas/UsBadw5fctthOc6E0z50trUW0aSi2fx4yILLS_TJ5-0.apk)
-- **Build ID Sebelumnya (2 Des 2026 — `c88e158`):** [expo.dev/@bedoprabo/ppk-post-uts/builds/6b617fb9-221e-4762-bc02-e204e2d78c63](https://expo.dev/accounts/bedoprabo/projects/ppk-post-uts/builds/6b617fb9-221e-4762-bc02-e204e2d78c63)
-- **Tautan Unduhan APK Sebelumnya:** [Download LabPortal (-0Smh3vZ... .apk)](https://expo.dev/artifacts/eas/-0Smh3vZopRyKXT_YbgOiMWaX1smDz_ErCE-2htduXk.apk)
-- **Build ID Sebelumnya (27 Nov 2026):** [expo.dev/@bedoprabo/ppk-post-uts/builds/8a6f27b5-6e08-4d37-8b4a-4aebee8b55b8](https://expo.dev/accounts/bedoprabo/projects/ppk-post-uts/builds/8a6f27b5-6e08-4d37-8b4a-4aebee8b55b8)
-- **Tautan Unduhan APK Sebelumnya:** [Download LabPortal (WsBfzNrN... .apk)](https://expo.dev/artifacts/eas/WsBfzNrN2-6QYbgICUkDSD62xQ3YFthpyb2q4OThB0A.apk)
+- **Build ID Terbaru (3 Des 2026 — `f329b28`):** [expo.dev/@bedoprabo/ppk-post-uts/builds/97361882-6877-4d50-b7e0-0d48ca67ea24](https://expo.dev/accounts/bedoprabo/projects/ppk-post-uts/builds/97361882-6877-4d50-b7e0-0d48ca67ea24)
+- **Tautan Unduhan APK Terbaru:** [Download LabPortal (OYyGJCIB... .apk)](https://expo.dev/artifacts/eas/OYyGJCIB8Fr7Sw7YganFUo8UOc239iVsyqfa-7vUXXk.apk)
+- **Build ID Sebelumnya (3 Des 2026 — `ee0b3cc`):** [expo.dev/@bedoprabo/ppk-post-uts/builds/7fa8969f-4477-4eee-9660-42625d2cb1c7](https://expo.dev/accounts/bedoprabo/projects/ppk-post-uts/builds/7fa8969f-4477-4eee-9660-42625d2cb1c7)
+- **Tautan Unduhan APK Sebelumnya:** [Download LabPortal (IDD61d_z... .apk)](https://expo.dev/artifacts/eas/IDD61d_zEydpoGzftGxR3CH5N8BxlABPFAuZs0buWPA.apk)
+- **Build ID Sebelumnya (2 Des 2026 — `bb00b25`):** [expo.dev/@bedoprabo/ppk-post-uts/builds/e0a9b9b1-a209-45b9-9217-34b295628c0b](https://expo.dev/accounts/bedoprabo/projects/ppk-post-uts/builds/e0a9b9b1-a209-45b9-9217-34b295628c0b)
 
 > [!TIP]
 > **Registrasi SHA-1 Fingerprint untuk Google Sign-In:**  
@@ -308,7 +309,7 @@ npx eas-cli@latest build -p android --profile preview
 Seluruh basis kode diverifikasi secara rutin dan wajib mempertahankan standar kualitas:
 
 ```bash
-# 1. Unit test inti aplikasi (tests/core.test.ts)
+# 1. Unit test inti aplikasi (7 test frontend + 3 test backend functions)
 npm test
 
 # 2. Pemeriksaan tipe data statis TypeScript (Harus 0 error)

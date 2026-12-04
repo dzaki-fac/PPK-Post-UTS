@@ -117,7 +117,7 @@ export function AttendanceRoster({
         <Text style={styles.sectionHeader}>Daftar Kehadiran Mahasiswa</Text>
         <Text style={styles.rosterSubtitle}>
           {kelasLabel} • {counts.hadir} hadir • {counts.terlambat} terlambat •{' '}
-          {counts.izin} izin (excused) dari {counts.total} praktikan
+          {counts.izin} izin dari {counts.total} praktikan
         </Text>
       </View>
 

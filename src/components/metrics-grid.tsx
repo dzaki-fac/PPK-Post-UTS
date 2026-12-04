@@ -37,19 +37,8 @@ export function MetricsGrid({ items, accentColor = Colors.aslabAccent }: Metrics
             ? accentColor
             : TONE_COLOR[item.tone ?? 'default'];
 
-        const surfaceStyle =
-          item.tone === 'success'
-            ? styles.cardSuccess
-            : item.tone === 'warning'
-            ? styles.cardWarning
-            : item.tone === 'danger'
-            ? styles.cardDanger
-            : item.tone === 'info'
-            ? styles.cardInfo
-            : undefined;
-
         return (
-          <View key={item.key} style={[styles.card, surfaceStyle]}>
+          <View key={item.key} style={styles.card}>
             <Text style={[styles.value, { color: valueColor }]} numberOfLines={1}>
               {item.value}
             </Text>
@@ -72,41 +61,26 @@ const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 12,
+    marginTop: 4,
     marginBottom: 14,
   },
   card: {
     flex: 1,
-    minWidth: 135,
+    minWidth: 140,
     backgroundColor: '#FFFFFF',
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     padding: 14,
-    gap: 2,
+    gap: 3,
     alignItems: 'flex-start',
     justifyContent: 'center',
   },
-  cardSuccess: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#BBF7D0',
-  },
-  cardWarning: {
-    backgroundColor: '#FFFBEB',
-    borderColor: '#FDE68A',
-  },
-  cardDanger: {
-    backgroundColor: '#FEF2F2',
-    borderColor: '#FECACA',
-  },
-  cardInfo: {
-    backgroundColor: '#F0FDFA',
-    borderColor: '#CCFBF1',
-  },
   value: {
-    fontSize: 22,
-    fontWeight: '800',
-    letterSpacing: -0.3,
+    fontSize: 24,
+    fontWeight: '900',
+    letterSpacing: -0.5,
   },
   label: {
     fontSize: 12,

@@ -307,20 +307,15 @@ export default function JadwalAsprakScreen() {
           onPress={() => router.push('/asisten/moderasi-izin')}
           style={({ pressed }) => [styles.pendingLeaveBanner, pressed && styles.chipPressed]}>
           {/* Banner notifikasi pengajuan izin menunggu yang dapat ditekan untuk moderasi */}
-          <View style={styles.pendingLeaveBadge}>
-            <Text style={styles.pendingLeaveBadgeText}>MODERASI IZIN ({pendingLeaves})</Text>
-          </View>
           <View style={styles.pendingLeaveContent}>
             <Text style={styles.pendingLeaveTitle}>
-              Terdapat {pendingLeaves} pengajuan izin praktikan menunggu keputusan Anda
+              {pendingLeaves} Pengajuan Izin Menunggu Verifikasi
             </Text>
             <Text style={styles.pendingLeaveSubtitle}>
-              Izin yang disetujui dicatat sebagai tidak hadir dengan izin dan bebas denda.
+              Ketuk untuk meninjau dan menetapkan persetujuan izin.
             </Text>
           </View>
-          <View style={styles.pendingLeaveActionBtn}>
-            <Text style={styles.pendingLeaveActionText}>Tinjau</Text>
-          </View>
+          <Text style={styles.pendingLeaveActionText}>Tinjau</Text>
         </Pressable>
       ) : null}
 
@@ -574,8 +569,8 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
     paddingHorizontal: Platform.OS === 'web' ? 20 : 14,
-    paddingTop: 18,
-    paddingBottom: Platform.OS === 'web' ? 100 : 32,
+    paddingTop: 20,
+    paddingBottom: 90,
   },
   header: {
     gap: 14,
@@ -645,17 +640,18 @@ const styles = StyleSheet.create({
   metricsGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 10,
+    gap: 12,
+    marginTop: 4,
   },
   metricCard: {
     flex: 1,
-    minWidth: 135,
+    minWidth: 140,
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     padding: 14,
-    gap: 2,
+    gap: 3,
   },
   metricCardDibuka: {
     backgroundColor: '#FFFFFF',
@@ -670,9 +666,10 @@ const styles = StyleSheet.create({
     borderColor: '#E2E8F0',
   },
   metricVal: {
-    fontSize: 22,
-    fontWeight: '700',
+    fontSize: 24,
+    fontWeight: '900',
     color: '#0F172A',
+    letterSpacing: -0.5,
   },
   metricLbl: {
     fontSize: 12,
@@ -684,39 +681,27 @@ const styles = StyleSheet.create({
     color: '#64748B',
   },
   pendingLeaveBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: '#FFFBEB',
     borderWidth: 1,
     borderColor: '#FDE68A',
-    borderRadius: 14,
-    padding: 14,
-    gap: 8,
-  },
-  pendingLeaveBadge: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#FEF3C7',
-    borderRadius: 20,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-  },
-  pendingLeaveBadgeText: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#B45309',
+    borderRadius: 12,
+    padding: 12,
+    gap: 10,
   },
   pendingLeaveContent: {
-    gap: 2,
+    flex: 1,
+    gap: 1,
   },
   pendingLeaveTitle: {
-    fontSize: 13.5,
+    fontSize: 13,
     fontWeight: '800',
     color: '#92400E',
   },
   pendingLeaveSubtitle: {
-    fontSize: 12,
+    fontSize: 11,
     color: '#B45309',
-  },
-  pendingLeaveActionBtn: {
-    alignSelf: 'flex-end',
   },
   pendingLeaveActionText: {
     fontSize: 12,
@@ -726,66 +711,72 @@ const styles = StyleSheet.create({
   mapBanner: {
     backgroundColor: '#FFFFFF',
     borderWidth: 1,
-    borderColor: '#99F6E4',
+    borderColor: '#E2E8F0',
     borderRadius: 14,
     padding: 14,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 12,
   },
   mapBannerLeft: {
     flex: 1,
-    gap: 4,
+    gap: 3,
   },
   mapBannerTagRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
     flexWrap: 'wrap',
   },
   mapBannerTitle: {
-    fontSize: 14,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
     color: '#0F172A',
   },
   mapTag: {
-    backgroundColor: '#F0FDFA',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 20,
+    backgroundColor: '#F1F5F9',
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: 6,
   },
   mapTagText: {
     fontSize: 9.5,
-    fontWeight: '800',
-    color: '#0D9488',
+    fontWeight: '700',
+    color: '#475569',
+    letterSpacing: 0.3,
   },
   mapBannerSub: {
     fontSize: 12,
+    lineHeight: 17,
     color: '#64748B',
   },
   mapBannerBtn: {
-    backgroundColor: '#0D9488',
+    backgroundColor: '#F8FAFC',
+    borderWidth: 1,
+    borderColor: '#CBD5E1',
     borderRadius: 10,
     paddingHorizontal: 12,
-    minHeight: 40,
+    paddingVertical: 8,
+    minHeight: 36,
     justifyContent: 'center',
+    alignItems: 'center',
   },
   mapBannerBtnText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#FFFFFF',
+    color: '#334155',
   },
   filterSection: {
     gap: 8,
   },
   filterTitle: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '700',
-    color: '#475569',
+    color: '#334155',
   },
   filterRow: {
-    gap: 8,
+    gap: 6,
   },
   filterChip: {
     minHeight: 34,
@@ -805,7 +796,7 @@ const styles = StyleSheet.create({
   filterChipText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#334155',
+    color: '#475569',
   },
   filterChipTextActive: {
     color: '#FFFFFF',

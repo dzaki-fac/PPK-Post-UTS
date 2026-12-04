@@ -236,7 +236,7 @@ export default function AslabImporAsprakScreen() {
           })}
         </ScrollView>
 
-        <Text style={styles.helperLabel}>Lab Tujuan Default (jika kolom kode_lab di berkas kosong):</Text>
+        <Text style={styles.helperLabel}>Lab Tujuan Default:</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipRow}>
           {courseLabs.map((lab) => {
             const active = targetLab?.id === lab.id;
@@ -432,8 +432,8 @@ export default function AslabImporAsprakScreen() {
                             height: 40,
                             borderRadius: 9,
                             borderWidth: 1,
-                            borderColor: active ? '#1D4ED8' : '#CBD5E1',
-                            backgroundColor: active ? '#EFF6FF' : '#F8FAFC',
+                            borderColor: active ? Colors.aslabAccent : '#CBD5E1',
+                            backgroundColor: active ? Colors.aslabTint : '#F8FAFC',
                             alignItems: 'center',
                             justifyContent: 'center',
                           }}>
@@ -441,7 +441,7 @@ export default function AslabImporAsprakScreen() {
                             style={{
                               fontSize: 12,
                               fontWeight: '700',
-                              color: active ? '#1D4ED8' : '#475569',
+                              color: active ? Colors.aslabAccent : '#475569',
                             }}>
                             {opt.label}
                           </Text>

@@ -27,30 +27,33 @@ export function PeriodFilterBar({
 }: PeriodFilterBarProps) {
   return (
     <View style={styles.container}>
-      <View style={styles.segmentedRow}>
-        {PERIOD_OPTIONS.map((opt) => {
-          const active = period === opt.key;
-          return (
-            <Pressable
-              key={opt.key}
-              accessibilityRole="button"
-              accessibilityLabel={`Filter periode ${opt.label}`}
-              onPress={() => onSelectPeriod(opt.key)}
-              style={({ pressed }) => [
-                styles.segmentBtn,
-                active && styles.segmentBtnActive,
-                pressed && styles.pressed,
-              ]}>
-              <Text
-                style={[
-                  styles.segmentText,
-                  active && styles.segmentTextActive,
+      <View style={styles.topRow}>
+        <Text style={styles.title}>Periode</Text>
+        <View style={styles.chipRow}>
+          {PERIOD_OPTIONS.map((opt) => {
+            const active = period === opt.key;
+            return (
+              <Pressable
+                key={opt.key}
+                accessibilityRole="button"
+                accessibilityLabel={`Filter periode ${opt.label}`}
+                onPress={() => onSelectPeriod(opt.key)}
+                style={({ pressed }) => [
+                  styles.chip,
+                  active ? styles.chipActive : styles.chipInactive,
+                  pressed && styles.pressed,
                 ]}>
-                {opt.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+                <Text
+                  style={[
+                    styles.chipText,
+                    active ? styles.chipTextActive : styles.chipTextInactive,
+                  ]}>
+                  {opt.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
 
       <View style={styles.navRow}>
@@ -63,10 +66,13 @@ export function PeriodFilterBar({
         </Pressable>
 
         <View style={styles.labelWrap}>
-          <Text style={styles.periodLabel} numberOfLines={1}>
+          <Text
+            style={styles.periodLabel}
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.82}>
             {periodLabel}
           </Text>
-          <Text style={styles.tzHint}>Zona Waktu WIB (UTC+7)</Text>
         </View>
 
         <Pressable
@@ -95,42 +101,61 @@ const styles = StyleSheet.create({
     borderRadius: 14,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    padding: 14,
-    gap: 12,
+    padding: 12,
+    gap: 10,
   },
-  segmentedRow: {
+  topRow: {
     flexDirection: 'row',
-    backgroundColor: '#F1F5F9',
-    borderRadius: 10,
-    padding: 4,
-    gap: 4,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
   },
-  segmentBtn: {
-    flex: 1,
-    minHeight: 34,
-    borderRadius: 8,
+  title: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#334155',
+  },
+  chipRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  chip: {
+    minHeight: 32,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 20,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  segmentBtnActive: {
-    backgroundColor: Colors.aslabPrimary,
+  chipInactive: {
+    backgroundColor: '#FFFFFF',
+    borderColor: '#CBD5E1',
   },
-  segmentText: {
-    fontSize: 13,
+  chipActive: {
+    backgroundColor: Colors.aslabPrimary,
+    borderColor: Colors.aslabPrimary,
+  },
+  chipText: {
+    fontSize: 12,
     fontWeight: '700',
+  },
+  chipTextInactive: {
     color: '#475569',
   },
-  segmentTextActive: {
+  chipTextActive: {
     color: '#FFFFFF',
   },
   navRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   arrowBtn: {
-    minWidth: 44,
-    minHeight: 44,
+    width: 36,
+    height: 36,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: '#CBD5E1',
@@ -139,44 +164,39 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   arrowText: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: '#0F172A',
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#334155',
   },
   labelWrap: {
     flex: 1,
+    minWidth: 0,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 6,
+    paddingHorizontal: 4,
   },
   periodLabel: {
-    fontSize: 15,
-    fontWeight: '800',
+    fontSize: 13,
+    fontWeight: '700',
     color: '#0F172A',
-  },
-  tzHint: {
-    fontSize: 12,
-    fontWeight: '500',
-    color: '#64748B',
-    marginTop: 2,
+    textAlign: 'center',
   },
   todayBtn: {
-    minHeight: 44,
-    paddingHorizontal: 14,
+    height: 36,
+    paddingHorizontal: 10,
     borderRadius: 10,
-    backgroundColor: Colors.aslabTint,
+    backgroundColor: '#F8FAFC',
     borderWidth: 1,
-    borderColor: Colors.aslabBorder,
+    borderColor: '#CBD5E1',
     alignItems: 'center',
     justifyContent: 'center',
   },
   todayText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
-    color: Colors.aslabPrimary,
+    color: '#334155',
   },
   pressed: {
-    opacity: 0.82,
-    transform: [{ scale: 0.98 }],
+    opacity: 0.85,
   },
 });

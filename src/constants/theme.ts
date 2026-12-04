@@ -15,10 +15,10 @@ export const Colors = {
   tint: '#EA580C',
   tintSecondary: '#0D9488',
   tintTertiary: '#EAB308',
-  aslabAccent: '#0F4C81',
-  aslabPrimary: '#0F4C81',
-  aslabTint: '#EFF6FC',
-  aslabBorder: '#BFD7ED',
+  aslabAccent: '#1E4E79',
+  aslabPrimary: '#1E4E79',
+  aslabTint: '#F2F6FA',
+  aslabBorder: '#D0DFEC',
   success: '#16A34A',
   warning: '#EAB308',
   error: '#DC2626',
@@ -37,9 +37,9 @@ export const RoleThemeColors = {
     border: '#CCFBF1',
   },
   aslab: {
-    accent: '#0F4C81',
-    tint: '#EFF6FC',
-    border: '#BFD7ED',
+    accent: '#1E4E79',
+    tint: '#F2F6FA',
+    border: '#D0DFEC',
   },
 } as const;
 

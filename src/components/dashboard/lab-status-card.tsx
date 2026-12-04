@@ -26,15 +26,19 @@ export function LabStatusCard({ item }: LabStatusCardProps) {
 
   const badgeStyle =
     state === 'berlangsung'
-      ? { bg: '#DCFCE7', border: '#86EFAC', dot: '#16A34A', text: '#15803D', label: 'Berlangsung' }
+      ? { bg: '#F2F8F5', border: '#CBE3D6', text: '#1E6B47', label: 'Berlangsung' }
       : state === 'terjadwal'
-      ? { bg: '#DBEAFE', border: '#93C5FD', dot: '#2563EB', text: '#1D4ED8', label: 'Terjadwal' }
+      ? {
+          bg: Colors.aslabTint,
+          border: Colors.aslabBorder,
+          text: Colors.aslabAccent,
+          label: 'Terjadwal',
+        }
       : state === 'selesai'
-      ? { bg: '#F1F5F9', border: '#CBD5E1', dot: '#475569', text: '#334155', label: 'Selesai' }
+      ? { bg: '#F8FAFC', border: '#DCE3EC', text: '#334155', label: 'Selesai' }
       : {
-          bg: '#F1F5F9',
-          border: '#CBD5E1',
-          dot: '#64748B',
+          bg: '#F8FAFC',
+          border: '#DCE3EC',
           text: '#475569',
           label: 'Tidak Ada Kegiatan',
         };
@@ -83,26 +87,18 @@ export function LabStatusCard({ item }: LabStatusCardProps) {
         </View>
         <View style={styles.statChip}>
           <Text style={styles.statValue}>{lab.graceMinutes ?? DEFAULT_GRACE_MINUTES} mnt</Text>
-          <Text style={styles.statLabel}>Grace</Text>
+          <Text style={styles.statLabel}>Toleransi</Text>
         </View>
       </View>
 
       {featuredSession ? (
-        <View
-          style={[
-            styles.sessionBox,
-            state === 'berlangsung'
-              ? styles.sessionBoxActive
-              : state === 'selesai'
-              ? styles.sessionBoxClosed
-              : styles.sessionBoxNext,
-          ]}>
+        <View style={styles.sessionBox}>
           <Text style={styles.sessionBoxTag}>
             {state === 'berlangsung'
-              ? 'SESI SEDANG BERLANGSUNG'
+              ? 'Sedang Berlangsung'
               : state === 'selesai'
-              ? 'SESI SELESAI PADA PERIODE INI'
-              : 'JADWAL PADA PERIODE INI'}
+              ? 'Sesi Selesai'
+              : 'Jadwal Berikutnya'}
           </Text>
           <Text style={styles.sessionTitle} numberOfLines={1}>
             {featuredSession.praktikum} • {featuredSession.kelas}
@@ -252,26 +248,15 @@ const styles = StyleSheet.create({
   sessionBox: {
     borderRadius: 10,
     padding: 12,
-    borderLeftWidth: 3,
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    backgroundColor: '#F8FAFC',
     gap: 4,
   },
-  sessionBoxActive: {
-    backgroundColor: '#F0FDF4',
-    borderColor: '#16A34A',
-  },
-  sessionBoxNext: {
-    backgroundColor: '#EFF6FF',
-    borderColor: '#2563EB',
-  },
-  sessionBoxClosed: {
-    backgroundColor: '#F8FAFC',
-    borderColor: '#64748B',
-  },
   sessionBoxTag: {
-    fontSize: 10,
-    fontWeight: '800',
-    color: '#334155',
-    letterSpacing: 0.4,
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#475569',
   },
   sessionTitle: {
     fontSize: 13.5,
@@ -314,7 +299,7 @@ const styles = StyleSheet.create({
   },
   progressFill: {
     height: '100%',
-    backgroundColor: '#16A34A',
+    backgroundColor: Colors.aslabPrimary,
     borderRadius: 4,
   },
   idleBox: {

@@ -418,8 +418,8 @@ export default function AslabImporPraktikanScreen() {
                             height: 40,
                             borderRadius: 9,
                             borderWidth: 1,
-                            borderColor: active ? '#1D4ED8' : '#CBD5E1',
-                            backgroundColor: active ? '#EFF6FF' : '#F8FAFC',
+                            borderColor: active ? Colors.aslabAccent : '#CBD5E1',
+                            backgroundColor: active ? Colors.aslabTint : '#F8FAFC',
                             alignItems: 'center',
                             justifyContent: 'center',
                           }}>
@@ -427,7 +427,7 @@ export default function AslabImporPraktikanScreen() {
                             style={{
                               fontSize: 12.5,
                               fontWeight: '700',
-                              color: active ? '#1D4ED8' : '#475569',
+                              color: active ? Colors.aslabAccent : '#475569',
                             }}>
                             Kelas {opt}
                           </Text>

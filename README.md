@@ -78,7 +78,7 @@ PPK-Post-UTS/
 ├── .env.example                      # Template variabel lingkungan (.env) untuk tim
 ├── .easignore                        # Berkas yang dikecualikan dari unggahan EAS Build
 ├── eas.json                          # Konfigurasi profil build EAS (preview APK dengan credentialsSource local)
-├── app.json                          # Konfigurasi Expo (owner bedoprabo, package Praktikum.PPK_LabPortal, plugins)
+├── app.json                          # Konfigurasi Expo (owner gregoriusseptiano, package Praktikum.PPK_LabPortal, plugins)
 ├── app.config.ts                     # Konfigurasi dinamis Maps API Key & google-services.json
 ├── google-services.json              # Konfigurasi Firebase Android (lokal/git-ignored, wajib ada saat build)
 ├── credentials.json                  # Konfigurasi keystore lokal Android untuk EAS Build (git-ignored)
@@ -279,7 +279,7 @@ npx expo start
 * **Android / iOS (Development Build):** Karena proyek menggunakan modul native (`react-native-webview`, `@react-native-firebase/*`, `@react-native-google-signin/google-signin`, `expo-location`, `expo-notifications`, `expo-camera`), gunakan **APK Preview** atau **Development Build** (`npx expo run:android` / `eas build`), bukan Expo Go standar.
 
 ### 4. Build Standalone Android APK (EAS Build)
-Proyek ini terhubung dengan akun EAS `bedoprabo` (project ID `c322811a-1263-4056-9949-b704adbb016b`, slug `ppk-post-uts`) menggunakan keystore Android lokal terkonfigurasi di `credentials.json` (`credentialsSource: "local"` pada profil `preview`):
+Proyek ini terhubung dengan akun EAS `gregoriusseptiano` (project ID `a25101e5-1383-4618-93e4-626b865aa909`, slug `ppk-post-uts`) menggunakan keystore Android lokal terkonfigurasi di `credentials.json` (`credentialsSource: "local"` pada profil `preview`):
 ```bash
 # Login ke akun Expo EAS
 npx eas-cli@latest login

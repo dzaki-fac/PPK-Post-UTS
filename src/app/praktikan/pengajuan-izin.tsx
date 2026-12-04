@@ -529,13 +529,7 @@ export default function PengajuanIzinScreen() {
                               <View style={styles.sessionKelasChip}>
                                 <Text style={styles.sessionKelasText}>{sesi.kelas}</Text>
                               </View>
-                              {isSelected ? (
-                                <Text style={styles.dropdownCheck}>✓</Text>
-                              ) : null}
                             </View>
-                            {isSelected ? (
-                              <Text style={styles.dropdownCheck}>✓</Text>
-                            ) : null}
                           </Pressable>
                         );
                       })}
@@ -1077,11 +1071,6 @@ const styles = StyleSheet.create({
   dropdownItemSub: {
     fontSize: 11.5,
     color: '#64748B',
-  },
-  dropdownCheck: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: '#EA580C',
   },
   sessionOption: {
     backgroundColor: '#F8FAFC',

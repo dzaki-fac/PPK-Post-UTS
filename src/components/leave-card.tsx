@@ -65,15 +65,6 @@ export function LeaveCard({
 
         {/* Class & Status Badges */}
         <View style={styles.headerBadges}>
-          {request.studentClass ? (
-            <View style={styles.classChip}>
-              <Text style={styles.classText}>
-                {request.studentClass.toLowerCase().startsWith('kelas')
-                  ? request.studentClass
-                  : `Kelas ${request.studentClass}`}
-              </Text>
-            </View>
-          ) : null}
           <View
             style={[
               styles.statusPill,
@@ -93,6 +84,15 @@ export function LeaveCard({
               {isRejected && 'Izin Ditolak'}
             </Text>
           </View>
+          {request.studentClass ? (
+            <View style={styles.classChip}>
+              <Text style={styles.classText}>
+                {request.studentClass.toLowerCase().startsWith('kelas')
+                  ? request.studentClass
+                  : `Kelas ${request.studentClass}`}
+              </Text>
+            </View>
+          ) : null}
         </View>
       </View>
 
@@ -249,9 +249,9 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   headerBadges: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: 4,
     flexShrink: 0,
   },
   avatar: {
@@ -301,7 +301,6 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 16,
     borderWidth: 1,
-    alignSelf: 'flex-start',
   },
   statusPillPending: {
     backgroundColor: '#FEF3C7',

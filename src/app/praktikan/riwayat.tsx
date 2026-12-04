@@ -248,12 +248,14 @@ export default function PraktikanRiwayatScreen() {
             {item.sesi?.praktikum ?? 'Praktikum'}
           </Text>
           <View style={styles.headerBadges}>
+            <View>
+              <StatusBadge status={item.attendanceStatus ?? 'hadir'} size="small" />
+            </View>
             {item.sesi?.kelas ? (
               <View style={styles.kelasChip}>
                 <Text style={styles.kelasText}>{item.sesi.kelas}</Text>
               </View>
             ) : null}
-            <StatusBadge status={item.attendanceStatus ?? 'hadir'} size="small" />
           </View>
         </View>
 
@@ -333,18 +335,10 @@ export default function PraktikanRiwayatScreen() {
 
           {/* Badge Kelas & Status di Kanan */}
           <View style={styles.headerBadges}>
-            {item.studentClass ? (
-              <View style={styles.kelasChip}>
-                <Text style={styles.kelasText}>
-                  {item.studentClass.toLowerCase().startsWith('kelas')
-                    ? item.studentClass
-                    : `Kelas ${item.studentClass}`}
-                </Text>
-              </View>
-            ) : null}
             <View
               style={[
                 styles.leaveStatusPill,
+                { alignSelf: 'flex-end' },
                 isPending && styles.leaveStatusPending,
                 isApproved && styles.leaveStatusApproved,
                 isRejected && styles.leaveStatusRejected,
@@ -361,6 +355,15 @@ export default function PraktikanRiwayatScreen() {
                 {isRejected && 'Izin Ditolak'}
               </Text>
             </View>
+            {item.studentClass ? (
+              <View style={styles.kelasChip}>
+                <Text style={styles.kelasText}>
+                  {item.studentClass.toLowerCase().startsWith('kelas')
+                    ? item.studentClass
+                    : `Kelas ${item.studentClass}`}
+                </Text>
+              </View>
+            ) : null}
           </View>
         </Pressable>
 
@@ -1117,9 +1120,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   headerBadges: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: 4,
     flexShrink: 0,
   },
   praktikumTitle: {

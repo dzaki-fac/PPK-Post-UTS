@@ -721,9 +721,6 @@ export default function PraktikanPresensiScreen() {
                             </Text>
                           </View>
                           <View style={styles.dropdownItemBadges}>
-                            <View style={styles.kelasChip}>
-                              <Text style={styles.kelasChipText}>{item.kelas}</Text>
-                            </View>
                             <View
                               style={[
                                 styles.sessionStatusPill,
@@ -757,6 +754,9 @@ export default function PraktikanPresensiScreen() {
                                   : 'Menunggu'}
                               </Text>
                             </View>
+                            <View style={styles.kelasChip}>
+                              <Text style={styles.kelasChipText}>{item.kelas}</Text>
+                            </View>
                           </View>
                         </Pressable>
                       );
@@ -773,10 +773,12 @@ export default function PraktikanPresensiScreen() {
             <View style={styles.sessionHeaderRow}>
               <Text style={styles.praktikumName}>{activeSession.praktikum}</Text>
               <View style={styles.headerBadges}>
+                <View>
+                  <StatusBadge status={activeSession.status} size="small" />
+                </View>
                 <View style={styles.kelasChip}>
                   <Text style={styles.kelasChipText}>{activeSession.kelas}</Text>
                 </View>
-                <StatusBadge status={activeSession.status} />
               </View>
             </View>
 
@@ -1411,9 +1413,9 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   dropdownItemBadges: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: 4,
     flexShrink: 0,
   },
   dropdownMenu: {
@@ -1496,18 +1498,18 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   headerBadges: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: 5,
     flexShrink: 0,
   },
   praktikumName: {
     flex: 1,
     flexShrink: 1,
-    fontSize: 17,
+    fontSize: 16.5,
     fontWeight: '700',
     color: '#0F172A',
-    lineHeight: 23,
+    lineHeight: 22,
   },
   kelasChip: {
     backgroundColor: '#F1F5F9',

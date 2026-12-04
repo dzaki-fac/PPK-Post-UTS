@@ -469,10 +469,12 @@ export default function DetailSesiAsprakScreen() {
               {/* Bagian atas kartu berisi nama praktikum di kiri, chip kelas dan lencana status di kanan */}
               <Text style={styles.praktikumTitle}>{sesi.praktikum}</Text>
               <View style={styles.headerBadges}>
+                <View>
+                  <StatusBadge status={sesi.status} size="small" />
+                </View>
                 <View style={styles.kelasChip}>
                   <Text style={styles.kelasChipText}>{sesi.kelas}</Text>
                 </View>
-                <StatusBadge status={sesi.status} />
               </View>
             </View>
 
@@ -788,18 +790,18 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   headerBadges: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: 5,
     flexShrink: 0,
   },
   praktikumTitle: {
     flex: 1,
     flexShrink: 1,
-    fontSize: 17,
+    fontSize: 16.5,
     fontWeight: '800',
     color: '#0F172A',
-    lineHeight: 23,
+    lineHeight: 22,
   },
   kelasChip: {
     backgroundColor: '#F0FDFA',

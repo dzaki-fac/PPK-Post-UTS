@@ -43,10 +43,12 @@ export function SesiCard({
         <View style={styles.headerRow}>
           <Text style={styles.praktikumTitle}>{sesi.praktikum}</Text>
           <View style={styles.headerBadges}>
+            <View>
+              <StatusBadge status={sesi.status} size="small" />
+            </View>
             <View style={styles.kelasChip}>
               <Text style={styles.kelasText}>{sesi.kelas}</Text>
             </View>
-            <StatusBadge status={sesi.status} />
           </View>
         </View>
 
@@ -236,9 +238,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   headerBadges: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
+    flexDirection: 'column',
+    alignItems: 'flex-end',
+    gap: 4,
     flexShrink: 0,
   },
   praktikumTitle: {

@@ -79,8 +79,8 @@ export default function NotifikasiScreen() {
   const [loading, setLoading] = useState(true);
   const [permission, setPermission] = useState<string>('unavailable');
   const device = useDeviceResilience();
-  const accent = role === 'aslab' ? '#4F46E5' : role === 'asprak' ? '#0D9488' : '#EA580C';
-  const tint = role === 'aslab' ? '#EEF2FF' : role === 'asprak' ? '#F0FDFA' : '#FFF7ED';
+  const accent = role === 'aslab' ? '#0F4C81' : role === 'asprak' ? '#0D9488' : '#EA580C';
+  const tint = role === 'aslab' ? '#EFF6FC' : role === 'asprak' ? '#F0FDFA' : '#FFF7ED';
 
   const loadPermission = useCallback(async () => {
     setPermission(await getNotificationPermissionState());

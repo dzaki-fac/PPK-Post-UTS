@@ -28,6 +28,7 @@ import { Colors } from '@/constants/theme';
 import { useAuth } from '@/context/auth-context';
 import { DEFAULT_PAGE_SIZE, usePagination } from '@/hooks/use-pagination';
 import { normalizeClassCode } from '@/services/attendance-service';
+import { subscribeManagedCourses } from '@/services/course-service';
 import { buildFallbackDefaultLabs, subscribeLabs } from '@/services/lab-service';
 import {
   createSession,
@@ -35,7 +36,7 @@ import {
   subscribeSessions,
   updateSession,
 } from '@/services/session-service';
-import { LabLocationDocument, SessionDocument, SessionStatus } from '@/types/praktikum';
+import { CourseDocument, LabLocationDocument, SessionDocument, SessionStatus } from '@/types/praktikum';
 import { toWibDateString } from '@/utils/wib';
 
 type FilterType = 'semua' | SessionStatus;
@@ -45,6 +46,7 @@ export default function AslabJadwalScreen() {
   const { userDoc } = useAuth();
   const [sessions, setSessions] = useState<SessionDocument[]>([]);
   const [labs, setLabs] = useState<LabLocationDocument[]>([]);
+  const [courses, setCourses] = useState<CourseDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState<FilterType>('semua');
   const [filterClass, setFilterClass] = useState<ClassFilterType>('semua');
@@ -88,16 +90,24 @@ export default function AslabJadwalScreen() {
       }
     );
 
+    const unsubCourses = userDoc?.uid
+      ? subscribeManagedCourses(userDoc.uid, userDoc.managedCourseIds, (list) => setCourses(list))
+      : null;
+
     return () => {
       unsubSessions();
       unsubLabs();
+      if (unsubCourses) unsubCourses();
     };
-  }, []);
+  }, [userDoc?.uid, userDoc?.managedCourseIds]);
 
-  const managedCourseIds = useMemo(
-    () => userDoc?.managedCourseIds ?? [],
-    [userDoc?.managedCourseIds]
-  );
+  const managedCourseIds = useMemo(() => {
+    const base = userDoc?.managedCourseIds ?? [];
+    if (base.length === 0) return [];
+    const merged = new Set(base);
+    courses.forEach((c) => merged.add(c.id));
+    return Array.from(merged);
+  }, [userDoc?.managedCourseIds, courses]);
 
   const scopedLabs = useMemo(() => {
     const active = labs.filter((l) => l.isActive);
@@ -469,7 +479,7 @@ export default function AslabJadwalScreen() {
         <FlatList
           ref={listRef}
           data={pagination.paginatedItems}
-          extraData={`${filterStatus}:${filterClass}:${filterLabId}:${pagination.page}`}
+          extraData={`${filterStatus}:${filterClass}:${filterLabId}:${pagination.page}:${scopedLabs.length}`}
           initialNumToRender={DEFAULT_PAGE_SIZE}
           maxToRenderPerBatch={DEFAULT_PAGE_SIZE}
           windowSize={5}
@@ -492,27 +502,29 @@ export default function AslabJadwalScreen() {
           scrollEventThrottle={16}
           ItemSeparatorComponent={ListItemSeparator12}
         renderItem={({ item }) => (
-          <View style={styles.sessionWrapper}>
-            <SesiCard
-              sesi={item}
-              role="aslab"
-              onPress={() => openEditModal(item)}
-            />
-            <View style={styles.cardActionsBar}>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => openEditModal(item)}
-                style={({ pressed }) => [styles.editBtn, pressed && styles.pressed]}>
-                <Text style={styles.editBtnText}>Edit Sesi</Text>
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setSessionToDelete(item)}
-                style={({ pressed }) => [styles.deleteBtn, pressed && styles.pressed]}>
-                <Text style={styles.deleteBtnText}>Hapus Sesi</Text>
-              </Pressable>
-            </View>
-          </View>
+          <SesiCard
+            sesi={item}
+            role="aslab"
+            onPress={() => openEditModal(item)}
+            footerRight={
+              <View style={styles.cardActionsBar}>
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={4}
+                  onPress={() => openEditModal(item)}
+                  style={({ pressed }) => [styles.editBtn, pressed && styles.pressed]}>
+                  <Text style={styles.editBtnText}>Edit Sesi</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  hitSlop={4}
+                  onPress={() => setSessionToDelete(item)}
+                  style={({ pressed }) => [styles.deleteBtn, pressed && styles.pressed]}>
+                  <Text style={styles.deleteBtnText}>Hapus Sesi</Text>
+                </Pressable>
+              </View>
+            }
+          />
         )}
         ListEmptyComponent={
           loading ? (
@@ -617,7 +629,7 @@ export default function AslabJadwalScreen() {
                           styles.labOptionText,
                           selected && styles.labOptionTextActive,
                         ]}>
-                        {l.kode} — {l.nama}
+                        {l.kode} • {l.nama}
                       </Text>
                     </Pressable>
                   );
@@ -833,15 +845,15 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 135,
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
     padding: 14,
     gap: 2,
   },
   metricVal: {
-    fontSize: 24,
-    fontWeight: '900',
+    fontSize: 22,
+    fontWeight: '800',
   },
   metricLbl: {
     fontSize: 12,
@@ -885,18 +897,16 @@ const styles = StyleSheet.create({
   chipTextActive: {
     color: '#FFFFFF',
   },
-  sessionWrapper: {
-    gap: 6,
-  },
   cardActionsBar: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'flex-end',
     gap: 8,
   },
   editBtn: {
-    minHeight: 40,
-    paddingHorizontal: 14,
-    borderRadius: 10,
+    minHeight: 34,
+    paddingHorizontal: 12,
+    borderRadius: 8,
     backgroundColor: Colors.aslabTint,
     borderWidth: 1,
     borderColor: Colors.aslabBorder,
@@ -909,9 +919,9 @@ const styles = StyleSheet.create({
     color: Colors.aslabPrimary,
   },
   deleteBtn: {
-    minHeight: 40,
-    paddingHorizontal: 14,
-    borderRadius: 10,
+    minHeight: 34,
+    paddingHorizontal: 12,
+    borderRadius: 8,
     backgroundColor: '#FEE2E2',
     borderWidth: 1,
     borderColor: '#FECACA',

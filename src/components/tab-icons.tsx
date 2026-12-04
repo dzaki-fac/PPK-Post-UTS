@@ -69,15 +69,6 @@ export function TabDocumentIcon({ color, focused }: TabIconProps) {
         <View style={[styles.docLine, { backgroundColor: color, width: 11 }]} />
         <View style={[styles.docLine, { backgroundColor: color, width: 7 }]} />
       </View>
-      {/* Tiny badge dot */}
-      {focused && (
-        <View
-          style={[
-            styles.badgeDot,
-            { backgroundColor: color, borderColor: '#FFFFFF' },
-          ]}
-        />
-      )}
     </View>
   );
 }

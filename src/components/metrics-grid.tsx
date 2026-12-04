@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Colors } from '@/constants/theme';
 
@@ -29,25 +29,27 @@ const TONE_COLOR: Record<NonNullable<MetricGridItem['tone']>, string> = {
  * Strip metrik 4-kolom responsif (1 baris pada layar lebar, 2x2 pada layar sempit) sesuai DESIGN.md.
  */
 export function MetricsGrid({ items, accentColor = Colors.aslabAccent }: MetricsGridProps) {
-  const { width } = useWindowDimensions();
-  const isWide = width >= 680;
-
   return (
-    <View style={[styles.container, isWide && styles.containerWide]}>
-      {items.map((item, idx) => {
+    <View style={styles.container}>
+      {items.map((item) => {
         const valueColor =
           item.tone === 'primary'
             ? accentColor
             : TONE_COLOR[item.tone ?? 'default'];
 
+        const surfaceStyle =
+          item.tone === 'success'
+            ? styles.cardSuccess
+            : item.tone === 'warning'
+            ? styles.cardWarning
+            : item.tone === 'danger'
+            ? styles.cardDanger
+            : item.tone === 'info'
+            ? styles.cardInfo
+            : undefined;
+
         return (
-          <View
-            key={item.key}
-            style={[
-              styles.card,
-              isWide ? styles.cardWide : styles.cardCompact,
-              isWide && idx < items.length - 1 && styles.cardDividerRight,
-            ]}>
+          <View key={item.key} style={[styles.card, surfaceStyle]}>
             <Text style={[styles.value, { color: valueColor }]} numberOfLines={1}>
               {item.value}
             </Text>
@@ -73,55 +75,46 @@ const styles = StyleSheet.create({
     gap: 10,
     marginBottom: 14,
   },
-  containerWide: {
-    flexWrap: 'nowrap',
+  card: {
+    flex: 1,
+    minWidth: 135,
     backgroundColor: '#FFFFFF',
-    borderRadius: 14,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: '#E2E8F0',
-    paddingVertical: 12,
-    paddingHorizontal: 6,
-    gap: 0,
-  },
-  card: {
-    alignItems: 'center',
+    padding: 14,
+    gap: 2,
+    alignItems: 'flex-start',
     justifyContent: 'center',
   },
-  cardCompact: {
-    width: '48.4%',
-    flexGrow: 1,
-    backgroundColor: '#FFFFFF',
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: '#E2E8F0',
-    paddingVertical: 12,
-    paddingHorizontal: 10,
+  cardSuccess: {
+    backgroundColor: '#F0FDF4',
+    borderColor: '#BBF7D0',
   },
-  cardWide: {
-    flex: 1,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
+  cardWarning: {
+    backgroundColor: '#FFFBEB',
+    borderColor: '#FDE68A',
   },
-  cardDividerRight: {
-    borderRightWidth: 1,
-    borderRightColor: '#E2E8F0',
+  cardDanger: {
+    backgroundColor: '#FEF2F2',
+    borderColor: '#FECACA',
+  },
+  cardInfo: {
+    backgroundColor: '#F0FDFA',
+    borderColor: '#CCFBF1',
   },
   value: {
-    fontSize: 20,
-    fontWeight: '700',
-    letterSpacing: -0.2,
+    fontSize: 22,
+    fontWeight: '800',
+    letterSpacing: -0.3,
   },
   label: {
-    marginTop: 3,
     fontSize: 12,
-    fontWeight: '600',
-    color: '#64748B',
-    textAlign: 'center',
+    fontWeight: '700',
+    color: '#334155',
   },
   hint: {
-    marginTop: 2,
     fontSize: 11,
-    color: '#94A3B8',
-    textAlign: 'center',
+    color: '#64748B',
   },
 });

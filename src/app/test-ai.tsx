@@ -91,7 +91,7 @@ export default function TestAiScreen() {
             style={({ pressed }) => [styles.backButton, pressed && styles.pressed]}>
             <Text style={styles.backButtonText}>Kembali</Text>
           </Pressable>
-          <Text style={styles.headerTag}>Offline On-Device AI</Text>
+          <Text style={styles.headerTag}>Klasifikasi Lokal</Text>
         </View>
 
         <Text style={styles.title}>Uji Inferensi Model EDOM</Text>
@@ -145,7 +145,7 @@ export default function TestAiScreen() {
           accessibilityRole="button"
           onPress={handleClassify}
           style={({ pressed }) => [styles.classifyButton, pressed && styles.pressed]}>
-          <Text style={styles.classifyButtonText}>Jalankan Model AI (classify)</Text>
+          <Text style={styles.classifyButtonText}>Analisis Teks</Text>
         </Pressable>
 
         {prediction && sentimentStyle && (
@@ -382,17 +382,17 @@ const styles = StyleSheet.create({
     marginBottom: 4,
   },
   categoryBadge: {
-    backgroundColor: '#EEF2FF',
+    backgroundColor: '#EFF6FC',
     borderRadius: 6,
     borderWidth: 1,
-    borderColor: '#C7D2FE',
+    borderColor: '#BFD7ED',
     paddingVertical: 2,
     paddingHorizontal: 8,
   },
   categoryBadgeText: {
     fontSize: 12,
     fontWeight: '700',
-    color: '#4338CA',
+    color: '#0F4C81',
   },
   confidenceText: {
     fontSize: 12,

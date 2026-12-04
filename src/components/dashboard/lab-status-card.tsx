@@ -30,7 +30,7 @@ export function LabStatusCard({ item }: LabStatusCardProps) {
       : state === 'terjadwal'
       ? { bg: '#DBEAFE', border: '#93C5FD', dot: '#2563EB', text: '#1D4ED8', label: 'Terjadwal' }
       : state === 'selesai'
-      ? { bg: '#F3E8FF', border: '#D8B4FE', dot: '#7E22CE', text: '#6B21A8', label: 'Selesai' }
+      ? { bg: '#F1F5F9', border: '#CBD5E1', dot: '#475569', text: '#334155', label: 'Selesai' }
       : {
           bg: '#F1F5F9',
           border: '#CBD5E1',
@@ -264,8 +264,8 @@ const styles = StyleSheet.create({
     borderColor: '#2563EB',
   },
   sessionBoxClosed: {
-    backgroundColor: '#FAF5FF',
-    borderColor: '#9333EA',
+    backgroundColor: '#F8FAFC',
+    borderColor: '#64748B',
   },
   sessionBoxTag: {
     fontSize: 10,

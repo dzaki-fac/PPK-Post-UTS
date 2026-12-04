@@ -335,7 +335,7 @@ export default function PraktikanDetailSesiScreen() {
                 {leaveRecord.aiClassification?.category ? (
                   <View style={styles.leaveAiBadge}>
                     <Text style={styles.leaveAiBadgeText}>
-                      AI: {leaveRecord.aiClassification.category}
+                      Kategori: {leaveRecord.aiClassification.category}
                     </Text>
                   </View>
                 ) : null}

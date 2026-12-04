@@ -283,7 +283,7 @@ export default function AsprakKelasSayaScreen() {
         <FlatList
           ref={listRef}
           data={pagination.paginatedItems}
-          extraData={`${selectedLabId}:${selectedClass}:${searchQuery}:${pagination.page}`}
+          extraData={`${selectedLabId}:${selectedClass}:${searchQuery}:${pagination.page}:${scopedLabs.length}`}
           initialNumToRender={DEFAULT_PAGE_SIZE}
           maxToRenderPerBatch={DEFAULT_PAGE_SIZE}
           windowSize={5}

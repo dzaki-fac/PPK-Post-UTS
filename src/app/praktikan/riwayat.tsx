@@ -382,7 +382,7 @@ export default function PraktikanRiwayatScreen() {
         {/* Badge Rekomendasi AI */}
         <View style={styles.aiBadgeRow}>
           {/* Baris tampilan hasil kategori dan tingkat keyakinan klasifikasi AI. */}
-          <Text style={styles.aiBadgeTitle}>Klasifikasi AI:</Text>
+          <Text style={styles.aiBadgeTitle}>Kategori Izin:</Text>
           <AICategoryBadge
             category={item.aiClassification.category}
             confidence={item.aiClassification.confidence}
@@ -707,7 +707,7 @@ export default function PraktikanRiwayatScreen() {
               {/* Rekomendasi AI */}
               {selectedLeaveModal?.aiClassification ? (
                 <View style={styles.modalAiBox}>
-                  <Text style={styles.modalSectionLabel}>Hasil Analisis Model AI:</Text>
+                  <Text style={styles.modalSectionLabel}>Ringkasan Klasifikasi Izin:</Text>
                   <View style={styles.modalAiRow}>
                     <AICategoryBadge
                       category={selectedLeaveModal.aiClassification.category}

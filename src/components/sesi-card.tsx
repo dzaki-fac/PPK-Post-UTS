@@ -41,15 +41,13 @@ export function SesiCard({
         accessibilityRole="button"
         accessibilityLabel={`Sesi ${sesi.praktikum}, status ${sesi.status}`}>
         <View style={styles.headerRow}>
-          <View style={styles.titleContainer}>
-            <Text style={styles.praktikumTitle}>
-              {sesi.praktikum}
-            </Text>
+          <Text style={styles.praktikumTitle}>{sesi.praktikum}</Text>
+          <View style={styles.headerBadges}>
             <View style={styles.kelasChip}>
               <Text style={styles.kelasText}>{sesi.kelas}</Text>
             </View>
+            <StatusBadge status={sesi.status} />
           </View>
-          <StatusBadge status={sesi.status} />
         </View>
 
         {sesi.materi ? (
@@ -234,20 +232,22 @@ const styles = StyleSheet.create({
   headerRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
+    alignItems: 'flex-start',
+    gap: 10,
   },
-  titleContainer: {
-    flex: 1,
+  headerBadges: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
+    flexShrink: 0,
   },
   praktikumTitle: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 16,
     fontWeight: '700',
     color: '#0F172A',
+    lineHeight: 22,
   },
   kelasChip: {
     backgroundColor: '#F1F5F9',

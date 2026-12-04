@@ -100,13 +100,14 @@ export function LabStatusCard({ item }: LabStatusCardProps) {
               ? 'Sesi Selesai'
               : 'Jadwal Berikutnya'}
           </Text>
-          <Text style={styles.sessionTitle} numberOfLines={1}>
-            {featuredSession.praktikum} • {featuredSession.kelas}
-          </Text>
+          <View style={styles.sessionTitleRow}>
+            <Text style={styles.sessionTitle}>{featuredSession.praktikum}</Text>
+            <View style={styles.kelasChip}>
+              <Text style={styles.kelasChipText}>{featuredSession.kelas}</Text>
+            </View>
+          </View>
           {featuredSession.materi ? (
-            <Text style={styles.sessionMateri} numberOfLines={1}>
-              {featuredSession.materi}
-            </Text>
+            <Text style={styles.sessionMateri}>{featuredSession.materi}</Text>
           ) : null}
           <Text style={styles.sessionTime}>
             {featuredSession.tanggal} • {featuredSession.waktuMulai} - {featuredSession.waktuSelesai} WIB
@@ -258,10 +259,33 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#475569',
   },
+  sessionTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   sessionTitle: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 13.5,
     fontWeight: '800',
     color: '#0F172A',
+    lineHeight: 19,
+  },
+  kelasChip: {
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#E2E8F0',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 6,
+    flexShrink: 0,
+  },
+  kelasChipText: {
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: '#475569',
   },
   sessionMateri: {
     fontSize: 12,

@@ -1191,7 +1191,7 @@ const styles = StyleSheet.create({
   },
   rowTwo: { flexDirection: 'row', gap: 10 },
   rowThree: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  flexOne: { flex: 1, minWidth: 110 },
+  flexOne: { flexBasis: '30%', flexGrow: 1, flexShrink: 0, minWidth: 110 },
   gpsPanel: {
     backgroundColor: '#F8FAFC',
     borderWidth: 1,

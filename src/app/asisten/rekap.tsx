@@ -358,13 +358,13 @@ export default function RekapAsistenScreen() {
           onPress={() => toggleExpand(item.sesi.id)}>
           {/* Header kartu yang dapat ditekan untuk menampilkan/menyembunyikan roster */}
           <View style={styles.cardHeaderTop}>
-            <View style={styles.titleWrap}>
-              <Text style={styles.praktikumTitle}>{item.sesi.praktikum}</Text>
+            <Text style={styles.praktikumTitle}>{item.sesi.praktikum}</Text>
+            <View style={styles.headerBadges}>
               <View style={styles.kelasChip}>
                 <Text style={styles.kelasText}>{item.sesi.kelas}</Text>
               </View>
+              <StatusBadge status={item.sesi.status} size="small" />
             </View>
-            <StatusBadge status={item.sesi.status} size="small" />
           </View>
 
           {item.sesi.materi ? (
@@ -727,7 +727,9 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   metricCard: {
-    flex: 1,
+    flexBasis: '47%',
+    flexGrow: 1,
+    flexShrink: 0,
     minWidth: 140,
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
@@ -742,12 +744,12 @@ const styles = StyleSheet.create({
     elevation: 1,
   },
   metricCardPresensi: {
-    borderColor: '#99F6E4',
-    backgroundColor: '#F0FDFA',
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
   },
   metricCardActive: {
-    borderColor: '#BBF7D0',
-    backgroundColor: '#F0FDF4',
+    borderColor: '#E2E8F0',
+    backgroundColor: '#FFFFFF',
   },
   metricVal: {
     fontSize: 24,
@@ -782,18 +784,22 @@ const styles = StyleSheet.create({
   cardHeaderTop: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    alignItems: 'flex-start',
+    gap: 10,
   },
-  titleWrap: {
-    flex: 1,
+  headerBadges: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
+    flexShrink: 0,
   },
   praktikumTitle: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 16,
     fontWeight: '800',
     color: '#0F172A',
+    lineHeight: 22,
   },
   kelasChip: {
     backgroundColor: '#F1F5F9',

@@ -666,13 +666,16 @@ export default function PraktikanPresensiScreen() {
                   pressed && styles.btnPressed,
                 ]}>
                 <View style={styles.dropdownTriggerTextWrap}>
-                  <Text style={styles.dropdownTriggerTitle} numberOfLines={1}>
-                    {activeSession.praktikum} ({activeSession.kelas})
+                  <Text style={styles.dropdownTriggerTitle}>{activeSession.praktikum}</Text>
+                </View>
+                <View style={styles.dropdownTriggerRight}>
+                  <View style={styles.kelasChip}>
+                    <Text style={styles.kelasChipText}>{activeSession.kelas}</Text>
+                  </View>
+                  <Text style={styles.dropdownChevron}>
+                    {sessionDropdownOpen ? '▲' : '▼'}
                   </Text>
                 </View>
-                <Text style={styles.dropdownChevron}>
-                  {sessionDropdownOpen ? '▲' : '▼'}
-                </Text>
               </Pressable>
 
               {sessionDropdownOpen ? (
@@ -710,46 +713,50 @@ export default function PraktikanPresensiScreen() {
                               style={[
                                 styles.dropdownItemTitle,
                                 selected && styles.dropdownItemTitleSelected,
-                              ]}
-                              numberOfLines={1}>
-                              {item.praktikum} ({item.kelas})
+                              ]}>
+                              {item.praktikum}
                             </Text>
-                            <Text style={styles.dropdownItemSub} numberOfLines={1}>
+                            <Text style={styles.dropdownItemSub}>
                               {item.tanggal} • {item.ruang}
                             </Text>
                           </View>
-                          <View
-                            style={[
-                              styles.sessionStatusPill,
-                              itemExcused
-                                ? styles.pillExcused
-                                : itemAttended || item.status === 'dibuka'
-                                ? styles.pillOpen
-                                : item.status === 'ditutup'
-                                ? styles.pillClosed
-                                : styles.pillWait,
-                            ]}>
-                            <Text
+                          <View style={styles.dropdownItemBadges}>
+                            <View style={styles.kelasChip}>
+                              <Text style={styles.kelasChipText}>{item.kelas}</Text>
+                            </View>
+                            <View
                               style={[
-                                styles.sessionStatusPillText,
+                                styles.sessionStatusPill,
                                 itemExcused
-                                  ? { color: '#1D4ED8' }
+                                  ? styles.pillExcused
                                   : itemAttended || item.status === 'dibuka'
-                                  ? { color: '#15803D' }
+                                  ? styles.pillOpen
                                   : item.status === 'ditutup'
-                                  ? { color: '#B91C1C' }
-                                  : { color: '#B45309' },
+                                  ? styles.pillClosed
+                                  : styles.pillWait,
                               ]}>
-                              {itemExcused
-                                ? 'Izin'
-                                : itemAttended
-                                ? 'Hadir'
-                                : item.status === 'dibuka'
-                                ? 'Dibuka'
-                                : item.status === 'ditutup'
-                                ? 'Ditutup'
-                                : 'Menunggu'}
-                            </Text>
+                              <Text
+                                style={[
+                                  styles.sessionStatusPillText,
+                                  itemExcused
+                                    ? { color: '#1D4ED8' }
+                                    : itemAttended || item.status === 'dibuka'
+                                    ? { color: '#15803D' }
+                                    : item.status === 'ditutup'
+                                    ? { color: '#B91C1C' }
+                                    : { color: '#B45309' },
+                                ]}>
+                                {itemExcused
+                                  ? 'Izin'
+                                  : itemAttended
+                                  ? 'Hadir'
+                                  : item.status === 'dibuka'
+                                  ? 'Dibuka'
+                                  : item.status === 'ditutup'
+                                  ? 'Ditutup'
+                                  : 'Menunggu'}
+                              </Text>
+                            </View>
                           </View>
                         </Pressable>
                       );
@@ -764,13 +771,13 @@ export default function PraktikanPresensiScreen() {
           <View style={styles.card}>
             {/* Kartu ringkasan informasi sesi aktif: judul praktikum, kelas, status, materi, dan jadwal */}
             <View style={styles.sessionHeaderRow}>
-              <View style={styles.sessionTitleWrap}>
-                <Text style={styles.praktikumName}>{activeSession.praktikum}</Text>
+              <Text style={styles.praktikumName}>{activeSession.praktikum}</Text>
+              <View style={styles.headerBadges}>
                 <View style={styles.kelasChip}>
                   <Text style={styles.kelasChipText}>{activeSession.kelas}</Text>
                 </View>
+                <StatusBadge status={activeSession.status} />
               </View>
-              <StatusBadge status={activeSession.status} />
             </View>
 
             {activeSession.materi ? (
@@ -1379,12 +1386,20 @@ const styles = StyleSheet.create({
   },
   dropdownTriggerTextWrap: {
     flex: 1,
+    flexShrink: 1,
     gap: 2,
+  },
+  dropdownTriggerRight: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flexShrink: 0,
   },
   dropdownTriggerTitle: {
     fontSize: 13.5,
     fontWeight: '600',
     color: '#0F172A',
+    lineHeight: 19,
   },
   dropdownTriggerSub: {
     fontSize: 11.5,
@@ -1394,6 +1409,12 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: '#64748B',
     fontWeight: '700',
+  },
+  dropdownItemBadges: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 0,
   },
   dropdownMenu: {
     borderRadius: 10,
@@ -1474,17 +1495,19 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 10,
   },
-  sessionTitleWrap: {
-    flex: 1,
+  headerBadges: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
+    gap: 6,
+    flexShrink: 0,
   },
   praktikumName: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 17,
     fontWeight: '700',
     color: '#0F172A',
+    lineHeight: 23,
   },
   kelasChip: {
     backgroundColor: '#F1F5F9',
@@ -1524,7 +1547,9 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   metaCell: {
-    flex: 1,
+    flexBasis: '47%',
+    flexGrow: 1,
+    flexShrink: 0,
     minWidth: 140,
     backgroundColor: '#F8FAFC',
     borderRadius: 10,

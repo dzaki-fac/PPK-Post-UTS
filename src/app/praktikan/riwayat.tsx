@@ -244,18 +244,17 @@ export default function PraktikanRiwayatScreen() {
         accessibilityLabel={`Riwayat presensi ${item.sesi?.praktikum ?? 'Praktikum'}`}>
         {/* Kartu interaktif yang membuka modal bukti kehadiran presensi saat ditekan. */}
         <View style={styles.cardHeader}>
-          {/* Baris judul praktikum, chip kelas, dan badge status kehadiran. */}
-          <View style={styles.titleWrap}>
-            <Text style={styles.praktikumTitle}>
-              {item.sesi?.praktikum ?? 'Praktikum'}
-            </Text>
+          <Text style={styles.praktikumTitle}>
+            {item.sesi?.praktikum ?? 'Praktikum'}
+          </Text>
+          <View style={styles.headerBadges}>
             {item.sesi?.kelas ? (
               <View style={styles.kelasChip}>
                 <Text style={styles.kelasText}>{item.sesi.kelas}</Text>
               </View>
             ) : null}
+            <StatusBadge status={item.attendanceStatus ?? 'hadir'} size="small" />
           </View>
-          <StatusBadge status={item.attendanceStatus ?? 'hadir'} size="small" />
         </View>
 
         {item.sesi?.materi ? (
@@ -330,35 +329,38 @@ export default function PraktikanRiwayatScreen() {
           onPress={() => setSelectedLeaveModal(item)}
           accessibilityRole="button"
           accessibilityLabel={`Buka detail pengajuan izin ${item.sessionName}`}>
-          {/* Baris judul sesi, kelas praktikan, dan pil status verifikasi izin. */}
-          <View style={styles.titleWrap}>
-            <Text style={styles.praktikumTitle} numberOfLines={2}>
-              {item.sessionName}
-            </Text>
-            <View style={styles.kelasChip}>
-              <Text style={styles.kelasText}>{item.studentClass}</Text>
-            </View>
-          </View>
+          <Text style={styles.praktikumTitle}>{item.sessionName}</Text>
 
-          {/* Status Badge Sesuai FR-P2-06.2 */}
-          <View
-            style={[
-              styles.leaveStatusPill,
-              isPending && styles.leaveStatusPending,
-              isApproved && styles.leaveStatusApproved,
-              isRejected && styles.leaveStatusRejected,
-            ]}>
-            <Text
+          {/* Badge Kelas & Status di Kanan */}
+          <View style={styles.headerBadges}>
+            {item.studentClass ? (
+              <View style={styles.kelasChip}>
+                <Text style={styles.kelasText}>
+                  {item.studentClass.toLowerCase().startsWith('kelas')
+                    ? item.studentClass
+                    : `Kelas ${item.studentClass}`}
+                </Text>
+              </View>
+            ) : null}
+            <View
               style={[
-                styles.leaveStatusText,
-                isPending && { color: '#B45309' },
-                isApproved && { color: '#1E40AF' },
-                isRejected && { color: '#B91C1C' },
+                styles.leaveStatusPill,
+                isPending && styles.leaveStatusPending,
+                isApproved && styles.leaveStatusApproved,
+                isRejected && styles.leaveStatusRejected,
               ]}>
-              {isPending && 'Menunggu Verifikasi'}
-              {isApproved && 'Izin Disetujui'}
-              {isRejected && 'Izin Ditolak'}
-            </Text>
+              <Text
+                style={[
+                  styles.leaveStatusText,
+                  isPending && { color: '#B45309' },
+                  isApproved && { color: '#1E40AF' },
+                  isRejected && { color: '#B91C1C' },
+                ]}>
+                {isPending && 'Menunggu Verifikasi'}
+                {isApproved && 'Izin Disetujui'}
+                {isRejected && 'Izin Ditolak'}
+              </Text>
+            </View>
           </View>
         </Pressable>
 
@@ -1052,7 +1054,9 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   metricCard: {
-    flex: 1,
+    flexBasis: '47%',
+    flexGrow: 1,
+    flexShrink: 0,
     minWidth: 140,
     backgroundColor: '#FFFFFF',
     borderRadius: 14,
@@ -1110,21 +1114,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'flex-start',
-    gap: 12,
-    flexWrap: 'wrap',
+    gap: 10,
   },
-  titleWrap: {
-    flex: 1,
+  headerBadges: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
-    minWidth: 140,
+    gap: 6,
+    flexShrink: 0,
   },
   praktikumTitle: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 15,
     fontWeight: '700',
     color: '#0F172A',
+    lineHeight: 21,
   },
   kelasChip: {
     backgroundColor: '#F1F5F9',

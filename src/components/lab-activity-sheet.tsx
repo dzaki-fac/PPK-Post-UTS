@@ -129,29 +129,29 @@ export function LabActivitySheet({
           {ongoingSession ? (
             <View style={[styles.sessionCard, styles.ongoingCard]}>
               <View style={styles.sessionTopRow}>
-                <View style={styles.sessionTitleGroup}>
-                  <Text style={styles.sessionName}>{ongoingSession.praktikum}</Text>
+                <Text style={styles.sessionName}>{ongoingSession.praktikum}</Text>
+                <View style={styles.sessionBadges}>
                   <View style={styles.classPill}>
                     <Text style={styles.classText}>{ongoingSession.kelas}</Text>
                   </View>
-                </View>
-                <View
-                  style={[
-                    styles.statusPill,
-                    ongoingSession.status === 'dibuka'
-                      ? styles.statusOpen
-                      : styles.statusOngoing,
-                  ]}>
-                  <Text
+                  <View
                     style={[
-                      styles.statusText,
-                      {
-                        color:
-                          ongoingSession.status === 'dibuka' ? '#15803D' : '#0369A1',
-                      },
+                      styles.statusPill,
+                      ongoingSession.status === 'dibuka'
+                        ? styles.statusOpen
+                        : styles.statusOngoing,
                     ]}>
-                    {ongoingSession.status === 'dibuka' ? 'DIBUKA' : 'BERJALAN'}
-                  </Text>
+                    <Text
+                      style={[
+                        styles.statusText,
+                        {
+                          color:
+                            ongoingSession.status === 'dibuka' ? '#15803D' : '#0369A1',
+                        },
+                      ]}>
+                      {ongoingSession.status === 'dibuka' ? 'DIBUKA' : 'BERJALAN'}
+                    </Text>
+                  </View>
                 </View>
               </View>
 
@@ -224,16 +224,16 @@ export function LabActivitySheet({
           {nextSession ? (
             <View style={[styles.sessionCard, styles.upcomingCard]}>
               <View style={styles.sessionTopRow}>
-                <View style={styles.sessionTitleGroup}>
-                  <Text style={styles.sessionName}>{nextSession.praktikum}</Text>
+                <Text style={styles.sessionName}>{nextSession.praktikum}</Text>
+                <View style={styles.sessionBadges}>
                   <View style={styles.classPill}>
                     <Text style={styles.classText}>{nextSession.kelas}</Text>
                   </View>
-                </View>
-                <View style={[styles.statusPill, styles.statusWaiting]}>
-                  <Text style={[styles.statusText, { color: '#B45309' }]}>
-                    BELUM DIBUKA
-                  </Text>
+                  <View style={[styles.statusPill, styles.statusWaiting]}>
+                    <Text style={[styles.statusText, { color: '#B45309' }]}>
+                      BELUM DIBUKA
+                    </Text>
+                  </View>
                 </View>
               </View>
 
@@ -470,14 +470,15 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 8,
   },
-  sessionTitleGroup: {
-    flex: 1,
+  sessionBadges: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
     gap: 6,
+    flexShrink: 0,
   },
   sessionName: {
+    flex: 1,
+    flexShrink: 1,
     fontSize: 13,
     fontWeight: '800',
     color: '#0F172A',

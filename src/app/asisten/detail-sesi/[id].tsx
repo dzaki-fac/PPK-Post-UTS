@@ -465,17 +465,15 @@ export default function DetailSesiAsprakScreen() {
 
           <View style={styles.card}>
             {/* Kartu informasi utama sesi praktikum, jadwal, ruang, dan progres kehadiran */}
-            <View style={styles.cardHeader}>
-              {/* Bagian atas kartu berisi nama praktikum di kiri, chip kelas dan lencana status di kanan */}
-              <Text style={styles.praktikumTitle}>{sesi.praktikum}</Text>
-              <View style={styles.headerBadges}>
-                <View>
-                  <StatusBadge status={sesi.status} size="small" />
-                </View>
+            <View style={styles.cardHeaderBlock}>
+              {/* Bagian atas kartu berisi lencana status di kiri, chip kelas di kanan, dan nama praktikum penuh di bawahnya */}
+              <View style={styles.badgeTopRow}>
+                <StatusBadge status={sesi.status} size="small" />
                 <View style={styles.kelasChip}>
                   <Text style={styles.kelasChipText}>{sesi.kelas}</Text>
                 </View>
               </View>
+              <Text style={styles.praktikumTitle}>{sesi.praktikum}</Text>
             </View>
 
             {sesi.materi ? (
@@ -783,25 +781,20 @@ const styles = StyleSheet.create({
     padding: 16,
     gap: 12,
   },
-  cardHeader: {
+  cardHeaderBlock: {
+    gap: 8,
+  },
+  badgeTopRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  headerBadges: {
-    flexDirection: 'column',
-    alignItems: 'flex-end',
-    gap: 5,
-    flexShrink: 0,
+    alignItems: 'center',
+    gap: 8,
   },
   praktikumTitle: {
-    flex: 1,
-    flexShrink: 1,
-    fontSize: 16.5,
+    fontSize: 17,
     fontWeight: '800',
     color: '#0F172A',
-    lineHeight: 22,
+    lineHeight: 23,
   },
   kelasChip: {
     backgroundColor: '#F0FDFA',

@@ -1,0 +1,299 @@
+{
+  "info": {
+    "_postman_id": "e4a9c2d1-8b42-4e7a-9c5f-1a2b3c4d5e6f",
+    "name": "PPK LabPortal API",
+    "description": "Koleksi Postman v2.1 resmi untuk seluruh REST API backend Vercel (`https://ppk-labportal-backend.vercel.app`) dan API eksternal (Google Routes API & Expo Push API) yang dikonsumsi oleh aplikasi mobile PPK LabPortal.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://ppk-labportal-backend.vercel.app" },
+    { "key": "firebaseIdToken", "value": "<FIREBASE_ID_TOKEN>" },
+    { "key": "cronSecret", "value": "<CRON_SECRET>" },
+    { "key": "googleMapsApiKey", "value": "<EXPO_PUBLIC_GOOGLE_MAPS_API_KEY>" }
+  ],
+  "item": [
+    {
+      "name": "1. System & Health Check",
+      "item": [
+        {
+          "name": "Service Info (GET /)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"ok\": true,\n  \"service\": \"ppk-labportal-backend\",\n  \"mode\": \"vercel-serverless\",\n  \"endpoints\": [\n    \"GET /docs\",\n    \"GET /openapi.json\",\n    \"GET /health\",\n    \"POST /api/attendances/evaluate-lateness\",\n    \"POST /api/attendances/evaluate-pending\",\n    \"POST /api/notifications/dispatch\",\n    \"POST /api/leaves/attachments\",\n    \"GET /api/leaves/attachments/:attachmentId\",\n    \"POST /api/payments/create\",\n    \"POST /api/payments/reconcile\",\n    \"POST /api/payments/webhook\",\n    \"POST /api/admin/delete-user\",\n    \"GET /api/cron/reconcile\"\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Health Check (GET /health)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/health"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"ok\": true,\n  \"service\": \"ppk-labportal-backend\",\n  \"mode\": \"vercel-serverless\",\n  \"timestamp\": \"2026-12-05T07:38:00.215Z\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Attendances",
+      "item": [
+        {
+          "name": "Evaluate Lateness",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{firebaseIdToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"attendanceId\": \"sesi-1_uidPraktikan01\"\n}"
+            },
+            "url": "{{baseUrl}}/api/attendances/evaluate-lateness"
+          },
+          "response": [
+            {
+              "name": "200 OK (Terlambat + Denda Terbit)",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"ok\": true,\n  \"result\": {\n    \"attendanceId\": \"sesi-1_uidPraktikan01\",\n    \"attendanceStatus\": \"terlambat\",\n    \"lateMinutes\": 18,\n    \"fineCreated\": true,\n    \"fineId\": \"sesi-1_uidPraktikan01\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Evaluate Pending Client Attendances",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{firebaseIdToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/attendances/evaluate-pending"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"ok\": true,\n  \"processed\": 1,\n  \"results\": [\n    {\n      \"attendanceId\": \"sesi-1_uidPraktikan01\",\n      \"attendanceStatus\": \"hadir\",\n      \"lateMinutes\": 4,\n      \"fineCreated\": false\n    }\n  ]\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Payments (Midtrans Snap Sandbox)",
+      "item": [
+        {
+          "name": "Create Payment Transaction",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{firebaseIdToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fineId\": \"sesi-1_uidPraktikan01\",\n  \"forceNew\": false\n}"
+            },
+            "url": "{{baseUrl}}/api/payments/create"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"paymentId\": \"INV-20261204-A1B2C3D4-1\",\n  \"redirectUrl\": \"https://app.sandbox.midtrans.com/snap/v4/redirection/9f7c1b22-0000-4444-8888-123456abcdef\",\n  \"reused\": false\n}"
+            }
+          ]
+        },
+        {
+          "name": "Reconcile Payment Status",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{firebaseIdToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentId\": \"INV-20261204-A1B2C3D4-1\"\n}"
+            },
+            "url": "{{baseUrl}}/api/payments/reconcile"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"ok\": true,\n  \"result\": {\n    \"paymentId\": \"INV-20261204-A1B2C3D4-1\",\n    \"fineId\": \"sesi-1_uidPraktikan01\",\n    \"previousStatus\": \"pending\",\n    \"nextStatus\": \"success\",\n    \"transitioned\": true\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Midtrans Payment Webhook",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"order_id\": \"INV-20261204-A1B2C3D4-1\",\n  \"status_code\": \"200\",\n  \"gross_amount\": \"10000.00\",\n  \"transaction_status\": \"settlement\",\n  \"transaction_time\": \"2026-12-04 19:35:00\",\n  \"signature_key\": \"9f8e7d6c5b4a...sha512hex\"\n}"
+            },
+            "url": "{{baseUrl}}/api/payments/webhook"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"ok\": true\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Leave Attachments",
+      "item": [
+        {
+          "name": "Upload Leave Attachment",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{firebaseIdToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fileName\": \"surat-dokter.pdf\",\n  \"mimeType\": \"application/pdf\",\n  \"base64Data\": \"JVBERi0xLjQK...\"\n}"
+            },
+            "url": "{{baseUrl}}/api/leaves/attachments"
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"attachmentId\": \"att-7c8f12e0-5c11-4890-8111-f0f0a1b2c3d4\",\n  \"fileName\": \"surat-dokter.pdf\",\n  \"mimeType\": \"application/pdf\",\n  \"sizeBytes\": 184320,\n  \"url\": \"https://ppk-labportal-backend.vercel.app/api/leaves/attachments/att-7c8f12e0-5c11-4890-8111-f0f0a1b2c3d4?token=ab12cd34...\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Download / Preview Leave Attachment",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{firebaseIdToken}}" }
+            ],
+            "url": "{{baseUrl}}/api/leaves/attachments/att-7c8f12e0-5c11-4890-8111-f0f0a1b2c3d4?token=ab12cd34"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Notifications, Admin & Cron",
+      "item": [
+        {
+          "name": "Dispatch Push Notification (Asprak/Aslab)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{firebaseIdToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"targetUserIds\": [\"uidPraktikan01\", \"uidPraktikan02\"],\n  \"eventType\": \"session_opened\",\n  \"title\": \"Sesi Praktikum Dibuka\",\n  \"body\": \"Praktikum PPK Kelas A telah dibuka oleh Asprak.\",\n  \"url\": \"/praktikan/detail-sesi/sesi-1\",\n  \"relatedSessionId\": \"sesi-1\"\n}"
+            },
+            "url": "{{baseUrl}}/api/notifications/dispatch"
+          }
+        },
+        {
+          "name": "Delete User & All Data (Aslab Only)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Bearer {{firebaseIdToken}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"uid\": \"uidTarget01\",\n  \"email\": \"praktikan@students.undip.ac.id\",\n  \"nim\": \"24060124120026\"\n}"
+            },
+            "url": "{{baseUrl}}/api/admin/delete-user"
+          }
+        },
+        {
+          "name": "Cron Reconcile",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{cronSecret}}" }
+            ],
+            "url": "{{baseUrl}}/api/cron/reconcile"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. External Mobile REST APIs",
+      "item": [
+        {
+          "name": "Google Routes API — Compute Walking Route",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Goog-Api-Key", "value": "{{googleMapsApiKey}}" },
+              { "key": "X-Goog-FieldMask", "value": "routes.polyline.encodedPolyline" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"origin\": { \"location\": { \"latLng\": { \"latitude\": -7.04992, \"longitude\": 110.44089 } } },\n  \"destination\": { \"location\": { \"latLng\": { \"latitude\": -7.05025, \"longitude\": 110.44145 } } },\n  \"travelMode\": \"WALK\"\n}"
+            },
+            "url": "https://routes.googleapis.com/directions/v2:computeRoutes"
+          }
+        },
+        {
+          "name": "Expo Push API — Send Notification",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "[\n  {\n    \"to\": \"ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]\",\n    \"sound\": \"default\",\n    \"title\": \"Sesi Praktikum Dibuka\",\n    \"body\": \"Silakan lakukan presensi sebelum batas toleransi berakhir.\",\n    \"priority\": \"high\",\n    \"channelId\": \"praktikum-updates\",\n    \"data\": {\n      \"eventType\": \"session_opened\",\n      \"url\": \"/praktikan/detail-sesi/sesi-1\"\n    }\n  }\n]"
+            },
+            "url": "https://exp.host/--/api/v2/push/send"
+          }
+        }
+      ]
+    }
+  ]
+}

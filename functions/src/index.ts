@@ -7,6 +7,7 @@ import {
   startAttendanceWatcher,
 } from './lateness.js';
 import { PaymentNotificationEventType, sendToUser } from './notify.js';
+import { openApiSpec, renderSwaggerHtml } from './openapi.js';
 import {
   createPaymentForStudent,
   reconcileExpiredPendingPayments,
@@ -50,16 +51,30 @@ app.get('/', (_req, res) => {
     service: 'ppk-labportal-backend',
     mode: process.env.VERCEL ? 'vercel-serverless' : 'express-sandbox',
     endpoints: [
+      'GET /docs',
+      'GET /openapi.json',
       'GET /health',
       'POST /api/attendances/evaluate-lateness',
+      'POST /api/attendances/evaluate-pending',
       'POST /api/notifications/dispatch',
       'POST /api/leaves/attachments',
       'GET /api/leaves/attachments/:attachmentId',
       'POST /api/payments/create',
       'POST /api/payments/reconcile',
       'POST /api/payments/webhook',
+      'POST /api/admin/delete-user',
+      'GET /api/cron/reconcile',
     ],
   });
+});
+
+app.get('/openapi.json', (_req, res) => {
+  res.status(200).json(openApiSpec);
+});
+
+app.get('/docs', (_req, res) => {
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.status(200).send(renderSwaggerHtml());
 });
 
 app.get('/health', (_req, res) => {

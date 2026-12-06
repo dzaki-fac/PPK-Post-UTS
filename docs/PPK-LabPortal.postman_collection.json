@@ -2,14 +2,16 @@
   "info": {
     "_postman_id": "e4a9c2d1-8b42-4e7a-9c5f-1a2b3c4d5e6f",
     "name": "PPK LabPortal API",
-    "description": "Koleksi Postman v2.1 resmi untuk seluruh REST API backend Vercel (`https://ppk-labportal-backend.vercel.app`) dan API eksternal (Google Routes API & Expo Push API) yang dikonsumsi oleh aplikasi mobile PPK LabPortal.",
+    "description": "Koleksi Postman v2.1 resmi untuk seluruh REST API backend Vercel (`https://ppk-labportal-backend.vercel.app`) dan API eksternal (Google Routes API, Expo Push API, Firebase Auth/Firestore, dan Midtrans Sandbox) yang dikonsumsi oleh PPK LabPortal.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "baseUrl", "value": "https://ppk-labportal-backend.vercel.app" },
     { "key": "firebaseIdToken", "value": "<FIREBASE_ID_TOKEN>" },
+    { "key": "firebaseApiKey", "value": "<EXPO_PUBLIC_FIREBASE_API_KEY>" },
     { "key": "cronSecret", "value": "<CRON_SECRET>" },
-    { "key": "googleMapsApiKey", "value": "<EXPO_PUBLIC_GOOGLE_MAPS_API_KEY>" }
+    { "key": "googleMapsApiKey", "value": "<EXPO_PUBLIC_GOOGLE_MAPS_API_KEY>" },
+    { "key": "midtransServerKeyBase64", "value": "<BASE64(MIDTRANS_SERVER_KEY:)>" }
   ],
   "item": [
     {
@@ -291,6 +293,92 @@
               "raw": "[\n  {\n    \"to\": \"ExponentPushToken[xxxxxxxxxxxxxxxxxxxxxx]\",\n    \"sound\": \"default\",\n    \"title\": \"Sesi Praktikum Dibuka\",\n    \"body\": \"Silakan lakukan presensi sebelum batas toleransi berakhir.\",\n    \"priority\": \"high\",\n    \"channelId\": \"praktikum-updates\",\n    \"data\": {\n      \"eventType\": \"session_opened\",\n      \"url\": \"/praktikan/detail-sesi/sesi-1\"\n    }\n  }\n]"
             },
             "url": "https://exp.host/--/api/v2/push/send"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Firebase & Midtrans REST APIs",
+      "item": [
+        {
+          "name": "Firebase Auth — Sign In With Password",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"mahasiswa@students.undip.ac.id\",\n  \"password\": \"PasswordRahasia123\",\n  \"returnSecureToken\": true\n}"
+            },
+            "url": "https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key={{firebaseApiKey}}"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"kind\": \"identitytoolkit#VerifyPasswordResponse\",\n  \"localId\": \"uidPraktikan01\",\n  \"email\": \"mahasiswa@students.undip.ac.id\",\n  \"displayName\": \"Andi Pratama\",\n  \"idToken\": \"eyJhbGciOiJSUzI1NiIsImtpZCI6IjFl...\",\n  \"registered\": true,\n  \"refreshToken\": \"AEu4IL2x8p0qR...\",\n  \"expiresIn\": \"3600\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Cloud Firestore — Get Sessions List",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{firebaseIdToken}}" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "url": "https://firestore.googleapis.com/v1/projects/praktikum-ppk-labportal/databases/(default)/documents/sessions"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"documents\": [\n    {\n      \"name\": \"projects/praktikum-ppk-labportal/databases/(default)/documents/sessions/sesi-1\",\n      \"fields\": {\n        \"praktikum\": { \"stringValue\": \"Praktikum PPK\" },\n        \"kelas\": { \"stringValue\": \"Kelas A\" },\n        \"status\": { \"stringValue\": \"dibuka\" }\n      }\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Midtrans Sandbox — Create Snap Transaction",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Authorization", "value": "Basic {{midtransServerKeyBase64}}" },
+              { "key": "X-Append-Notification", "value": "{{baseUrl}}/api/payments/webhook" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"transaction_details\": {\n    \"order_id\": \"INV-20261204-A1B2C3D4-1\",\n    \"gross_amount\": 10000\n  },\n  \"item_details\": [\n    {\n      \"id\": \"INV-20261204-A1B2C3D4-1\",\n      \"price\": 10000,\n      \"quantity\": 1,\n      \"name\": \"Denda Praktikum PPK\"\n    }\n  ],\n  \"customer_details\": {\n    \"first_name\": \"Andi Pratama\",\n    \"email\": \"mahasiswa@students.undip.ac.id\"\n  },\n  \"expiry\": { \"unit\": \"hours\", \"duration\": 24 }\n}"
+            },
+            "url": "https://app.sandbox.midtrans.com/snap/v1/transactions"
+          },
+          "response": [
+            {
+              "name": "201 Created",
+              "status": "Created",
+              "code": 201,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"token\": \"9f7c1b22-0000-4444-8888-123456abcdef\",\n  \"redirect_url\": \"https://app.sandbox.midtrans.com/snap/v4/redirection/9f7c1b22-0000-4444-8888-123456abcdef\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Midtrans Sandbox — Get Transaction Status",
+          "request": {
+            "method": "GET",
+            "header": [
+              { "key": "Accept", "value": "application/json" },
+              { "key": "Authorization", "value": "Basic {{midtransServerKeyBase64}}" }
+            ],
+            "url": "https://api.sandbox.midtrans.com/v2/INV-20261204-A1B2C3D4-1/status"
           }
         }
       ]

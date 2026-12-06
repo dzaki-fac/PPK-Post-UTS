@@ -2,13 +2,14 @@
   "info": {
     "_postman_id": "e4a9c2d1-8b42-4e7a-9c5f-1a2b3c4d5e6f",
     "name": "PPK LabPortal API",
-    "description": "Koleksi Postman v2.1 resmi untuk seluruh REST API backend Vercel (`https://ppk-labportal-backend.vercel.app`) dan API eksternal (Google Routes API, Expo Push API, Firebase Auth/Firestore, dan Midtrans Sandbox) yang dikonsumsi oleh PPK LabPortal.",
+    "description": "Koleksi Postman v2.1 resmi untuk seluruh REST API backend Vercel (`https://ppk-labportal-backend.vercel.app`) dan API eksternal (Google Routes API, Expo Push API, Firebase Auth/Firestore/FCM, dan Midtrans Sandbox) yang dikonsumsi oleh PPK LabPortal.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "baseUrl", "value": "https://ppk-labportal-backend.vercel.app" },
     { "key": "firebaseIdToken", "value": "<FIREBASE_ID_TOKEN>" },
     { "key": "firebaseApiKey", "value": "<EXPO_PUBLIC_FIREBASE_API_KEY>" },
+    { "key": "googleOAuthToken", "value": "<GOOGLE_OAUTH2_ACCESS_TOKEN>" },
     { "key": "cronSecret", "value": "<CRON_SECRET>" },
     { "key": "googleMapsApiKey", "value": "<EXPO_PUBLIC_GOOGLE_MAPS_API_KEY>" },
     { "key": "midtransServerKeyBase64", "value": "<BASE64(MIDTRANS_SERVER_KEY:)>" }
@@ -380,6 +381,31 @@
             ],
             "url": "https://api.sandbox.midtrans.com/v2/INV-20261204-A1B2C3D4-1/status"
           }
+        },
+        {
+          "name": "Firebase Cloud Messaging (FCM HTTP v1) — Send Push",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{googleOAuthToken}}" },
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "Accept", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": {\n    \"token\": \"<fcm_device_token>\",\n    \"notification\": {\n      \"title\": \"Tagihan Denda Keterlambatan Baru\",\n      \"body\": \"Anda tercatat terlambat 18 menit pada Praktikum PPK.\"\n    },\n    \"android\": {\n      \"priority\": \"HIGH\",\n      \"notification\": {\n        \"channel_id\": \"praktikum-updates\",\n        \"sound\": \"default\"\n      }\n    },\n    \"data\": {\n      \"eventType\": \"fine_created\",\n      \"url\": \"/praktikan/tagihan/sesi-1_uidPraktikan01\"\n    }\n  }\n}"
+            },
+            "url": "https://fcm.googleapis.com/v1/projects/praktikum-ppk-labportal/messages:send"
+          },
+          "response": [
+            {
+              "name": "200 OK",
+              "status": "OK",
+              "code": 200,
+              "header": [{ "key": "Content-Type", "value": "application/json" }],
+              "body": "{\n  \"name\": \"projects/praktikum-ppk-labportal/messages/0:1733384000000000%abc123def456\"\n}"
+            }
+          ]
         }
       ]
     }
